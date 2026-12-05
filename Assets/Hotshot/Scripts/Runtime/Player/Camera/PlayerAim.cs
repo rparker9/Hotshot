@@ -3,14 +3,13 @@ using UnityEngine;
 namespace Hotshot.Player
 {
     /// <summary>
-    /// YOUR PLAYER ONLY (IOwnerOnly: PlayerOwnerOnly switches it on): your aim. Mouse look turns the look rig (Yaw Pivot, then Pitch Pivot), with smoothing and pitch
+    /// YOUR PLAYER ONLY (IOwnerOnly: PlayerRoot switches it on): your aim. Mouse look turns the look rig (Yaw Pivot, then Pitch Pivot), with smoothing and pitch
     /// limits; recoil kicks it and settles back; in a vehicle seat it's relative to the seat, with a yaw limit.
-    /// It never moves the camera itself (PlayerCamera does). Other machines see your aim through PlayerSyncedState.
+    /// It never moves the camera itself (PlayerCamera does). Other machines see your aim through PlayerRoot.
     ///
     /// SetEyeHeight raises or lowers the rig for seats, and works on every machine (switched off or not). (Shots and reach start from the EyePoint,
     /// which PlayerSightline keeps on the body's eyes; the rig height is what the camera starts from.)
     /// </summary>
-    [DefaultExecutionOrder(-20)]   // recoil settles before PlayerCamera and the poses read the aim
     [DisallowMultipleComponent]
     public sealed class PlayerAim : MonoBehaviour, IOwnerOnly
     {
@@ -91,7 +90,8 @@ namespace Hotshot.Player
             if (pitchPivot != null) _pitch = Mathf.DeltaAngle(0f, pitchPivot.localEulerAngles.x);   // -180..180
         }
 
-        private void LateUpdate() => UpdateRecoil(Time.deltaTime);
+        /// <summary>Per-frame presentation. PlayerRoot calls this, in its frame order.</summary>
+        internal void LateTick() => UpdateRecoil(Time.deltaTime);
 
         // ============================================================
         // INPUT (from PlayerInputRouter)
@@ -139,7 +139,7 @@ namespace Hotshot.Player
         /// <summary>
         /// Make the aim relative to a rotation (a vehicle seat), or pass null to return to world space.
         /// Entering faces the seat's forward; leaving keeps the current world heading.
-        /// Expects one call per frame while seated (PlayerRiding calls it every LateUpdate).
+        /// Expects one call per frame while seated (PlayerRiding calls it every LateTick).
         /// </summary>
         public void SetReference(Quaternion? reference, float yawLimit = 180f)
         {

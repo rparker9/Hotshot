@@ -15,7 +15,6 @@ namespace Hotshot.Player
     ///    the hands can reach it. The head is put back afterwards, so head aim isn't doubled.
     /// PlayerWeaponPose then places the gun and puts the hands on it.
     /// </summary>
-    [DefaultExecutionOrder(50)]   // after animation, before PlayerSightline (100) reads the head
     [DisallowMultipleComponent]
     [RequireComponent(typeof(PlayerShooting), typeof(PlayerWeaponPose), typeof(PlayerSightline))]
     public sealed class PlayerUpperBodyAnimation : NetworkBehaviour
@@ -50,7 +49,7 @@ namespace Hotshot.Player
         private PlayerShooting _shooting;
         private PlayerWeaponPose _pose;
         private PlayerSightline _sightline;
-        private PlayerSyncedState _state;
+        private PlayerRoot _player;
         private Transform _leftUpperArm, _rightUpperArm;
         private bool _ready;
 
@@ -66,7 +65,7 @@ namespace Hotshot.Player
             _shooting = GetComponent<PlayerShooting>();
             _pose = GetComponent<PlayerWeaponPose>();
             _sightline = GetComponent<PlayerSightline>();
-            _state = GetComponent<PlayerSyncedState>();
+            _player = GetComponent<PlayerRoot>();
             if (animator == null) animator = GetComponentInChildren<Animator>();
             if (animator != null && animator.isHuman)
             {
@@ -97,7 +96,8 @@ namespace Hotshot.Player
             _ready = true;
         }
 
-        private void LateUpdate()
+        /// <summary>Per-frame presentation. PlayerRoot calls this, in its frame order.</summary>
+        internal void LateTick()
         {
             if (!_ready) return;
 
@@ -141,7 +141,7 @@ namespace Hotshot.Player
         /// <summary>Turn the chest back to face the aim (not while seated: the seat sets the body).</summary>
         private void SquareChest(float weight)
         {
-            if (!squareChest || (_state != null && _state.IsSeated)) return;
+            if (!squareChest || (_player != null && _player.IsSeated)) return;
             float yaw = Mathf.Clamp(ChestTwist, -maxChestYaw, maxChestYaw) * weight;
             TurnSpine(Quaternion.AngleAxis(yaw, Vector3.up));
         }

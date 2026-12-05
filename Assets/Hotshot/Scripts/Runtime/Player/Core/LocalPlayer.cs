@@ -6,12 +6,15 @@ namespace Hotshot.Player
 {
     /// <summary>
     /// The player object this machine owns, once it has spawned. Lets UI and other local-only systems
-    /// find "my player" without searching the scene. Set by PlayerSyncedState.
+    /// find "my player" without searching the scene. Set by PlayerRoot.
     /// </summary>
     public static class LocalPlayer
     {
         /// <summary>The local player's NetworkObject, or null while there isn't one.</summary>
         public static NetworkObject Object { get; private set; }
+
+        /// <summary>The local player itself (its PlayerRoot: every part reachable from here), or null.</summary>
+        public static PlayerRoot Root { get; private set; }
 
         public static event Action<NetworkObject> Spawned;
         public static event Action Despawned;
@@ -19,6 +22,7 @@ namespace Hotshot.Player
         internal static void Register(NetworkObject player)
         {
             Object = player;
+            Root = player != null ? player.GetComponent<PlayerRoot>() : null;
             Spawned?.Invoke(player);
         }
 
@@ -26,6 +30,7 @@ namespace Hotshot.Player
         {
             if (Object != player) return;
             Object = null;
+            Root = null;
             Despawned?.Invoke();
         }
 
@@ -34,6 +39,7 @@ namespace Hotshot.Player
         private static void ResetStatics()
         {
             Object = null;
+            Root = null;
             Spawned = null;
             Despawned = null;
         }

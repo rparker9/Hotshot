@@ -11,7 +11,7 @@ namespace Hotshot.Vehicles
     /// put you in its seat.
     ///
     /// The server decides who sits where and writes it to the occupant (ISeatOccupant, the Player's
-    /// PlayerSyncedState); every machine then places seated players locally (the Player's PlayerRiding).
+    /// PlayerRoot); every machine then places seated players locally (the Player's PlayerRiding).
     ///
     /// While a driver is seated, this is the vehicle's control source: it hands the
     /// vehicle the driver's latest input. No driver = the vehicle parks.

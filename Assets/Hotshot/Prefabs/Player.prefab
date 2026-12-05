@@ -200,6 +200,7 @@ GameObject:
   - component: {fileID: 4639774502187921005}
   - component: {fileID: 4644417573710800290}
   - component: {fileID: 6140307010252372076}
+  - component: {fileID: -1377371021338364903}
   - component: {fileID: 1094913321762389420}
   - component: {fileID: 7642939874339136735}
   - component: {fileID: 6428641384384903603}
@@ -362,6 +363,21 @@ MonoBehaviour:
   SwitchTransformSpaceWhenParented: 0
   Interpolate: 1
   SlerpPosition: 0
+--- !u!114 &-1377371021338364903
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 754087115129105432}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3fedfee501e2f7145a7be79439191080, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.Player::Hotshot.Player.PlayerDeckSync
+  ShowTopMostFoldoutHeaderGroup: 1
+  followRate: 20
+  leaveBlend: 0.25
 --- !u!114 &1094913321762389420
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -417,7 +433,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerMotor
   ShowTopMostFoldoutHeaderGroup: 1
   settings: {fileID: 11400000, guid: 95907c61c2f7e7745a1d4580243751cb, type: 2}
+  solidLayers:
+    serializedVersion: 2
+    m_Bits: 256
   turnWithPlatform: 1
+  deckAirMargin: 0.4
+  deckAirHeight: 4
 --- !u!114 &749216382493478057
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -447,7 +468,7 @@ MonoBehaviour:
   thirdPersonCollisionRadius: 0.25
   thirdPersonCollisionMask:
     serializedVersion: 2
-    m_Bits: 777
+    m_Bits: 769
   viewBlendTime: 0.35
 --- !u!114 &7672420752586634341
 MonoBehaviour:
@@ -715,6 +736,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerSeatController
   ShowTopMostFoldoutHeaderGroup: 1
   inputSendRate: 20
+  parkDoubleTapTime: 0.3
 --- !u!114 &6984045692238478296
 MonoBehaviour:
   m_ObjectHideFlags: 0

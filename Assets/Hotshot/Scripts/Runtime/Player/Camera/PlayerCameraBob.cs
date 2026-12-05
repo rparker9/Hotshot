@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Hotshot.Player
 {
     /// <summary>
-    /// YOUR PLAYER ONLY (IOwnerOnly: PlayerOwnerOnly switches it on), presentation: moves your camera with your body. Footstep bob, a lean when
+    /// YOUR PLAYER ONLY (IOwnerOnly: PlayerRoot switches it on), presentation: moves your camera with your body. Footstep bob, a lean when
     /// strafing, and a dip when you land (deeper the faster you fell). Settings in CameraBobSettings.
     ///
     /// The bob is your body's own head movement, so its size, timing and shape come from the animations: it dips
@@ -15,7 +15,7 @@ namespace Hotshot.Player
     /// The EyePoint never moves, so shots, reach and what other players see are unaffected.
     /// </summary>
     [DisallowMultipleComponent]
-    [RequireComponent(typeof(PlayerSyncedState), typeof(PlayerMovement), typeof(PlayerCamera))]
+    [RequireComponent(typeof(PlayerRoot), typeof(PlayerMovement), typeof(PlayerCamera))]
     [RequireComponent(typeof(PlayerLocomotionAnimation))]
     public sealed class PlayerCameraBob : MonoBehaviour, IOwnerOnly
     {
@@ -27,7 +27,7 @@ namespace Hotshot.Player
         /// </summary>
         private const float HeadMeanTime = 0.8f;
 
-        private PlayerSyncedState _state;
+        private PlayerRoot _player;
         private PlayerMovement _motor;
         private PlayerCamera _camera;
         private PlayerLocomotionAnimation _body;
@@ -45,7 +45,7 @@ namespace Hotshot.Player
 
         private void Awake()
         {
-            _state = GetComponent<PlayerSyncedState>();
+            _player = GetComponent<PlayerRoot>();
             _motor = GetComponent<PlayerMovement>();
             _camera = GetComponent<PlayerCamera>();
             _body = GetComponent<PlayerLocomotionAnimation>();
@@ -68,11 +68,11 @@ namespace Hotshot.Player
             if (_camera != null) _camera.SetViewOffset(Vector3.zero, Vector3.zero);
         }
 
-        /// <summary>Runs in Update, so the camera (placed in LateUpdate) uses this frame's offset.</summary>
+        /// <summary>Runs in Update, so the camera (placed in LateTick) uses this frame's offset.</summary>
         private void Update()
         {
             float dt = Time.deltaTime;
-            Vector2 input = _state.IsSeated ? Vector2.zero : _state.MoveInput;
+            Vector2 input = _player.IsSeated ? Vector2.zero : _player.MoveInput;
 
             // ---- Footstep bob ----
             HeadMovement(dt, out Vector3 bobTarget, out float rollTarget);

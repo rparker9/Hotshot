@@ -40,9 +40,9 @@ namespace Hotshot.Player
         [Rpc(SendTo.Server)]
         private void ExitServerRpc()
         {
-            VehicleSeating vehicle = _state.SeatVehicle;
-            if (vehicle != null) vehicle.ServerExit(_state);
-            else _state.ServerClearSeat();
+            VehicleSeating vehicle = _player.SeatVehicle;
+            if (vehicle != null) vehicle.ServerExit(_player);
+            else _player.ServerClearSeat();
         }
     }
 }

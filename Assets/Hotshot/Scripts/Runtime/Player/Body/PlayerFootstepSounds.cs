@@ -10,14 +10,14 @@ namespace Hotshot.Player
     ///
     /// Steps play when the body animation puts a foot down (PlayerLocomotionAnimation.FootDown), so they match what other
     /// players see and, for you, the head bob (which follows the same clock). Loudness grows with gait (walk,
-    /// run, sprint) and crouching is quiet. Landings come from synced PlayerSyncedState instead: a landing step after
+    /// run, sprint) and crouching is quiet. Landings come from synced PlayerRoot instead: a landing step after
     /// real airtime.
     ///
     /// The sound comes from what's underfoot: the ground's GroundSurface Footsteps, or Default Footsteps where
     /// there's none.
     /// </summary>
     [DisallowMultipleComponent]
-    [RequireComponent(typeof(PlayerSyncedState), typeof(PlayerLocomotionAnimation))]
+    [RequireComponent(typeof(PlayerRoot), typeof(PlayerLocomotionAnimation))]
     public sealed class PlayerFootstepSounds : MonoBehaviour
     {
         [Tooltip("Played on ground with no GroundSurface, or whose surface has no Footsteps. Required.")]
@@ -39,14 +39,14 @@ namespace Hotshot.Player
         /// <summary>How far above the feet the ground ray starts, and how far down it looks (m).</summary>
         private const float RayUp = 0.5f, RayLength = 1f;
 
-        private PlayerSyncedState _state;
+        private PlayerRoot _player;
         private PlayerLocomotionAnimation _body;
         private float _airTime;
         private bool _wasGrounded = true;
 
         private void Awake()
         {
-            _state = GetComponent<PlayerSyncedState>();
+            _player = GetComponent<PlayerRoot>();
             _body = GetComponent<PlayerLocomotionAnimation>();
             if (defaultFootsteps == null)
                 Debug.LogError($"[PlayerFootstepSounds] {name}: no Default Footsteps.", this);
@@ -58,20 +58,20 @@ namespace Hotshot.Player
         /// <summary>The body animation put a foot down (only while walking or running on the ground).</summary>
         private void OnFootDown()
         {
-            Step(_state.IsCrouching ? crouchVolume : ByGait(_body.Gait, walkVolume, runVolume, sprintVolume));
+            Step(_player.IsCrouching ? crouchVolume : ByGait(_body.Gait, walkVolume, runVolume, sprintVolume));
         }
 
         /// <summary>Landings: a step after real airtime. Seated players never land.</summary>
         private void Update()
         {
-            if (_state.IsSeated)
+            if (_player.IsSeated)
             {
                 _wasGrounded = true;   // getting out isn't a landing
                 _airTime = 0f;
                 return;
             }
 
-            if (!_state.IsGrounded)
+            if (!_player.IsGrounded)
             {
                 _airTime += Time.deltaTime;
                 _wasGrounded = false;

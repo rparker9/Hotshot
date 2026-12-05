@@ -1,0 +1,284 @@
+using System;
+using System.Collections.Generic;
+using KinematicCharacterController;
+using Unity.Netcode;
+using UnityEngine;
+using Hotshot.Combat;
+using Hotshot.Core;
+using Hotshot.Vehicles;
+
+namespace Hotshot.Player
+{
+    /// <summary>
+    /// Marks a component that only ever runs on the machine that owns the player: your input, your aim, your
+    /// camera. It's a plain MonoBehaviour with no network code: PlayerRoot switches it on for the owner and leaves it
+    /// off everywhere else. Do setup in OnEnable and cleanup in OnDisable.
+    ///
+    /// Leave these components unticked (disabled) in the prefab. Unity runs OnEnable as soon as the player is
+    /// created, before anyone knows who owns it, so an enabled one would start on every machine.
+    /// </summary>
+    public interface IOwnerOnly { }
+
+    /// <summary>
+    /// THE PLAYER. One per Player prefab, on the root. Start here: everything about a player is reachable from it.
+    ///
+    ///   Parts       Movement, Aim, Camera, Shooting, Riding... every player component, found once.
+    ///   IsLocal     true on the machine that owns this player ("is this me?"). Asked here, nowhere else.
+    ///   Synced state (below) the values every machine needs. The network values are private: read the plain
+    ///               properties and events, write through the methods, which say who may write:
+    ///                 Motion (OWNER writes, PlayerMovement, every frame): movement and aim, as one PlayerMotion.
+    ///                 Held   (SERVER writes, PlayerInteraction): the object in the player's hands.
+    ///                 Seat   (SERVER writes, VehicleSeating through ISeatOccupant): which vehicle seat, if any.
+    ///   Owner-only  switches the IOwnerOnly components (input, aim, camera) on for the owner, off elsewhere.
+    ///   Frame order runs every part's per-frame presentation in one fixed order, in LateUpdate below. That
+    ///               method IS the frame: read it to know what happens when.
+    /// </summary>
+    [DisallowMultipleComponent]
+    [DefaultExecutionOrder(-90)]   // LateUpdate: after KCC's interpolation (-100), before the HUD (100)
+    public sealed class PlayerRoot : NetBehaviour, ISeatOccupant
+    {
+        // ============================================================
+        // PARTS
+        // ============================================================
+
+        // Found on first use, so they work from any component's Awake, whatever order Unity runs them in.
+        private PlayerMovement _movement;
+        private PlayerDeckSync _deckSync;
+        private PlayerInputRouter _input;
+        private PlayerAim _aim;
+        private PlayerCamera _camera;
+        private PlayerCameraBob _cameraBob;
+        private PlayerDriveCamera _driveCamera;
+        private PlayerSightline _sightline;
+        private PlayerHeadAim _headAim;
+        private PlayerLocomotionAnimation _locomotion;
+        private PlayerUpperBodyAnimation _upperBody;
+        private PlayerArmIK _armIK;
+        private PlayerFootstepSounds _footsteps;
+        private PlayerShooting _shooting;
+        private PlayerLoadout _loadout;
+        private PlayerWeaponPose _weaponPose;
+        private PlayerWeaponFx _weaponFx;
+        private PlayerInteraction _interaction;
+        private PlayerRiding _riding;
+        private Health _health;
+        private KinematicCharacterMotor _motor;
+
+        public PlayerMovement Movement => Part(ref _movement);
+        public PlayerDeckSync DeckSync => Part(ref _deckSync);
+        public PlayerInputRouter InputRouter => Part(ref _input);
+        public PlayerAim Aim => Part(ref _aim);
+        public PlayerCamera Camera => Part(ref _camera);
+        public PlayerCameraBob CameraBob => Part(ref _cameraBob);
+        public PlayerDriveCamera DriveCamera => Part(ref _driveCamera);
+        public PlayerSightline Sightline => Part(ref _sightline);
+        public PlayerHeadAim HeadAim => Part(ref _headAim);
+        public PlayerLocomotionAnimation Locomotion => Part(ref _locomotion);
+        public PlayerUpperBodyAnimation UpperBody => Part(ref _upperBody);
+        public PlayerArmIK ArmIK => Part(ref _armIK);
+        public PlayerFootstepSounds Footsteps => Part(ref _footsteps);
+        public PlayerShooting Shooting => Part(ref _shooting);
+        public PlayerLoadout Loadout => Part(ref _loadout);
+        public PlayerWeaponPose WeaponPose => Part(ref _weaponPose);
+        public PlayerWeaponFx WeaponFx => Part(ref _weaponFx);
+        public PlayerInteraction Interaction => Part(ref _interaction);
+        public PlayerRiding Riding => Part(ref _riding);
+        public Health Health => Part(ref _health);
+        public KinematicCharacterMotor Motor => Part(ref _motor);
+
+        private T Part<T>(ref T field) where T : Component
+        {
+            if (field == null) field = GetComponent<T>();
+            return field;
+        }
+
+        /// <summary>This machine owns this player: it's "me". False until spawned.</summary>
+        public bool IsLocal => IsSpawned && IsOwner;
+
+        // ============================================================
+        // FRAME ORDER
+        // ============================================================
+
+        /// <summary>
+        /// Every part's per-frame presentation, in order. Each step reads what the steps before it produced.
+        /// A part that's off here (owner-only ones on other machines, disabled ones) is skipped.
+        /// </summary>
+        private void LateUpdate()
+        {
+            // 1. Where the body is: riding a deck (yours, then other players'), sitting in a seat.
+            if (On(Movement)) Movement.LateTick();
+            if (On(DeckSync)) DeckSync.LateTick();
+            if (On(DriveCamera)) DriveCamera.LateTick();     // before Riding: it places the seat camera with these
+            if (On(Riding)) Riding.LateTick();
+
+            // 2. Where you're looking (recoil settles).
+            if (On(Aim)) Aim.LateTick();
+
+            // 3. The body, after the Animator: legs and look, then the upper body around the gun.
+            if (On(Locomotion)) Locomotion.LateTick();
+            if (On(HeadAim)) HeadAim.LateTick();
+            if (On(UpperBody)) UpperBody.LateTick();
+
+            // 4. The eyes, from the posed head. Everything below sees from here.
+            if (On(Sightline)) Sightline.LateTick();
+
+            // 5. Your camera at the eyes, then the gun and hands (which follow the camera's aiming slide).
+            if (On(Camera)) Camera.LateTick();
+            if (On(WeaponPose)) WeaponPose.LateTick();
+        }
+
+        private static bool On(Behaviour part) => part != null && part.isActiveAndEnabled;
+
+        // ============================================================
+        // OWNER-ONLY PARTS
+        // ============================================================
+
+        private readonly List<Behaviour> _ownerOnly = new();
+
+        /// <summary>The components only the owner runs (for the Inspector and debugging).</summary>
+        public IReadOnlyList<Behaviour> OwnerOnlyParts => _ownerOnly;
+
+        private void Awake()
+        {
+            foreach (IOwnerOnly marked in GetComponentsInChildren<IOwnerOnly>(true))
+            {
+                if (marked is not Behaviour behaviour) continue;
+                _ownerOnly.Add(behaviour);
+
+                if (behaviour.enabled)
+                {
+                    Debug.LogError($"[PlayerRoot] {name}: {behaviour.GetType().Name} is enabled in the prefab. " +
+                                   "Untick it: it may already have started on a machine that doesn't own this player.",
+                                   behaviour);
+                    behaviour.enabled = false;
+                }
+            }
+        }
+
+        // ============================================================
+        // MOTION (owner writes; every machine reads)
+        // ============================================================
+
+        private const NetworkVariableReadPermission Everyone = NetworkVariableReadPermission.Everyone;
+
+        private readonly NetworkVariable<PlayerMotion> _motion =
+            new(PlayerMotion.Default, Everyone, NetworkVariableWritePermission.Owner);
+        private readonly NetworkVariable<NetworkObjectReference> _held =
+            new(default, Everyone, NetworkVariableWritePermission.Server);
+        private readonly NetworkVariable<NetworkObjectReference> _seatVehicle =
+            new(default, Everyone, NetworkVariableWritePermission.Server);
+        private readonly NetworkVariable<int> _seatIndex =
+            new(-1, Everyone, NetworkVariableWritePermission.Server);
+
+        /// <summary>Movement input, speed, aim and states (grounded, jumping, crouching, sprinting). Owner writes it
+        /// every frame; other machines animate the body, aim the head and pose the gun from it.</summary>
+        public PlayerMotion Motion => _motion.Value;
+
+        public Vector2 MoveInput => _motion.Value.Move;
+        public float Speed => _motion.Value.Speed;
+        public bool IsGrounded => _motion.Value.Grounded;
+        public bool IsJumping => _motion.Value.Jumping;
+        public bool IsCrouching => _motion.Value.Crouching;
+        public bool IsSprinting => _motion.Value.Sprinting;
+        public float AimYaw => _motion.Value.AimYaw;
+        public float AimPitch => _motion.Value.AimPitch;
+
+        public Vector3 AimDirection => Quaternion.Euler(AimPitch, AimYaw, 0f) * Vector3.forward;
+        public Quaternion BodyRotation => Quaternion.Euler(0f, AimYaw, 0f);
+
+        public void OwnerSetMotion(in PlayerMotion motion)
+        {
+            if (!RequireOwner()) return;
+            _motion.Value = motion;
+        }
+
+        // ============================================================
+        // HELD OBJECT (server writes; every machine reads)
+        // ============================================================
+
+        /// <summary>Every machine: the held object changed (null = hands empty). Not raised for the value at spawn:
+        /// read Held then.</summary>
+        public event Action<NetworkObject> HeldChanged;
+
+        /// <summary>The object in the player's hands, or null.</summary>
+        public NetworkObject Held => _held.Value.TryGet(out NetworkObject obj) ? obj : null;
+
+        public bool IsHolding => Held != null;
+
+        public void ServerSetHeldObject(NetworkObject heldObj)
+        {
+            if (!RequireServer()) return;
+            _held.Value = heldObj != null ? new NetworkObjectReference(heldObj) : default;
+        }
+
+        public void ServerClearHeldObject()
+        {
+            if (!RequireServer()) return;
+            _held.Value = default;
+        }
+
+        // ============================================================
+        // SEAT (server writes; every machine reads)
+        // ============================================================
+
+        public bool IsSeated => _seatIndex.Value >= 0;
+
+        /// <summary>Which seat of the vehicle, or -1 when not seated.</summary>
+        public int SeatIndex => _seatIndex.Value;
+
+        /// <summary>The seats of the vehicle the player is in, or null (not seated, or not spawned here yet).</summary>
+        public VehicleSeating SeatVehicle =>
+            TryGetVehicle(out NetworkObject vehicle) ? vehicle.GetComponent<VehicleSeating>() : null;
+
+        // ---- ISeatOccupant (Vehicles writes and reads the seat through this) ----
+        public int CurrentSeatIndex => _seatIndex.Value;
+
+        public bool TryGetVehicle(out NetworkObject vehicle)
+        {
+            vehicle = null;
+            return IsSeated && _seatVehicle.Value.TryGet(out vehicle) && vehicle != null;
+        }
+
+        public void ServerSetSeat(NetworkObject vehicle, int seatIndex)
+        {
+            if (!RequireServer()) return;
+            _seatVehicle.Value = new NetworkObjectReference(vehicle);
+            _seatIndex.Value = seatIndex;
+        }
+
+        public void ServerClearSeat()
+        {
+            if (!RequireServer()) return;
+            _seatIndex.Value = -1;
+            _seatVehicle.Value = default;
+        }
+
+        // ============================================================
+        // LIFECYCLE
+        // ============================================================
+
+        public override void OnNetworkSpawn()
+        {
+            _held.OnValueChanged += OnHeldValueChanged;
+            if (!IsOwner) return;
+
+            LocalPlayer.Register(NetworkObject);
+            foreach (Behaviour behaviour in _ownerOnly)
+                if (behaviour != null) behaviour.enabled = true;
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            _held.OnValueChanged -= OnHeldValueChanged;
+
+            // Let owner-only parts clean up (cursor, fallback camera...) before the player goes away.
+            foreach (Behaviour behaviour in _ownerOnly)
+                if (behaviour != null) behaviour.enabled = false;
+
+            if (IsOwner) LocalPlayer.Unregister(NetworkObject);
+        }
+
+        private void OnHeldValueChanged(NetworkObjectReference previous, NetworkObjectReference current) =>
+            HeldChanged?.Invoke(current.TryGet(out NetworkObject obj) ? obj : null);
+    }
+}

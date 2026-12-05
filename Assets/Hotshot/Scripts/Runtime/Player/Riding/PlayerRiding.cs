@@ -14,8 +14,7 @@ namespace Hotshot.Player
     /// runs the third-person seat camera (PlayerCamera). Runs before both (execution order) so they use this
     /// frame's seat position.
     /// </summary>
-    [DefaultExecutionOrder(-50)]
-    [RequireComponent(typeof(PlayerSyncedState))]
+    [RequireComponent(typeof(PlayerRoot))]
     public sealed partial class PlayerRiding : NetworkBehaviour
     {
         [Tooltip("Driver input sends per second")]
@@ -23,8 +22,9 @@ namespace Hotshot.Player
         [Tooltip("Driver: two brake presses this close together (s) park the vehicle, or release park.")]
         [Unit("s")][SerializeField, Min(0.05f)] private float parkDoubleTapTime = 0.3f;
 
-        private PlayerSyncedState _state;
+        private PlayerRoot _player;
         private KinematicCharacterMotor _motor;
+        private PlayerMovement _movement;
         private Collider _capsule;
         private PlayerAim _aim;          // owner: aim relative to the seat
         private PlayerCamera _camera;    // owner: the third-person seat camera
@@ -63,8 +63,9 @@ namespace Hotshot.Player
 
         private void Awake()
         {
-            _state = GetComponent<PlayerSyncedState>();
+            _player = GetComponent<PlayerRoot>();
             _motor = GetComponent<KinematicCharacterMotor>();
+            _movement = GetComponent<PlayerMovement>();
             _capsule = GetComponent<CapsuleCollider>();
             _aim = GetComponent<PlayerAim>();
             _camera = GetComponent<PlayerCamera>();
@@ -170,7 +171,8 @@ namespace Hotshot.Player
             return _throttle < -0.01f ? -steer : steer;
         }
 
-        private void LateUpdate()
+        /// <summary>Per-frame presentation. PlayerRoot calls this, in its frame order.</summary>
+        internal void LateTick()
         {
             ResolveSeat();
             if (_seat == null) return;
@@ -207,11 +209,11 @@ namespace Hotshot.Player
             }
         }
 
-        /// <summary>Reacts to the server's seat assignment (PlayerSyncedState) changing.</summary>
+        /// <summary>Reacts to the server's seat assignment (PlayerRoot) changing.</summary>
         private void ResolveSeat()
         {
-            int index = _state.SeatIndex;
-            VehicleSeating vehicle = _state.SeatVehicle;
+            int index = _player.SeatIndex;
+            VehicleSeating vehicle = _player.SeatVehicle;
 
             VehicleSeat seat = vehicle != null ? vehicle.GetSeat(index) : null;
             if (seat == _seat) return;
@@ -233,6 +235,7 @@ namespace Hotshot.Player
             // Motor off on the owner (it only ever runs there) so it stops moving us.
             if (_capsule != null) _capsule.enabled = false;
             if (IsOwner && _motor != null) _motor.enabled = false;
+            if (IsOwner && _movement != null) _movement.ForgetPlatform();   // off the truck bed, into the seat
             _throttle = _steer = 0f;
             _brake = _freeLook = _drift = false;
 
@@ -247,6 +250,7 @@ namespace Hotshot.Player
             {
                 if (previous != null)
                 {
+                    if (_movement != null) _movement.ForgetPlatform();   // put at the exit point, not back on the deck
                     if (_motor != null) _motor.SetPosition(previous.ExitPoint.position);
                     else transform.position = previous.ExitPoint.position;
                 }

@@ -7,7 +7,7 @@ using Hotshot.Core;
 namespace Hotshot.Player
 {
     /// <summary>
-    /// Presentation only: drives the character Animator and body rotation from PlayerSyncedState.
+    /// Presentation only: drives the character Animator and body rotation from PlayerRoot.
     ///
     /// - Every player, on every machine: full locomotion, every frame.
     /// - Your own player: the same body, seen from inside (true first person). Renderers in Shadows Only For
@@ -21,7 +21,7 @@ namespace Hotshot.Player
     /// Everything is read from synced state every frame, so late joiners are correct immediately.
     /// Missing optional Animator parameters are skipped quietly.
     /// </summary>
-    [RequireComponent(typeof(PlayerSyncedState), typeof(PlayerMovement))]
+    [RequireComponent(typeof(PlayerRoot), typeof(PlayerMovement))]
     public sealed class PlayerLocomotionAnimation : NetworkBehaviour
     {
         [Header("Character Model")]
@@ -98,7 +98,7 @@ namespace Hotshot.Player
         public Transform NeckBone { get; private set; }
 
         private Animator _animator;
-        private PlayerSyncedState _state;
+        private PlayerRoot _player;
         private PlayerRiding _riding;
         private MovementSettings _movement;
         private float _walkClipSpeed, _runClipSpeed, _sprintClipSpeed;   // m/s, read from the [RM] clips
@@ -122,7 +122,7 @@ namespace Hotshot.Player
         private void Awake()
         {
             var _animators = GetComponentsInChildren<Animator>();
-            _state = GetComponent<PlayerSyncedState>();
+            _player = GetComponent<PlayerRoot>();
             _riding = GetComponent<PlayerRiding>();
 
             if (_animators == null || _animators.Length == 0)
@@ -197,7 +197,8 @@ namespace Hotshot.Player
             Animate(instant: true);
         }
 
-        private void LateUpdate()
+        /// <summary>Per-frame presentation. PlayerRoot calls this, in its frame order.</summary>
+        internal void LateTick()
         {
             if (!IsSpawned || _animator == null) return;
 
@@ -214,10 +215,10 @@ namespace Hotshot.Player
         {
             SetLocomotion(instant);
 
-            SetBool(_isGrounded, _state.IsGrounded);
-            SetBool(_isJumping, _state.IsJumping);
-            SetBool(_isCrouching, _state.IsCrouching);
-            SetBool(_isSprinting, _state.IsSprinting);
+            SetBool(_isGrounded, _player.IsGrounded);
+            SetBool(_isJumping, _player.IsJumping);
+            SetBool(_isCrouching, _player.IsCrouching);
+            SetBool(_isSprinting, _player.IsSprinting);
 
             ApplyPoses();
             ApplyBodyRotation(instant);
@@ -232,7 +233,7 @@ namespace Hotshot.Player
         {
             AnimatorStateInfo info = _animator.GetCurrentAnimatorStateInfo(0);
             bool stepping = info.shortNameHash == _locomotionHash && _gait >= MinStepGait
-                            && _state.IsGrounded && !_state.IsSeated;
+                            && _player.IsGrounded && !_player.IsSeated;
 
             if (!stepping)
             {
@@ -264,7 +265,7 @@ namespace Hotshot.Player
         /// </summary>
         private void SetLocomotion(bool instant)
         {
-            float speed = _state.Speed;
+            float speed = _player.Speed;
             float target = GaitFromSpeed(speed);
 
             if (instant || speedSmoothTime <= 0f)
@@ -307,11 +308,11 @@ namespace Hotshot.Player
         /// </summary>
         private Vector2 BodyRelativeDirection()
         {
-            Vector2 input = _state.MoveInput;
+            Vector2 input = _player.MoveInput;
             if (input.sqrMagnitude < Epsilon * Epsilon) return Vector2.zero;
             if (characterModelRoot == null) return input.normalized;
 
-            Vector3 world = Quaternion.Euler(0f, _state.AimYaw, 0f) * new Vector3(input.x, 0f, input.y);
+            Vector3 world = Quaternion.Euler(0f, _player.AimYaw, 0f) * new Vector3(input.x, 0f, input.y);
             Vector3 local = Quaternion.Inverse(characterModelRoot.rotation) * world;
             return new Vector2(local.x, local.z).normalized;
         }
@@ -360,7 +361,7 @@ namespace Hotshot.Player
         /// </summary>
         private void ApplyPoses()
         {
-            bool holding = _state.IsHolding;
+            bool holding = _player.IsHolding;
             bool seated = _riding != null && _riding.IsSeated;
 
             if (_holdPose != 0) _animator.SetInteger(_holdPose, holding ? 1 : 0);
@@ -375,7 +376,7 @@ namespace Hotshot.Player
             if (characterModelRoot == null) return;
 
             VehicleSeat seat = _riding != null ? _riding.CurrentSeat : null;
-            Quaternion target = seat != null ? seat.transform.rotation : _state.BodyRotation;
+            Quaternion target = seat != null ? seat.transform.rotation : _player.BodyRotation;
 
             if (seat != null || instant || bodyRotationSpeed <= 0f)
                 characterModelRoot.rotation = target;

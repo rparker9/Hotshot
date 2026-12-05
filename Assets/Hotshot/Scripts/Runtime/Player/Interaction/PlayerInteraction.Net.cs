@@ -33,15 +33,15 @@ namespace Hotshot.Player
         {
             if (!ServerTryGetHeld(out Pickup held)) return;
 
-            held.ServerThrow(OwnerClientId, _state.AimDirection.normalized * throwImpulse);
-            _state.ServerClearHeldObject();
+            held.ServerThrow(OwnerClientId, _player.AimDirection.normalized * throwImpulse);
+            _player.ServerClearHeldObject();
         }
 
         [Rpc(SendTo.Server, Delivery = RpcDelivery.Unreliable)]
         private void UpdateCarryTargetServerRpc(NetPosition target)
         {
             if (ServerTryGetHeld(out Pickup held))
-                held.ServerUpdateTarget(OwnerClientId, target, _state.AimYaw);
+                held.ServerUpdateTarget(OwnerClientId, target, _player.AimYaw);
         }
 
         // ============================================================
@@ -53,12 +53,12 @@ namespace Hotshot.Player
         {
             if (!RequireServer()) return;
             if (pickup == null) return;
-            if (_state.IsHolding) return; // hands full
+            if (_player.IsHolding) return; // hands full
 
-            Vector3 target = ServerEyePosition() + _state.AimDirection.normalized * carryDistance;
+            Vector3 target = ServerEyePosition() + _player.AimDirection.normalized * carryDistance;
 
-            if (pickup.ServerTryHold(OwnerClientId, target, _state.AimYaw))
-                _state.ServerSetHeldObject(pickup.NetworkObject);
+            if (pickup.ServerTryHold(OwnerClientId, target, _player.AimYaw))
+                _player.ServerSetHeldObject(pickup.NetworkObject);
         }
 
         /// <summary>Let go of whatever this player holds (e.g. when getting into a seat).</summary>
@@ -69,20 +69,20 @@ namespace Hotshot.Player
             if (ServerTryGetHeld(out Pickup held))
                 held.ServerRelease();
 
-            _state.ServerClearHeldObject();
+            _player.ServerClearHeldObject();
         }
 
         /// <summary>The held Pickup, if we still hold it. Clears stale state otherwise.</summary>
         private bool ServerTryGetHeld(out Pickup held)
         {
             held = null;
-            NetworkObject obj = _state.Held;
+            NetworkObject obj = _player.Held;
             if (obj == null) return false;
 
             held = obj.GetComponent<Pickup>();
             if (held != null && held.HolderClientId.Value == OwnerClientId) return true;
 
-            _state.ServerClearHeldObject(); // the object was released some other way
+            _player.ServerClearHeldObject(); // the object was released some other way
             held = null;
             return false;
         }

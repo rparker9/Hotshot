@@ -18,9 +18,8 @@ namespace Hotshot.Player
     /// Aim: yours comes straight from PlayerAim (exact). Other players' is their synced aim, smoothed so its
     /// network steps don't show.
     /// </summary>
-    [DefaultExecutionOrder(100)]   // after the body's animation and PlayerUpperBodyAnimation (50)
     [DisallowMultipleComponent]
-    [RequireComponent(typeof(PlayerSyncedState))]
+    [RequireComponent(typeof(PlayerRoot))]
     public sealed class PlayerSightline : NetworkBehaviour
     {
         [Header("Eyes")]
@@ -38,7 +37,7 @@ namespace Hotshot.Player
         [Tooltip("How fast other players' aim follows their synced aim (it arrives in network steps). 0 = instant.")]
         [Min(0f)] [SerializeField] private float aimSmoothSpeed = 15f;
 
-        private PlayerSyncedState _state;
+        private PlayerRoot _player;
         private PlayerAim _aim;          // your own body only
 
         private Vector3 _smoothedLocal;  // smoothed eyes, in the player's own space
@@ -50,7 +49,7 @@ namespace Hotshot.Player
         /// <summary>Has a head to put the eyes on (false = an error was logged at spawn).</summary>
         public bool IsReady { get; private set; }
 
-        /// <summary>Where this body's eyes are this frame (world). Final after this component's LateUpdate.</summary>
+        /// <summary>Where this body's eyes are this frame (world). Final after its LateTick (see PlayerRoot's frame order).</summary>
         public Vector3 EyePosition { get; private set; }
 
         /// <summary>Which way this body looks: your aim (recoil and seat included), or another player's smoothed aim.</summary>
@@ -79,7 +78,7 @@ namespace Hotshot.Player
         // LIFECYCLE
         // ============================================================
 
-        private void Awake() => _state = GetComponent<PlayerSyncedState>();
+        private void Awake() => _player = GetComponent<PlayerRoot>();
 
         public override void OnNetworkSpawn()
         {
@@ -103,8 +102,8 @@ namespace Hotshot.Player
                 Debug.LogError($"[PlayerSightline] {name}: no EyePoint below the player, so shots and reach won't " +
                                "start from the eyes.", this);
 
-            _pitch = _state.AimPitch;
-            _yaw = _state.AimYaw;
+            _pitch = _player.AimPitch;
+            _yaw = _player.AimYaw;
             _aimFrame = Time.frameCount;
             IsReady = true;
         }
@@ -115,7 +114,8 @@ namespace Hotshot.Player
             IsReady = false;
         }
 
-        private void LateUpdate()
+        /// <summary>Per-frame presentation. PlayerRoot calls this, in its frame order.</summary>
+        internal void LateTick()
         {
             if (!IsReady) return;
 
@@ -142,13 +142,13 @@ namespace Hotshot.Player
 
             if (aimSmoothSpeed <= 0f)
             {
-                _pitch = _state.AimPitch;
-                _yaw = _state.AimYaw;
+                _pitch = _player.AimPitch;
+                _yaw = _player.AimYaw;
                 return;
             }
             float t = 1f - Mathf.Exp(-aimSmoothSpeed * Time.deltaTime);
-            _pitch = Mathf.Lerp(_pitch, _state.AimPitch, t);
-            _yaw += Mathf.DeltaAngle(_yaw, _state.AimYaw) * t;   // DeltaAngle: 359° -> 1° the short way
+            _pitch = Mathf.Lerp(_pitch, _player.AimPitch, t);
+            _yaw += Mathf.DeltaAngle(_yaw, _player.AimYaw) * t;   // DeltaAngle: 359° -> 1° the short way
         }
 
         private void OnDrawGizmosSelected()

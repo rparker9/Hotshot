@@ -33,7 +33,7 @@ namespace Hotshot.Player
     /// when its own copy of the reload finishes.
     /// </summary>
     [DisallowMultipleComponent]
-    [RequireComponent(typeof(PlayerSyncedState), typeof(PlayerLoadout))]
+    [RequireComponent(typeof(PlayerRoot), typeof(PlayerLoadout))]
     public sealed partial class PlayerShooting : NetworkBehaviour
     {
         private const float MaxCatchUp = 0.25f;      // s, cap on projectile fast-forward
@@ -58,7 +58,7 @@ namespace Hotshot.Player
         [SerializeField, Min(0)] private int burstAllowance = 2;
 
         // ---- All machines ----
-        private PlayerSyncedState _state;
+        private PlayerRoot _player;
         private PlayerLoadout _loadout;
         private PlayerRiding _riding;
         private PlayerWeaponFx _fx;   // optional: without it, shots work but show no flash/tracer/impact
@@ -143,7 +143,7 @@ namespace Hotshot.Player
             get
             {
                 if (Weapon == null) return false;
-                if (_state.IsHolding) return false;
+                if (_player.IsHolding) return false;
                 if (!Mode.CanShoot()) return false;
                 return true;
             }
@@ -155,7 +155,7 @@ namespace Hotshot.Player
 
         private void Awake()
         {
-            _state = GetComponent<PlayerSyncedState>();
+            _player = GetComponent<PlayerRoot>();
             _loadout = GetComponent<PlayerLoadout>();
             _loadout.ServerLoadedRounds = slot => _validators[slot] != null ? _validators[slot].Ammo : -1;
             _riding = GetComponent<PlayerRiding>();
@@ -391,7 +391,7 @@ namespace Hotshot.Player
         /// <summary>The vehicle we're seated in, or null. Seats are server-written, so this works everywhere.</summary>
         private Transform SeatedVehicle()
         {
-            return _state.TryGetVehicle(out NetworkObject vehicle) ? vehicle.transform : null;
+            return _player.TryGetVehicle(out NetworkObject vehicle) ? vehicle.transform : null;
         }
     }
 }

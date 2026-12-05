@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Hotshot.Player
 {
     /// <summary>
-    /// YOUR PLAYER ONLY (IOwnerOnly: PlayerOwnerOnly switches it on): places your camera, once per frame, after
+    /// YOUR PLAYER ONLY (IOwnerOnly: PlayerRoot switches it on): places your camera, once per frame, after
     /// everything it depends on has moved. On every other copy of the player the camera object stays off.
     ///
     /// First person (on foot, or a first-person seat): it starts on the look rig (PlayerAim turns it) and then
@@ -18,7 +18,6 @@ namespace Hotshot.Player
     /// Shots and reach start from the same eyes (the EyePoint follows PlayerSightline); the aiming slide and head
     /// bob only move the camera. Owns the scene's fallback camera too (off while you have a player).
     /// </summary>
-    [DefaultExecutionOrder(105)]   // after PlayerSightline (100) has the eyes, before PlayerWeaponPose (110)
     [DisallowMultipleComponent]
     [RequireComponent(typeof(PlayerAim))]
     public sealed class PlayerCamera : MonoBehaviour, IOwnerOnly
@@ -54,7 +53,7 @@ namespace Hotshot.Player
         private float _driveFov;
         private Quaternion _driveTilt = Quaternion.identity;
 
-        // Third-person pose for this frame (set by SetThirdPerson every LateUpdate)
+        // Third-person pose for this frame (set by SetThirdPerson every frame, before LateTick)
         private bool _thirdPerson;
         private Vector3 _thirdPersonPos;
         private Quaternion _thirdPersonRot;
@@ -128,7 +127,7 @@ namespace Hotshot.Player
         // ============================================================
 
         /// <summary>
-        /// A cosmetic first-person offset, set every frame before LateUpdate (PlayerCameraBob). Position is in the
+        /// A cosmetic first-person offset, set every frame before LateTick (PlayerCameraBob). Position is in the
         /// yaw pivot's space, so "down" stays down when you look up or down; tilt is pitch, yaw, roll in degrees.
         /// Ignored in third person. Moves only the camera, never the EyePoint.
         /// </summary>
@@ -139,7 +138,7 @@ namespace Hotshot.Player
         }
 
         /// <summary>
-        /// Speed effects from PlayerDriveCamera, set every frame before LateUpdate: degrees added to the FOV, and a
+        /// Speed effects from PlayerDriveCamera, set every frame before LateTick: degrees added to the FOV, and a
         /// tilt (pitch, yaw, roll in degrees) on the third-person view for shake and banking. Zero = none.
         /// </summary>
         public void SetDriveEffects(float fovAdd, Vector3 tiltDegrees)
@@ -150,7 +149,7 @@ namespace Hotshot.Player
 
         /// <summary>
         /// Third person: the camera goes behind the focus point along your aim, pulled in if something is in
-        /// the way. Call every LateUpdate while it should be active (PlayerRiding does, for third-person seats).
+        /// the way. Call every frame (before LateTick) while it should be active (PlayerRiding does, for third-person seats).
         /// </summary>
         public void SetThirdPerson(Vector3 focus, float distance, Rigidbody ignore = null)
         {
@@ -176,7 +175,7 @@ namespace Hotshot.Player
             }
             dist = Mathf.Max(0.5f, dist - 0.1f);
 
-            // Just store it: LateUpdate places the camera (and blends into it after a switch).
+            // Just store it: LateTick places the camera (and blends into it after a switch).
             _thirdPersonPos = focus - dir * dist;
             _thirdPersonRot = Quaternion.LookRotation(dir, Vector3.up);
         }
@@ -199,7 +198,8 @@ namespace Hotshot.Player
         // PLACEMENT (every frame)
         // ============================================================
 
-        private void LateUpdate()
+        /// <summary>Per-frame presentation. PlayerRoot calls this, in its frame order.</summary>
+        internal void LateTick()
         {
             if (!_ready) return;
 

@@ -20,7 +20,6 @@ namespace Hotshot.Player
     /// server (VehicleNetState), not from how the local copy moves: a client's copy is moved by network
     /// interpolation, whose uneven steps made the acceleration effects jerk the camera back and forth.
     /// </summary>
-    [DefaultExecutionOrder(-60)]   // before PlayerRiding (-50) places the seat camera, before PlayerCamera (105)
     [DisallowMultipleComponent]
     public sealed class PlayerDriveCamera : MonoBehaviour, IOwnerOnly
     {
@@ -144,7 +143,8 @@ namespace Hotshot.Player
             _active = 0f;
         }
 
-        private void LateUpdate()
+        /// <summary>Per-frame presentation. PlayerRoot calls this, in its frame order.</summary>
+        internal void LateTick()
         {
             if (_riding == null || _camera == null) return;
             float dt = Time.deltaTime;

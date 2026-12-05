@@ -16,7 +16,7 @@ namespace Hotshot.Player
     ///     low ready (drawing) and lowers it back (putting away, switching); PlayerUpperBodyAnimation fades its
     ///     layer with it. Only synced state and the weapon asset decide it, so every machine agrees;
     ///   - Ads (0..1): how far into aiming, eased over the weapon's ADS Time; PlayerCamera zooms with it.
-    /// LateUpdate, the pose (after PlayerSightline and PlayerCamera):
+    /// LateTick, the pose (after PlayerSightline and PlayerCamera, in PlayerRoot's frame order):
     ///   1. relative to the sightline: the weapon's Hip pose, blending to its ADS pose (Sight at ADS Sight
     ///      Position), plus low ready (by how far it's not out), sprint pose, sway (steadier when aiming) and kick;
     ///   2. hands (PlayerArmIK): right hand so the Hand Socket lands on the handle, then the gun is placed
@@ -25,7 +25,6 @@ namespace Hotshot.Player
     /// Drawing and putting away aren't excluded: only the owner knows their timing, and the body has no draw
     /// clips, so the gun is held in pose from the start, the same on every machine.
     /// </summary>
-    [DefaultExecutionOrder(110)]   // LateUpdate after PlayerSightline (100) and PlayerCamera (105)
     [DisallowMultipleComponent]
     [RequireComponent(typeof(PlayerShooting), typeof(PlayerSightline), typeof(PlayerArmIK))]
     public sealed class PlayerWeaponPose : NetworkBehaviour
@@ -59,7 +58,7 @@ namespace Hotshot.Player
         [SerializeField] private Vector2 kickTiltHipAds = new(1f, 0.4f);
 
         private PlayerShooting _shooting;
-        private PlayerSyncedState _state;
+        private PlayerRoot _player;
         private PlayerSightline _sightline;
         private PlayerArmIK _arms;
         private PlayerWeaponFx _fx;
@@ -99,7 +98,7 @@ namespace Hotshot.Player
         private void Awake()
         {
             _shooting = GetComponent<PlayerShooting>();
-            _state = GetComponent<PlayerSyncedState>();
+            _player = GetComponent<PlayerRoot>();
             _sightline = GetComponent<PlayerSightline>();
             _arms = GetComponent<PlayerArmIK>();
             _fx = GetComponent<PlayerWeaponFx>();
@@ -178,10 +177,11 @@ namespace Hotshot.Player
         }
 
         // ============================================================
-        // POSE (LateUpdate)
+        // POSE (LateTick)
         // ============================================================
 
-        private void LateUpdate()
+        /// <summary>Per-frame presentation. PlayerRoot calls this, in its frame order.</summary>
+        internal void LateTick()
         {
             if (!_ready) return;
             float dt = Time.deltaTime;
@@ -208,7 +208,7 @@ namespace Hotshot.Player
             Pose eye = new(_sightline.EyePosition, _sightline.AimRotation);
             _kick.Update(def, dt);
             UpdateSway(def, eye.rotation, dt);
-            bool sprinting = !_state.IsSeated && _state.IsSprinting && !_shooting.IsAiming;
+            bool sprinting = !_player.IsSeated && _player.IsSprinting && !_shooting.IsAiming;
             _sprint = Mathf.MoveTowards(_sprint, sprinting ? 1f : 0f, dt / sprintBlendTime);
 
             // The gun: the animation's pose (on the hand socket) blended toward the held pose.

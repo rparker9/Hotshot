@@ -6,7 +6,7 @@ namespace Hotshot.Player
 {
     /// <summary>
     /// How a player is moving and where they're aiming: what other machines animate their body from.
-    /// The owner (PlayerMovement) fills one in every frame; PlayerSyncedState syncs it as ONE network value,
+    /// The owner (PlayerMovement) fills one in every frame; PlayerRoot syncs it as ONE network value,
     /// sent only when something changed. Add a field here when remote bodies need to see something new.
     /// </summary>
     public struct PlayerMotion : INetworkSerializable, IEquatable<PlayerMotion>

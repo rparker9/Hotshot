@@ -16,7 +16,7 @@ namespace Hotshot.Player
     ///   ModeActions - what you can do because of what you're doing: "Get out", "Drop", "Throw".
     /// </summary>
     [DisallowMultipleComponent]
-    [RequireComponent(typeof(PlayerSyncedState))]
+    [RequireComponent(typeof(PlayerRoot))]
     public sealed partial class PlayerInteraction : NetBehaviour, IInteractor
     {
         [Header("Reach")]
@@ -68,9 +68,9 @@ namespace Hotshot.Player
         private readonly List<ModeAction> _modeActions = new(2);
 
         // ---- All machines ----
-        private PlayerSyncedState _state;
+        private PlayerRoot _player;
         private PlayerCamera _camera;   // owner: what you're looking at
-        private Pickup _held;                 // what we're holding (from PlayerSyncedState.Held)
+        private Pickup _held;                 // what we're holding (from PlayerRoot.Held)
         private Pickup _ignoringCollisionWith;
 
         // ============================================================
@@ -79,7 +79,7 @@ namespace Hotshot.Player
 
         private void Awake()
         {
-            _state = GetComponent<PlayerSyncedState>();
+            _player = GetComponent<PlayerRoot>();
             _camera = GetComponent<PlayerCamera>();
             if (eye == null)
                 Debug.LogError($"{name}: PlayerInteraction has no EyePoint assigned.", this);
@@ -87,13 +87,13 @@ namespace Hotshot.Player
 
         public override void OnNetworkSpawn()
         {
-            _state.HeldChanged += OnHeldObjectChanged;
-            OnHeldObjectChanged(_state.Held);
+            _player.HeldChanged += OnHeldObjectChanged;
+            OnHeldObjectChanged(_player.Held);
         }
 
         public override void OnNetworkDespawn()
         {
-            _state.HeldChanged -= OnHeldObjectChanged;
+            _player.HeldChanged -= OnHeldObjectChanged;
             if (IsServer) ServerDrop();
         }
 
@@ -101,7 +101,7 @@ namespace Hotshot.Player
         {
             if (!IsOwner || _camera == null || _camera.Camera == null) return;
 
-            _lookedAt = _state.IsSeated ? null : FindLookedAt();
+            _lookedAt = _player.IsSeated ? null : FindLookedAt();
             UpdateModeActions();
 
             if (_held != null && Time.time >= _nextCarryUpdate)
@@ -211,7 +211,7 @@ namespace Hotshot.Player
         {
             _modeActions.Clear();
 
-            if (_state.IsSeated)
+            if (_player.IsSeated)
             {
                 Context = ModeContext.Seated;
                 _modeActions.Add(new ModeAction(PromptKey.Interact, "Get out"));

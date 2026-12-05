@@ -6,7 +6,7 @@ using Hotshot.Core;
 namespace Hotshot.Player
 {
     /// <summary>
-    /// YOUR PLAYER ONLY (IOwnerOnly: PlayerOwnerOnly switches it on): the single source of input for your player.
+    /// YOUR PLAYER ONLY (IOwnerOnly: PlayerRoot switches it on): the single source of input for your player.
     /// Each frame it reads one PlayerInputFrame, turns your aim (PlayerAim), then hands the input to the current
     /// PlayerMode (on foot, driver, passenger), which decides what each key does.
     /// </summary>

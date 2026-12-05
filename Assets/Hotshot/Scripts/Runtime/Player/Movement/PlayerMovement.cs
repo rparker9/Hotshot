@@ -2,6 +2,7 @@ using System;
 using KinematicCharacterController;
 using Unity.Netcode;
 using UnityEngine;
+using Hotshot.Core;
 
 namespace Hotshot.Player
 {
@@ -16,12 +17,20 @@ namespace Hotshot.Player
     ///   a collider; the NetworkTransform (Authority Mode = Owner) moves it.
     /// - Never pushes rigidbodies (KCC's Interactive Rigidbody Handling must be OFF): vehicles
     ///   and pickups block the player like walls.
-    /// - Rides whatever rigidbody it stands on (e.g. the wagon) by following how that body
-    ///   actually moved, so it works on clients where vehicles are kinematic copies.
-    /// - Publishes movement/aim to PlayerSyncedState so remote players can animate.
+    /// - Vehicles are solid to the player, but physics ignores Player vs Vehicle (Project Settings > Physics).
+    ///   Otherwise the physics engine treats a rider's capsule as an immovable wall: on the host, a client's
+    ///   capsule lags a little behind the moving truck, so the truck drags against it and logs impacts. KCC
+    ///   does its own collision queries, so Solid Layers adds the vehicle layer back for the player alone.
+    /// - Rides whatever rigidbody it stands on (the truck bed) in that body's own space: before each step the
+    ///   character is put back on its spot on the body as the body is NOW, and each frame it's drawn on its spot
+    ///   on the body as RENDERED. So the truck can't move out from under it between steps (no shaking, no
+    ///   tailgate sliding into it at speed), and other machines get its spot on the truck (PlayerDeckSync), not a
+    ///   world position that's already out of date. Jumping keeps you with the truck while you're above it;
+    ///   leaving it (jumping off the side, landing elsewhere) keeps the truck's momentum.
+    /// - Publishes movement/aim to PlayerRoot so remote players can animate.
     /// </summary>
     [RequireComponent(typeof(KinematicCharacterMotor))]
-    [RequireComponent(typeof(PlayerSyncedState))]
+    [RequireComponent(typeof(PlayerRoot))]
     public sealed class PlayerMovement : NetworkBehaviour, ICharacterController
     {
         [SerializeField] private MovementSettings settings;
@@ -29,11 +38,22 @@ namespace Hotshot.Player
         /// <summary>Walk/run/sprint speeds etc. Read by PlayerLocomotionAnimation to map speed to the locomotion blend.</summary>
         public MovementSettings Settings => settings;
 
+        [Tooltip("Layers the player stands on and is blocked by even though physics ignores them for the Player layer " +
+                 "(Vehicle). The character controller adds these to the layers it collides with.")]
+        [SerializeField] private LayerMask solidLayers;
+
         [Tooltip("Turns the view when the ground you stand on turns (e.g. a wagon taking a corner)")]
         [SerializeField] private bool turnWithPlatform = true;
 
+        [Tooltip("In the air, you stay with the vehicle you jumped from while within this far (m) of its outline " +
+                 "(seen from above). Further out, you've left it and keep its momentum.")]
+        [Unit("m")][SerializeField, Min(0f)] private float deckAirMargin = 0.4f;
+
+        [Tooltip("...and while no higher than this (m) above its top.")]
+        [Unit("m")][SerializeField, Min(0f)] private float deckAirHeight = 4f;
+
         private KinematicCharacterMotor _motor;
-        private PlayerSyncedState _state;
+        private PlayerRoot _player;
         private PlayerAim _aim;
 
         // Latest input (set every frame by PlayerInputRouter, used every physics step)
@@ -54,11 +74,17 @@ namespace Hotshot.Player
         // Vertical speed during the last airborne step, for Landed (KCC removes it when we hit the ground).
         private float _airVerticalSpeed;
 
-        // Moving ground (platform) we're standing on
+        // Moving ground (platform, "deck") we're on: we live in its local space while on it
         private Rigidbody _platform;
-        private Vector3 _platformLocalPos;   // our position in the platform's space after the last step
-        private float _platformYaw;          // platform heading last step
-        private Vector3 _platformVelocity;   // the part of our velocity that came from the platform
+        private Vector3 _platformLocalPos;   // our spot in the platform's space after the last step
+        private Vector3 _prevLocalPos;       // ...and after the step before (to draw between steps)
+        private Vector3 _lastPlatformPos;    // platform position last step
+        private Vector3 _platformVelocity;   // how fast the platform is moving: kept as momentum when we leave it
+        private Bounds _deckBounds;          // the platform's outline, in its space
+        private NetworkObject _deckObject;   // for PlayerDeckSync
+        private PlayerDeckSync _deckSync;
+        private float _renderYaw;            // platform heading as last drawn (turns the view)
+        private bool _warnedNoDeckObject;
 
         // Held object: never collide with what we carry
         private Transform _held;
@@ -69,17 +95,31 @@ namespace Hotshot.Player
         private void Awake()
         {
             _motor = GetComponent<KinematicCharacterMotor>();
-            _state = GetComponent<PlayerSyncedState>();
+            _player = GetComponent<PlayerRoot>();
             _aim = GetComponent<PlayerAim>();
+            _deckSync = GetComponent<PlayerDeckSync>();
+            if (_deckSync == null)
+                Debug.LogError($"[PlayerMovement] {name}: no PlayerDeckSync, so other players see riders lag behind moving vehicles.", this);
 
             _motor.CharacterController = this;
             _motor.InteractiveRigidbodyHandling = false; // we never push rigidbodies; see class summary
         }
 
+        private void Start()
+        {
+            // After every Awake: KCC builds CollidableLayers from the physics matrix in its own Awake.
+            _motor.CollidableLayers |= solidLayers;
+
+            int vehicleLayer = LayerMask.NameToLayer("Vehicle");
+            if (vehicleLayer >= 0 && (_motor.CollidableLayers & (1 << vehicleLayer)) == 0)
+                Debug.LogError($"[PlayerMovement] {name}: the player doesn't collide with the Vehicle layer: it will fall " +
+                               "through vehicles and walk through them. Add Vehicle to Solid Layers.", this);
+        }
+
         public override void OnNetworkSpawn()
         {
-            _state.HeldChanged += OnHeldChanged;
-            OnHeldChanged(_state.Held);
+            _player.HeldChanged += OnHeldChanged;
+            OnHeldChanged(_player.Held);
 
             if (IsOwner)
             {
@@ -94,7 +134,7 @@ namespace Hotshot.Player
 
         public override void OnNetworkDespawn()
         {
-            _state.HeldChanged -= OnHeldChanged;
+            _player.HeldChanged -= OnHeldChanged;
         }
 
         private void OnHeldChanged(NetworkObject held) => _held = held != null ? held.transform : null;
@@ -137,10 +177,10 @@ namespace Hotshot.Player
         private void PublishState(float pitch)
         {
             bool active = IsActive;
-            Vector3 selfVelocity = active ? _motor.BaseVelocity - _platformVelocity : Vector3.zero;
+            Vector3 selfVelocity = active ? _motor.BaseVelocity : Vector3.zero;
             float horizSpeed = Vector3.ProjectOnPlane(selfVelocity, Vector3.up).magnitude;
 
-            _state.OwnerSetMotion(new PlayerMotion
+            _player.OwnerSetMotion(new PlayerMotion
             {
                 Move = active ? _move : Vector2.zero,
                 Speed = horizSpeed < 0.01f ? 0f : horizSpeed,
@@ -164,8 +204,8 @@ namespace Hotshot.Player
             Vector3 up = _motor.CharacterUp;
             bool grounded = _motor.GroundingStatus.IsStableOnGround;
 
-            // Our own velocity = what KCC left us last step, minus what the platform added.
-            Vector3 self = currentVelocity - _platformVelocity;
+            // Our own velocity (the platform's motion isn't in it: we're moved with the platform by position).
+            Vector3 self = currentVelocity;
             Vector3 horizontal = Vector3.ProjectOnPlane(self, up);
             float vertical = Vector3.Dot(self, up);
 
@@ -204,10 +244,7 @@ namespace Hotshot.Player
             if (grounded && horizontal.sqrMagnitude > 0f)
                 horizontal = _motor.GetDirectionTangentToSurface(horizontal, _motor.GroundingStatus.GroundNormal) * horizontal.magnitude;
 
-            // ---- Moving ground ----
-            _platformVelocity = ComputePlatformVelocity(deltaTime);
-
-            currentVelocity = horizontal + up * vertical + _platformVelocity;
+            currentVelocity = horizontal + up * vertical;
         }
 
         public void UpdateRotation(ref Quaternion currentRotation, float deltaTime)
@@ -217,11 +254,33 @@ namespace Hotshot.Player
             currentRotation = Quaternion.identity;
         }
 
+        public void BeforeCharacterUpdate(float deltaTime)
+        {
+            if (_platform == null) return;
+
+            // A kinematic copy (client) is moved by its transform; make sure its colliders are there before we
+            // collide with them. (Auto Sync Transforms is off.)
+            if (_platform.isKinematic) Physics.SyncTransforms();
+
+            Vector3 platformPos = PlatformPosition;
+            if (deltaTime > 0f) _platformVelocity = (platformPos - _lastPlatformPos) / deltaTime;
+            _lastPlatformPos = platformPos;
+
+            // Back onto our spot on the platform as it is now: the platform's own motion never has to be swept.
+            _motor.SetPosition(FromPlatformSpace(_platformLocalPos));
+        }
+
         public void AfterCharacterUpdate(float deltaTime)
         {
-            // Remember where we ended up on the platform, so next step we can follow it.
+            UpdateDeck();
+
+            // Remember where we ended up on the platform, and tell the other machines.
             if (_platform != null)
+            {
+                _prevLocalPos = _platformLocalPos;
                 _platformLocalPos = ToPlatformSpace(_motor.TransientPosition);
+                if (_deckSync != null && _deckObject != null) _deckSync.OwnerSet(_deckObject, _platformLocalPos);
+            }
         }
 
         public bool IsColliderValidForCollisions(Collider coll)
@@ -237,7 +296,7 @@ namespace Hotshot.Player
             if (!report.IsStable && Vector3.Dot(hitNormal, _motor.CharacterUp) < -0.5f)
             {
                 Vector3 v = _motor.BaseVelocity;
-                float up = Vector3.Dot(v - _platformVelocity, _motor.CharacterUp);
+                float up = Vector3.Dot(v, _motor.CharacterUp);
                 if (up > 0f) _motor.BaseVelocity = v - _motor.CharacterUp * up;
             }
         }
@@ -253,7 +312,6 @@ namespace Hotshot.Player
         }
 
         // Unused KCC callbacks
-        public void BeforeCharacterUpdate(float deltaTime) { }
         public void OnGroundHit(Collider hitCollider, Vector3 hitNormal, Vector3 hitPoint, ref HitStabilityReport report) { }
         public void ProcessHitStabilityReport(Collider hitCollider, Vector3 hitNormal, Vector3 hitPoint,
             Vector3 atCharacterPosition, Quaternion atCharacterRotation, ref HitStabilityReport report)
@@ -265,40 +323,111 @@ namespace Hotshot.Player
         // ============================================================
 
         /// <summary>
-        /// Velocity that keeps us at the same spot on the rigidbody we stand on.
-        /// Position-based (not the body's velocity), so it also works on clients where
-        /// vehicles are kinematic copies moved by the network.
+        /// After each step: get on a platform we've landed on, or leave the one we're on (landed elsewhere, or in the
+        /// air and no longer over it). Leaving keeps its momentum, as if we'd been carried by it.
         /// </summary>
-        private Vector3 ComputePlatformVelocity(float dt)
+        private void UpdateDeck()
         {
-            Rigidbody ground = _motor.GroundingStatus.IsStableOnGround && _motor.GroundingStatus.GroundCollider != null
-                ? _motor.GroundingStatus.GroundCollider.attachedRigidbody
+            var grounding = _motor.GroundingStatus;
+            Rigidbody ground = grounding.IsStableOnGround && grounding.GroundCollider != null
+                ? grounding.GroundCollider.attachedRigidbody
                 : null;
 
-            if (ground != _platform)
+            if (_platform != null)
             {
-                // Leaving a platform: the platform velocity stays in our own velocity (we keep momentum).
-                // Landing on one: start following it from where we are.
-                _platform = ground;
-                if (_platform != null)
-                {
-                    _platformLocalPos = ToPlatformSpace(_motor.TransientPosition);
-                    _platformYaw = PlatformRotation.eulerAngles.y;
-                }
-                return Vector3.zero;
+                bool leave = grounding.IsStableOnGround
+                    ? ground != _platform                                  // standing on something else
+                    : !OverDeck(ToPlatformSpace(_motor.TransientPosition)); // in the air, off to the side or far above
+                if (leave) LeavePlatform(keepMomentum: true);
             }
 
-            if (_platform == null) return Vector3.zero;
+            if (_platform == null && ground != null) EnterPlatform(ground);
+        }
 
-            // Turn the view with the platform.
-            float yaw = PlatformRotation.eulerAngles.y;
-            float yawDelta = Mathf.DeltaAngle(_platformYaw, yaw);
-            _platformYaw = yaw;
-            if (turnWithPlatform && _aim != null && Mathf.Abs(yawDelta) > 0.001f)
-                _aim.AddYaw(yawDelta);
+        private void EnterPlatform(Rigidbody body)
+        {
+            _platform = body;
+            _platformLocalPos = _prevLocalPos = ToPlatformSpace(_motor.TransientPosition);
+            _lastPlatformPos = PlatformPosition;
+            _platformVelocity = Vector3.zero;
+            _renderYaw = _platform.transform.eulerAngles.y;
+            _deckBounds = MeasureDeck(body);
 
-            Vector3 target = FromPlatformSpace(_platformLocalPos);
-            return (target - _motor.TransientPosition) / dt;
+            _deckObject = body.GetComponentInParent<NetworkObject>();
+            if (_deckObject == null && !_warnedNoDeckObject)
+            {
+                _warnedNoDeckObject = true;
+                Debug.LogWarning($"[PlayerMovement] Standing on '{body.name}', which has no NetworkObject: other players " +
+                                 "will see us by world position, lagging behind it if it moves.", body);
+            }
+        }
+
+        private void LeavePlatform(bool keepMomentum)
+        {
+            if (_platform == null) return;
+            if (keepMomentum) _motor.BaseVelocity += _platformVelocity;
+            _platform = null;
+            _deckObject = null;
+            _platformVelocity = Vector3.zero;
+            if (_deckSync != null) _deckSync.OwnerClear();
+        }
+
+        /// <summary>
+        /// Forget the platform without keeping its momentum: we're being moved somewhere else on purpose
+        /// (sat in a seat, put at a vehicle's exit point). PlayerRiding calls this.
+        /// </summary>
+        public void ForgetPlatform() => LeavePlatform(keepMomentum: false);
+
+        /// <summary>The platform's outline in its own space, from its solid colliders.</summary>
+        private Bounds MeasureDeck(Rigidbody body)
+        {
+            bool any = false;
+            var bounds = new Bounds();
+            foreach (Collider c in body.GetComponentsInChildren<Collider>())
+            {
+                if (c.isTrigger || c.attachedRigidbody != body) continue;
+                Bounds w = c.bounds;
+                for (int i = 0; i < 8; i++)
+                {
+                    Vector3 corner = new Vector3(
+                        (i & 1) == 0 ? w.min.x : w.max.x,
+                        (i & 2) == 0 ? w.min.y : w.max.y,
+                        (i & 4) == 0 ? w.min.z : w.max.z);
+                    Vector3 local = ToPlatformSpace(corner);
+                    if (!any) { bounds = new Bounds(local, Vector3.zero); any = true; }
+                    else bounds.Encapsulate(local);
+                }
+            }
+            return bounds;
+        }
+
+        /// <summary>In the air but still with the platform: within its outline (plus margin) and not far above it.</summary>
+        private bool OverDeck(Vector3 local)
+        {
+            Vector3 min = _deckBounds.min, max = _deckBounds.max;
+            return local.x > min.x - deckAirMargin && local.x < max.x + deckAirMargin
+                && local.z > min.z - deckAirMargin && local.z < max.z + deckAirMargin
+                && local.y > min.y - 1f && local.y < max.y + deckAirHeight;
+        }
+
+        /// <summary>
+        /// OWNER, every frame: draw us on our spot on the platform as it's rendered this frame (between the last two
+        /// steps' spots), after KCC's own interpolation, and turn the view as the platform turns.
+        /// </summary>
+        /// <summary>Per-frame presentation. PlayerRoot calls this, in its frame order.</summary>
+        internal void LateTick()
+        {
+            if (!IsOwner || _platform == null || !IsActive) return;
+
+            Transform platform = _platform.transform;   // rendered pose: interpolated on the host, network-moved on clients
+            float t = Time.fixedDeltaTime > 0f ? Mathf.Clamp01((Time.time - Time.fixedTime) / Time.fixedDeltaTime) : 1f;
+            Vector3 local = Vector3.Lerp(_prevLocalPos, _platformLocalPos, t);
+            transform.position = platform.position + platform.rotation * local;
+
+            float yaw = platform.eulerAngles.y;
+            float delta = Mathf.DeltaAngle(_renderYaw, yaw);
+            _renderYaw = yaw;
+            if (turnWithPlatform && _aim != null && Mathf.Abs(delta) > 0.0001f) _aim.AddYaw(delta);
         }
 
         // Simulated bodies (host): the physics pose. Kinematic copies (clients): the transform,

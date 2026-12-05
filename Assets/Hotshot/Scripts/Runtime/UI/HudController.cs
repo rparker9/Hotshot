@@ -327,7 +327,7 @@ namespace Hotshot.UI
         // ============================================================
 
         /// <summary>
-        /// Once the player's input exists (PlayerInputRouter creates it when PlayerOwnerOnly switches it on, which
+        /// Once the player's input exists (PlayerInputRouter creates it when PlayerRoot switches it on, which
         /// can happen after LocalPlayer fires), look up which key each action is bound to.
         /// </summary>
         private void ResolveKeys()

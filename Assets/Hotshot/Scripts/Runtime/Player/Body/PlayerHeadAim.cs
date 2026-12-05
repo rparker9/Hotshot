@@ -50,7 +50,8 @@ namespace Hotshot.Player
 
         private bool IsDriving => _riding != null && _riding.Mode == PlayerMode.Driver;
 
-        private void LateUpdate()
+        /// <summary>Per-frame presentation. PlayerRoot calls this, in its frame order.</summary>
+        internal void LateTick()
         {
             if (viewPosition == null || headAimTarget == null) return;
 
