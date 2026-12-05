@@ -3,34 +3,27 @@ using UnityEngine;
 namespace Hotshot.Player
 {
     /// <summary>
-    /// YOUR PLAYER ONLY (IOwnerOnly: PlayerRoot switches it on), presentation: moves your camera with your body. Footstep bob, a lean when
-    /// strafing, and a dip when you land (deeper the faster you fell). Settings in CameraBobSettings.
+    /// Bob: moves your first-person camera with your body. Footstep bob, a lean when strafing, and a dip when you land
+    /// (deeper the faster you fell). Settings in CameraBobSettings (Bob Settings).
     ///
     /// The bob is your body's own head movement, so its size, timing and shape come from the animations: it dips
     /// as each foot touches down, in step with your footstep sounds, and matches what other players see.
-    /// Note: PlayerCamera already puts the camera at your body's eyes (PlayerSightline), so this bob comes on top of that
+    /// Note: the camera already sits at your body's eyes (PlayerSightline), so this bob comes on top of that
     /// (CameraBobSettings Strength is an extra share, not the whole bob). Strafe lean and landing dip are only here.
     ///
-    /// It only hands an offset to PlayerCamera (SetViewOffset), which applies it in first person.
-    /// The EyePoint never moves, so shots, reach and what other players see are unaffected.
+    /// First person only, and only the camera moves: the EyePoint never does, so shots, reach and what other
+    /// players see are unaffected.
     /// </summary>
-    [DisallowMultipleComponent]
-    [RequireComponent(typeof(PlayerRoot), typeof(PlayerMovement), typeof(PlayerCamera))]
-    [RequireComponent(typeof(PlayerLocomotionAnimation))]
-    public sealed class PlayerCameraBob : MonoBehaviour, IOwnerOnly
+    public sealed partial class PlayerCamera
     {
-        [SerializeField] private CameraBobSettings settings;
+        [Header("Head bob")]
+        [SerializeField] private CameraBobSettings bobSettings;
 
         /// <summary>
         /// Seconds the head's slow-moving average takes to catch up: much longer than a step, much shorter than
         /// a change of gait. Subtracting it leaves only the per-step movement.
         /// </summary>
         private const float HeadMeanTime = 0.8f;
-
-        private PlayerRoot _player;
-        private PlayerMovement _motor;
-        private PlayerCamera _camera;
-        private PlayerLocomotionAnimation _body;
 
         private Vector3 _bob;             // eased footstep offset
         private float _bobRoll;
@@ -42,61 +35,56 @@ namespace Hotshot.Player
 
         private float _landStart = -1f;   // Time.time the current dip started, or -1
         private float _landDip;           // depth of the current dip (m)
+        private bool _bobOn;
 
-        private void Awake()
+        private void EnableBob()
         {
-            _player = GetComponent<PlayerRoot>();
-            _motor = GetComponent<PlayerMovement>();
-            _camera = GetComponent<PlayerCamera>();
-            _body = GetComponent<PlayerLocomotionAnimation>();
-        }
-
-        private void OnEnable()
-        {
-            if (settings == null)
+            if (bobSettings == null)
             {
-                Debug.LogError("[PlayerCameraBob] No CameraBobSettings assigned. No head bob.", this);
-                enabled = false;
+                Debug.LogError($"[PlayerCamera] {name}: no Bob Settings (CameraBobSettings) assigned. No head bob.", this);
                 return;
             }
-            _motor.Landed += OnLanded;
+            if (_player.Movement != null) _player.Movement.Landed += OnLanded;
+            _bobOn = true;
         }
 
-        private void OnDisable()
+        private void DisableBob()
         {
-            _motor.Landed -= OnLanded;   // safe even if it was never added
-            if (_camera != null) _camera.SetViewOffset(Vector3.zero, Vector3.zero);
+            if (_bobOn && _player.Movement != null) _player.Movement.Landed -= OnLanded;
+            _bobOn = false;
+            _viewOffset = Vector3.zero;
+            _viewTilt = Quaternion.identity;
         }
 
-        /// <summary>Runs in Update, so the camera (placed in LateTick) uses this frame's offset.</summary>
-        private void Update()
+        /// <summary>Every frame, before the camera is placed: this frame's bob offset and tilt.</summary>
+        private void UpdateBob(float dt)
         {
-            float dt = Time.deltaTime;
+            if (!_bobOn) return;
             Vector2 input = _player.IsSeated ? Vector2.zero : _player.MoveInput;
 
             // ---- Footstep bob ----
             HeadMovement(dt, out Vector3 bobTarget, out float rollTarget);
-            float ease = 1f - Mathf.Exp(-settings.smoothing * dt);
-            _bob = Vector3.Lerp(_bob, bobTarget * settings.strength, ease);
-            _bobRoll = Mathf.Lerp(_bobRoll, rollTarget * settings.strength, ease);
+            float ease = 1f - Mathf.Exp(-bobSettings.smoothing * dt);
+            _bob = Vector3.Lerp(_bob, bobTarget * bobSettings.strength, ease);
+            _bobRoll = Mathf.Lerp(_bobRoll, rollTarget * bobSettings.strength, ease);
 
             // ---- Strafe lean ----
-            _strafeRoll = Mathf.Lerp(_strafeRoll, -input.x * settings.strafeRoll,
-                                     1f - Mathf.Exp(-settings.strafeRollSmoothing * dt));
+            _strafeRoll = Mathf.Lerp(_strafeRoll, -input.x * bobSettings.strafeRoll,
+                                     1f - Mathf.Exp(-bobSettings.strafeRollSmoothing * dt));
 
             // ---- Landing dip (already smooth from its curve, so not eased again) ----
             float dip = 0f;
             if (_landStart >= 0f)
             {
-                float t = (Time.time - _landStart) / settings.landingDuration;
+                float t = (Time.time - _landStart) / bobSettings.landingDuration;
                 if (t >= 1f) _landStart = -1f;
-                else dip = settings.landingCurve.Evaluate(t) * _landDip;
+                else dip = bobSettings.landingCurve.Evaluate(t) * _landDip;
             }
-            float nod = settings.maxDip > 0f ? dip / settings.maxDip * settings.pitchAtMaxDip : 0f;
+            float nod = bobSettings.maxDip > 0f ? dip / bobSettings.maxDip * bobSettings.pitchAtMaxDip : 0f;
 
-            _camera.SetViewOffset(
-                _bob + Vector3.down * dip,
-                new Vector3(nod, 0f, _bobRoll + _strafeRoll));
+            // Position in the yaw pivot's space (so "down" stays down when you look up or down); tilt in degrees.
+            _viewOffset = _bob + Vector3.down * dip;
+            _viewTilt = Quaternion.Euler(nod, 0f, _bobRoll + _strafeRoll);
         }
 
         /// <summary>
@@ -108,7 +96,9 @@ namespace Hotshot.Player
         {
             offset = Vector3.zero;
             roll = 0f;
-            Transform root = _body.ModelRoot, head = _body.HeadBone, neck = _body.NeckBone;
+            PlayerLocomotionAnimation body = _player.Locomotion;
+            if (body == null) return;
+            Transform root = body.ModelRoot, head = body.HeadBone, neck = body.NeckBone;
             if (root == null || head == null || neck == null) return;   // PlayerLocomotionAnimation already logged it
 
             Vector3 h = root.InverseTransformPoint(head.position);
@@ -132,8 +122,8 @@ namespace Hotshot.Player
         /// <summary>From PlayerMovement (owner): we hit the ground falling at this speed (m/s).</summary>
         private void OnLanded(float fallSpeed)
         {
-            if (fallSpeed < settings.minLandingSpeed) return;
-            float depth = Mathf.Min(settings.maxDip, (fallSpeed - settings.minLandingSpeed) * settings.dipPerSpeed);
+            if (fallSpeed < bobSettings.minLandingSpeed) return;
+            float depth = Mathf.Min(bobSettings.maxDip, (fallSpeed - bobSettings.minLandingSpeed) * bobSettings.dipPerSpeed);
 
             // A new landing during a dip only replaces it if it's harder.
             if (_landStart >= 0f && depth <= _landDip) return;

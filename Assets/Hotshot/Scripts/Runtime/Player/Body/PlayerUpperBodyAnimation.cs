@@ -1,4 +1,3 @@
-using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.Serialization;
 using Hotshot.Combat;
@@ -17,7 +16,7 @@ namespace Hotshot.Player
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(PlayerShooting), typeof(PlayerWeaponPose), typeof(PlayerSightline))]
-    public sealed class PlayerUpperBodyAnimation : NetworkBehaviour
+    public sealed class PlayerUpperBodyAnimation : MonoBehaviour
     {
         [Header("Body")]
         [SerializeField] private Animator animator;
@@ -85,7 +84,8 @@ namespace Hotshot.Player
             }
         }
 
-        public override void OnNetworkSpawn()
+        /// <summary>The player spawned on the network. PlayerRoot calls this.</summary>
+        internal void OnPlayerSpawned()
         {
             if (animator == null)
             {

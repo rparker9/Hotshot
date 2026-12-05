@@ -1,4 +1,3 @@
-using Unity.Netcode;
 using UnityEngine;
 using Hotshot.Core;
 
@@ -8,7 +7,7 @@ namespace Hotshot.Player
     /// EVERY BODY, presentation: the body's sightline, where its eyes are and which way they look. One answer
     /// for every machine, so what follows it looks the same to everyone:
     ///   - PlayerWeaponPose holds the gun relative to it,
-    ///   - PlayerHeadAim turns the head along it,
+    ///   - head aim (PlayerSightline.HeadAim.cs) turns the head along it,
     ///   - PlayerCamera (your own body) puts your camera at the eyes;
     ///   - the EyePoint follows the eyes, so shots and reach start where you see from (crouching, seated...).
     ///     Every machine does this for every body, so the server checks shots from its copy of the same eyes.
@@ -20,7 +19,7 @@ namespace Hotshot.Player
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(PlayerRoot))]
-    public sealed class PlayerSightline : NetworkBehaviour
+    public sealed partial class PlayerSightline : MonoBehaviour
     {
         [Header("Eyes")]
         [Tooltip("The head bone. Empty = the Animator's humanoid Head (from PlayerLocomotionAnimation).")]
@@ -78,10 +77,17 @@ namespace Hotshot.Player
         // LIFECYCLE
         // ============================================================
 
-        private void Awake() => _player = GetComponent<PlayerRoot>();
-
-        public override void OnNetworkSpawn()
+        private void Awake()
         {
+            _player = GetComponent<PlayerRoot>();
+            InitHeadAim();
+        }
+
+        /// <summary>The player spawned on the network. PlayerRoot calls this.</summary>
+        internal void OnPlayerSpawned()
+        {
+            SpawnHeadAim();
+
             if (head == null && TryGetComponent(out PlayerLocomotionAnimation body)) head = body.HeadBone;
             if (head == null)
             {
@@ -90,9 +96,9 @@ namespace Hotshot.Player
                 return;
             }
 
-            if (IsOwner)
+            if (_player.IsLocal)
             {
-                _aim = GetComponent<PlayerAim>();
+                _aim = _player.Aim;
                 if (_aim == null)
                     Debug.LogError($"[PlayerSightline] {name}: no PlayerAim, so your body's aim is your synced aim (laggy).", this);
             }
@@ -108,7 +114,8 @@ namespace Hotshot.Player
             IsReady = true;
         }
 
-        public override void OnNetworkDespawn()
+        /// <summary>The player is leaving the network. PlayerRoot calls this.</summary>
+        internal void OnPlayerDespawned()
         {
             if (eye != null) eye.StopFollowing();
             IsReady = false;

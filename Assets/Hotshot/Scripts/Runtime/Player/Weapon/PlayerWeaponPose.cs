@@ -1,4 +1,3 @@
-using Unity.Netcode;
 using UnityEngine;
 using Hotshot.Combat;
 using Hotshot.Core;
@@ -19,15 +18,15 @@ namespace Hotshot.Player
     /// LateTick, the pose (after PlayerSightline and PlayerCamera, in PlayerRoot's frame order):
     ///   1. relative to the sightline: the weapon's Hip pose, blending to its ADS pose (Sight at ADS Sight
     ///      Position), plus low ready (by how far it's not out), sprint pose, sway (steadier when aiming) and kick;
-    ///   2. hands (PlayerArmIK): right hand so the Hand Socket lands on the handle, then the gun is placed
+    ///   2. hands (PlayerWeaponPose.Arms.cs): right hand so the Hand Socket lands on the handle, then the gun is placed
     ///      exactly (sights line up even if the arm falls short); left hand onto the gun's Left Hand Grip.
     /// While reloading it hands the gun back to the animation clips (Pose Blend Time), so the reload shows.
     /// Drawing and putting away aren't excluded: only the owner knows their timing, and the body has no draw
     /// clips, so the gun is held in pose from the start, the same on every machine.
     /// </summary>
     [DisallowMultipleComponent]
-    [RequireComponent(typeof(PlayerShooting), typeof(PlayerSightline), typeof(PlayerArmIK))]
-    public sealed class PlayerWeaponPose : NetworkBehaviour
+    [RequireComponent(typeof(PlayerShooting), typeof(PlayerSightline))]
+    public sealed partial class PlayerWeaponPose : MonoBehaviour
     {
         [Header("Gun")]
         [Tooltip("Empty child of the right hand bone. The gun's root (its handle) goes exactly here.")]
@@ -60,7 +59,6 @@ namespace Hotshot.Player
         private PlayerShooting _shooting;
         private PlayerRoot _player;
         private PlayerSightline _sightline;
-        private PlayerArmIK _arms;
         private PlayerWeaponFx _fx;
         private bool _ready;
 
@@ -100,16 +98,16 @@ namespace Hotshot.Player
             _shooting = GetComponent<PlayerShooting>();
             _player = GetComponent<PlayerRoot>();
             _sightline = GetComponent<PlayerSightline>();
-            _arms = GetComponent<PlayerArmIK>();
             _fx = GetComponent<PlayerWeaponFx>();
+            InitArms();
         }
 
-        public override void OnNetworkSpawn()
+        /// <summary>The player spawned on the network. PlayerRoot calls this.</summary>
+        internal void OnPlayerSpawned()
         {
             string missing = handSocket == null ? "a Hand Socket (an empty under the right hand bone)"
                            : _sightline == null ? "a PlayerSightline on the Player root"
-                           : _arms == null ? "a PlayerArmIK on the Player root"
-                           : !_arms.IsReady ? "a working PlayerArmIK (see its error)"
+                           : !ArmsReady ? "working hand IK (see the error above)"
                            : null;
             if (missing != null)
             {
@@ -121,7 +119,8 @@ namespace Hotshot.Player
             _ready = true;
         }
 
-        public override void OnNetworkDespawn()
+        /// <summary>The player is leaving the network. PlayerRoot calls this.</summary>
+        internal void OnPlayerDespawned()
         {
             if (!_ready) return;
             _shooting.Fired -= OnFired;
@@ -218,15 +217,15 @@ namespace Hotshot.Player
                            Quaternion.Slerp(handSocket.rotation, target.rotation, w));
 
             // Right hand on the handle, then the gun exactly where it should be, even if the arm fell short.
-            Pose hand = _arms.RightHandPoseFor(handSocket, gun);
-            _arms.Solve(PlayerArmIK.Side.Right, hand.position, hand.rotation, 1f, def.name);
+            Pose hand = RightHandPoseFor(handSocket, gun);
+            SolveArm(ArmSide.Right, hand.position, hand.rotation, 1f, def.name);
             model.transform.SetPositionAndRotation(gun.position, gun.rotation);
 
             // Left hand on its grip: fixed on the gun, so it follows every bit of sway and kick.
             // Blended out with the pose, so the clips have it while reloading.
             Transform grip = model.LeftHandGrip;
             if (grip != null)
-                _arms.Solve(PlayerArmIK.Side.Left, grip.position, grip.rotation, w, def.name);
+                SolveArm(ArmSide.Left, grip.position, grip.rotation, w, def.name);
         }
 
         /// <summary>Where the gun's root (handle) goes this frame, in world space, relative to the eyes.</summary>

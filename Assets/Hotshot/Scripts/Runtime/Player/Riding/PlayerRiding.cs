@@ -28,8 +28,6 @@ namespace Hotshot.Player
         private Collider _capsule;
         private PlayerAim _aim;          // owner: aim relative to the seat
         private PlayerCamera _camera;    // owner: the third-person seat camera
-        private PlayerDriveCamera _driveCamera;   // owner: speed effects on the driver's camera (optional)
-        private bool _warnedNoDriveCamera;
 
         private VehicleSeating _vehicle;
         private Rigidbody _vehicleBody;
@@ -69,7 +67,6 @@ namespace Hotshot.Player
             _capsule = GetComponent<CapsuleCollider>();
             _aim = GetComponent<PlayerAim>();
             _camera = GetComponent<PlayerCamera>();
-            _driveCamera = GetComponent<PlayerDriveCamera>();
         }
 
         // ============================================================
@@ -187,19 +184,7 @@ namespace Hotshot.Player
             {
                 // Halo-style: free world-space orbit around the vehicle.
                 _aim.SetReference(null);
-                Vector3 focus = _seat.CameraFocusPoint;
-                float distance = _seat.CameraDistance;
-                if (_driveCamera != null && _driveCamera.isActiveAndEnabled)
-                {
-                    focus += _driveCamera.FocusOffset;
-                    distance += _driveCamera.ExtraDistance;
-                }
-                else if (IsDriving && !_warnedNoDriveCamera)
-                {
-                    _warnedNoDriveCamera = true;
-                    Debug.LogWarning($"[PlayerRiding] {name}: no PlayerDriveCamera, so the driver's camera has no speed effects.", this);
-                }
-                _camera.SetThirdPerson(focus, distance, _vehicleBody);
+                _camera.SetThirdPerson(_seat.CameraFocusPoint, _seat.CameraDistance, _vehicleBody);   // speed effects added there
             }
             else
             {

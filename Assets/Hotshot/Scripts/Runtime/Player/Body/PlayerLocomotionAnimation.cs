@@ -1,5 +1,4 @@
 using System;
-using Unity.Netcode;
 using UnityEngine;
 using Hotshot.Vehicles;
 using Hotshot.Core;
@@ -22,7 +21,7 @@ namespace Hotshot.Player
     /// Missing optional Animator parameters are skipped quietly.
     /// </summary>
     [RequireComponent(typeof(PlayerRoot), typeof(PlayerMovement))]
-    public sealed class PlayerLocomotionAnimation : NetworkBehaviour
+    public sealed class PlayerLocomotionAnimation : MonoBehaviour
     {
         [Header("Character Model")]
         [Tooltip("Character visual root: rotates to face the aim direction (or the seat)")]
@@ -183,9 +182,10 @@ namespace Hotshot.Player
                 Debug.LogError($"[PlayerLocomotionAnimation] {name}: the body has no humanoid Head and Neck bones.", this);
         }
 
-        public override void OnNetworkSpawn()
+        /// <summary>The player spawned on the network. PlayerRoot calls this.</summary>
+        internal void OnPlayerSpawned()
         {
-            if (IsOwner)
+            if (_player.IsLocal)
             {
                 foreach (Renderer r in shadowsOnlyForOwner)
                     if (r != null) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
@@ -200,7 +200,7 @@ namespace Hotshot.Player
         /// <summary>Per-frame presentation. PlayerRoot calls this, in its frame order.</summary>
         internal void LateTick()
         {
-            if (!IsSpawned || _animator == null) return;
+            if (!_player.IsSpawned || _animator == null) return;
 
             Animate(instant: false);
             UpdateStrideClock();

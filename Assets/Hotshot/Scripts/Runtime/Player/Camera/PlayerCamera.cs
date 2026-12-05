@@ -8,19 +8,19 @@ namespace Hotshot.Player
     ///
     /// First person (on foot, or a first-person seat): it starts on the look rig (PlayerAim turns it) and then
     ///   1. moves to your body's eyes (PlayerSightline), so you see from your own head;
-    ///   2. adds the head bob offset and tilt (PlayerCameraBob);
+    ///   2. adds the head bob offset and tilt (PlayerCamera.Bob.cs);
     ///   3. while aiming, slides onto the gun's sight line and zooms (the weapon's ADS Sight Position x/y and
     ///      ADS FOV Multiplier; PlayerWeaponPose keeps the gun itself where everyone sees it).
     /// Third person (some vehicle seats): behind a focus point along your aim, pulled in if something's in the
-    /// way. Switching between the two blends over View Blend Time. While driving, PlayerDriveCamera adds FOV and a
-    /// tilt (shake, banking) on top: see SetDriveEffects.
+    /// way. Switching between the two blends over View Blend Time. While driving, the speed effects
+    /// (PlayerCamera.Speed.cs) add FOV, pull-back, drop, shake and banking on top.
     ///
     /// Shots and reach start from the same eyes (the EyePoint follows PlayerSightline); the aiming slide and head
     /// bob only move the camera. Owns the scene's fallback camera too (off while you have a player).
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(PlayerAim))]
-    public sealed class PlayerCamera : MonoBehaviour, IOwnerOnly
+    public sealed partial class PlayerCamera : MonoBehaviour, IOwnerOnly
     {
         [Tooltip("Your camera: a child of the look rig's Pitch Pivot")]
         [SerializeField] private Camera playerCamera;
@@ -35,6 +35,7 @@ namespace Hotshot.Player
 
         private const string FallbackCameraTag = "FallbackCamera";
 
+        private PlayerRoot _player;
         private PlayerAim _aim;
         private PlayerSightline _sightline;
         private PlayerWeaponPose _pose;
@@ -45,18 +46,19 @@ namespace Hotshot.Player
         private Vector3 _firstPersonLocalPos;
         private Quaternion _firstPersonLocalRot;
 
-        // Cosmetic offset (head bob, landing dip), see SetViewOffset
+        // First-person cosmetic offset (head bob, landing dip): PlayerCamera.Bob.cs. Position in the yaw pivot's space.
         private Vector3 _viewOffset;
         private Quaternion _viewTilt = Quaternion.identity;
 
-        // Driving effects (PlayerDriveCamera): extra FOV, and a tilt applied to the third-person view
+        // Driving effects (PlayerCamera.Speed.cs): extra FOV, and a tilt applied to the third-person view
         private float _driveFov;
         private Quaternion _driveTilt = Quaternion.identity;
 
-        // Third-person pose for this frame (set by SetThirdPerson every frame, before LateTick)
+        // Third person: what the seat asked for this frame (SetThirdPerson, before LateTick)
         private bool _thirdPerson;
-        private Vector3 _thirdPersonPos;
-        private Quaternion _thirdPersonRot;
+        private Vector3 _thirdPersonFocus;
+        private float _thirdPersonDistance;
+        private Rigidbody _thirdPersonIgnore;
 
         // View blend: from the camera pose at the moment of switching, toward the live target pose
         private float _blendProgress = 1f;   // 0 = just switched, 1 = done
@@ -76,9 +78,11 @@ namespace Hotshot.Player
 
         private void Awake()
         {
+            _player = GetComponent<PlayerRoot>();
             _aim = GetComponent<PlayerAim>();
             _sightline = GetComponent<PlayerSightline>();
             _pose = GetComponent<PlayerWeaponPose>();
+            InitSpeed();
 
             if (playerCamera == null)
             {
@@ -111,11 +115,16 @@ namespace Hotshot.Player
             _fallbackCamera = GameObject.FindGameObjectWithTag(FallbackCameraTag);
             if (_fallbackCamera != null) _fallbackCamera.SetActive(false);
             _ready = true;
+
+            EnableBob();
+            EnableSpeed();
         }
 
         private void OnDisable()
         {
             if (!_ready) return;
+            DisableBob();
+            DisableSpeed();
             // The camera object goes with the player; only the scene's fallback camera needs turning back on.
             if (_fallbackCamera == null) _fallbackCamera = GameObject.FindGameObjectWithTag(FallbackCameraTag);
             if (_fallbackCamera != null) _fallbackCamera.SetActive(true);
@@ -127,29 +136,9 @@ namespace Hotshot.Player
         // ============================================================
 
         /// <summary>
-        /// A cosmetic first-person offset, set every frame before LateTick (PlayerCameraBob). Position is in the
-        /// yaw pivot's space, so "down" stays down when you look up or down; tilt is pitch, yaw, roll in degrees.
-        /// Ignored in third person. Moves only the camera, never the EyePoint.
-        /// </summary>
-        public void SetViewOffset(Vector3 position, Vector3 tiltDegrees)
-        {
-            _viewOffset = position;
-            _viewTilt = Quaternion.Euler(tiltDegrees);
-        }
-
-        /// <summary>
-        /// Speed effects from PlayerDriveCamera, set every frame before LateTick: degrees added to the FOV, and a
-        /// tilt (pitch, yaw, roll in degrees) on the third-person view for shake and banking. Zero = none.
-        /// </summary>
-        public void SetDriveEffects(float fovAdd, Vector3 tiltDegrees)
-        {
-            _driveFov = fovAdd;
-            _driveTilt = Quaternion.Euler(tiltDegrees);
-        }
-
-        /// <summary>
         /// Third person: the camera goes behind the focus point along your aim, pulled in if something is in
-        /// the way. Call every frame (before LateTick) while it should be active (PlayerRiding does, for third-person seats).
+        /// the way. Call every frame (before LateTick) while it should be active (PlayerRiding does, for third-person
+        /// seats). The speed effects are added on top while driving.
         /// </summary>
         public void SetThirdPerson(Vector3 focus, float distance, Rigidbody ignore = null)
         {
@@ -161,6 +150,18 @@ namespace Hotshot.Player
                 _thirdPerson = true;
             }
 
+            // Just store it: LateTick places the camera (and blends into it after a switch).
+            _thirdPersonFocus = focus;
+            _thirdPersonDistance = distance;
+            _thirdPersonIgnore = ignore;
+        }
+
+        /// <summary>Third person: behind the focus along the aim, pulled in if something's in the way.</summary>
+        private void ThirdPersonPose(out Vector3 position, out Quaternion rotation)
+        {
+            Vector3 focus = _thirdPersonFocus + _speedFocusOffset;
+            float distance = _thirdPersonDistance + _speedExtraDistance;
+
             Vector3 dir = _aim.AimDirection;
             float dist = distance;
             int count = Physics.SphereCastNonAlloc(focus, thirdPersonCollisionRadius, -dir, _hits, distance,
@@ -168,16 +169,15 @@ namespace Hotshot.Player
             for (int i = 0; i < count; i++)
             {
                 var h = _hits[i];
-                if (h.distance <= 0f) continue;                          // overlapping at start (e.g. inside the vehicle)
-                if (ignore != null && h.rigidbody == ignore) continue;    // not our own vehicle
-                if (h.collider.transform.IsChildOf(transform)) continue;  // or ourselves
+                if (h.distance <= 0f) continue;                                          // overlapping at start (inside the vehicle)
+                if (_thirdPersonIgnore != null && h.rigidbody == _thirdPersonIgnore) continue;   // not our own vehicle
+                if (h.collider.transform.IsChildOf(transform)) continue;                  // or ourselves
                 if (h.distance < dist) dist = h.distance;
             }
             dist = Mathf.Max(0.5f, dist - 0.1f);
 
-            // Just store it: LateTick places the camera (and blends into it after a switch).
-            _thirdPersonPos = focus - dir * dist;
-            _thirdPersonRot = Quaternion.LookRotation(dir, Vector3.up);
+            position = focus - dir * dist;
+            rotation = Quaternion.LookRotation(dir, Vector3.up) * _driveTilt;
         }
 
         /// <summary>Back to first person (blends).</summary>
@@ -202,6 +202,9 @@ namespace Hotshot.Player
         internal void LateTick()
         {
             if (!_ready) return;
+            float dt = Time.deltaTime;
+            UpdateSpeed(dt);
+            UpdateBob(dt);
 
             Transform cam = playerCamera.transform;
             float ads = AimAmount(out Vector2 sightSlide);
@@ -211,8 +214,7 @@ namespace Hotshot.Player
             Quaternion targetRot;
             if (_thirdPerson)
             {
-                targetPos = _thirdPersonPos;
-                targetRot = _thirdPersonRot * _driveTilt;
+                ThirdPersonPose(out targetPos, out targetRot);
                 ads = 0f;
             }
             else
@@ -222,7 +224,7 @@ namespace Hotshot.Player
 
             if (_blendProgress < 1f)
             {
-                _blendProgress = viewBlendTime > 0f ? Mathf.Min(1f, _blendProgress + Time.deltaTime / viewBlendTime) : 1f;
+                _blendProgress = viewBlendTime > 0f ? Mathf.Min(1f, _blendProgress + dt / viewBlendTime) : 1f;
                 float t = Mathf.SmoothStep(0f, 1f, _blendProgress);   // ease in and out
                 targetPos = Vector3.Lerp(_blendFromPos, targetPos, t);
                 targetRot = Quaternion.Slerp(_blendFromRot, targetRot, t);

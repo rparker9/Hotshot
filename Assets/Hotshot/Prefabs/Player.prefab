@@ -200,27 +200,21 @@ GameObject:
   - component: {fileID: 4639774502187921005}
   - component: {fileID: 4644417573710800290}
   - component: {fileID: 6140307010252372076}
-  - component: {fileID: -1377371021338364903}
   - component: {fileID: 1094913321762389420}
-  - component: {fileID: 7642939874339136735}
   - component: {fileID: 6428641384384903603}
   - component: {fileID: 1165596923929477067}
   - component: {fileID: 749216382493478057}
   - component: {fileID: 8482177694023562532}
   - component: {fileID: 7672420752586634341}
-  - component: {fileID: 5028880458671205347}
   - component: {fileID: 3831143557451726574}
   - component: {fileID: 5547614053976650160}
   - component: {fileID: 6099964804004369006}
-  - component: {fileID: 1744349384822415783}
-  - component: {fileID: 3125080228751039274}
   - component: {fileID: 6231915079640232089}
   - component: {fileID: 6783150253702347067}
   - component: {fileID: -4944683032109818304}
   - component: {fileID: 1275136076742149325}
   - component: {fileID: 1225531027342097268}
   - component: {fileID: 1260412740578818392}
-  - component: {fileID: 6984045692238478296}
   - component: {fileID: 2878772368533645448}
   - component: {fileID: 6914431616087682025}
   m_Layer: 3
@@ -363,21 +357,6 @@ MonoBehaviour:
   SwitchTransformSpaceWhenParented: 0
   Interpolate: 1
   SlerpPosition: 0
---- !u!114 &-1377371021338364903
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 754087115129105432}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 3fedfee501e2f7145a7be79439191080, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Hotshot.Player::Hotshot.Player.PlayerDeckSync
-  ShowTopMostFoldoutHeaderGroup: 1
-  followRate: 20
-  leaveBlend: 0.25
 --- !u!114 &1094913321762389420
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -390,19 +369,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 59a3469ad84a18945ad89e073dc6838a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerState
-  ShowTopMostFoldoutHeaderGroup: 1
---- !u!114 &7642939874339136735
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 754087115129105432}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 10d346b6c72699b4ca432310088be4ec, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Hotshot.Player::Hotshot.Player.PlayerOwnerOnly
   ShowTopMostFoldoutHeaderGroup: 1
 --- !u!114 &6428641384384903603
 MonoBehaviour:
@@ -432,6 +398,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerMotor
   ShowTopMostFoldoutHeaderGroup: 1
+  followRate: 20
+  leaveBlend: 0.25
   settings: {fileID: 11400000, guid: 95907c61c2f7e7745a1d4580243751cb, type: 2}
   solidLayers:
     serializedVersion: 2
@@ -463,6 +431,55 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c2e48f210be336942b2713202e3d0e7b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Hotshot.Player::Hotshot.Player.PlayerCamera
+  bobSettings: {fileID: 11400000, guid: 570be5781356ad041911c9025aa500de, type: 2}
+  topSpeedOverride: 40
+  speedSmoothing: 8
+  accelSmoothing: 4
+  fadeTime: 0.5
+  fovAtTopSpeed: 20
+  fovCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  overspeedFov: 1.5
+  accelFov: 0.8
+  accelFovLimits: {x: -4, y: 6}
+  maxFovAdd: 26
+  fovResponse: 6
+  pullBackAtTopSpeed: 1.2
+  dropAtTopSpeed: 0.45
+  accelLag: 0.12
+  accelLagLimits: {x: -0.6, y: 1.2}
+  shakeStart: 0.8
+  shakeAtTopSpeed: 0.35
+  skidShake: 0.1
+  shakeFrequency: 12
+  bankPerTurnRate: 0.04
+  maxBank: 3
+  bankResponse: 4
+  speedProfile: {fileID: 11400000, guid: 8b5af7542b84d8b448d2ed8b7710bb12, type: 2}
+  profileRange: {x: 0.6, y: 1.15}
+  profilePriority: 50
   playerCamera: {fileID: 737431419235216918}
   nearClip: 0.05
   thirdPersonCollisionRadius: 0.25
@@ -492,19 +509,6 @@ MonoBehaviour:
   seatViewSmoothing: 0.03
   recoilSnappiness: 25
   recoilReturnSpeed: 8
---- !u!114 &5028880458671205347
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 754087115129105432}
-  m_Enabled: 0
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 6fcb16d75e866654e902c94fe217046f, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Hotshot.Player::Hotshot.Player.PlayerHeadBob
-  settings: {fileID: 11400000, guid: 570be5781356ad041911c9025aa500de, type: 2}
 --- !u!114 &3831143557451726574
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -517,7 +521,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 66214faa9eb9e484c93f25fe506e941f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Hotshot.Player::Hotshot.Player.TrueFirstPersonView
-  ShowTopMostFoldoutHeaderGroup: 1
+  lookRig: {fileID: 37910311353614404}
+  viewPosition: {fileID: 6044788061449637261}
+  headAimTarget: {fileID: 8394587369324738337}
+  aimDistance: 10
+  blendSpeed: 4
   head: {fileID: 1178269319564896591}
   eyeOffset: {x: 0, y: 0.08, z: 0.1}
   smoothing: 0.1
@@ -535,7 +543,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d8e5b7f3ca75544429b61452c20dedf5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerAnimationClient
-  ShowTopMostFoldoutHeaderGroup: 1
   characterModelRoot: {fileID: 5331844159460605588}
   shadowsOnlyForOwner: []
   moveSpeedParam: MoveSpeed
@@ -569,7 +576,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0267a1af5a1fe454a82d2630767754cb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WeaponViewThirdPerson
-  ShowTopMostFoldoutHeaderGroup: 1
   animator: {fileID: 1213354612960059830}
   spineBones:
   - {fileID: 1012804521504090315}
@@ -585,40 +591,6 @@ MonoBehaviour:
   isAimingParam: IsAiming
   isReloadingParam: IsReloading
   reloadProgressParam: ReloadProgress
---- !u!114 &1744349384822415783
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 754087115129105432}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 67fff59a6996ef24bbd688772ae48492, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PlayerIKClient
-  ShowTopMostFoldoutHeaderGroup: 1
-  lookRig: {fileID: 37910311353614404}
-  viewPosition: {fileID: 6044788061449637261}
-  headAimTarget: {fileID: 8394587369324738337}
-  aimDistance: 10
-  blendSpeed: 4
---- !u!114 &3125080228751039274
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 754087115129105432}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8c50bea1a5251b1448160987501930a1, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Hotshot.Player::Hotshot.Player.ArmIK
-  animator: {fileID: 1213354612960059830}
-  elbowHint: {x: 0.35, y: -0.6, z: -0.2}
-  maxShoulderAngle: 20
-  reachTolerance: 0.01
 --- !u!114 &6231915079640232089
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -670,7 +642,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a82fe317836848b489b8fd75fa9c2190, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Hotshot.Player::Hotshot.Player.FirstPersonGunPose
-  ShowTopMostFoldoutHeaderGroup: 1
+  animator: {fileID: 1213354612960059830}
+  elbowHint: {x: 0.35, y: -0.6, z: -0.2}
+  maxShoulderAngle: 20
+  reachTolerance: 0.01
   handSocket: {fileID: 4242657956937025821}
   lowReadyPosition: {x: 0.02, y: -0.22, z: -0.1}
   lowReadyRotation: {x: 55, y: -15, z: 20}
@@ -737,66 +712,6 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   inputSendRate: 20
   parkDoubleTapTime: 0.3
---- !u!114 &6984045692238478296
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 754087115129105432}
-  m_Enabled: 0
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 458e72c42f19c4e489802194eaa434cb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Hotshot.Player::Hotshot.Player.PlayerDriveCamera
-  topSpeedOverride: 40
-  speedSmoothing: 8
-  accelSmoothing: 4
-  fadeTime: 0.5
-  fovAtTopSpeed: 20
-  fovCurve:
-    serializedVersion: 2
-    m_Curve:
-    - serializedVersion: 3
-      time: 0
-      value: 0
-      inSlope: 0
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0
-      outWeight: 0
-    - serializedVersion: 3
-      time: 1
-      value: 1
-      inSlope: 0
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0
-      outWeight: 0
-    m_PreInfinity: 2
-    m_PostInfinity: 2
-    m_RotationOrder: 4
-  overspeedFov: 1.5
-  accelFov: 0.8
-  accelFovLimits: {x: -4, y: 6}
-  maxFovAdd: 26
-  fovResponse: 6
-  pullBackAtTopSpeed: 1.2
-  dropAtTopSpeed: 0.45
-  accelLag: 0.12
-  accelLagLimits: {x: -0.6, y: 1.2}
-  shakeStart: 0.8
-  shakeAtTopSpeed: 0.35
-  skidShake: 0.1
-  shakeFrequency: 12
-  bankPerTurnRate: 0.04
-  maxBank: 3
-  bankResponse: 4
-  speedProfile: {fileID: 11400000, guid: 8b5af7542b84d8b448d2ed8b7710bb12, type: 2}
-  profileRange: {x: 0.6, y: 1.15}
-  profilePriority: 50
 --- !u!136 &2878772368533645448
 CapsuleCollider:
   m_ObjectHideFlags: 8

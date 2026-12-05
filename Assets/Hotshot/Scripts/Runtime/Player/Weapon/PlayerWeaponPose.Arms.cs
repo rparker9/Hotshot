@@ -5,20 +5,18 @@ using Hotshot.Core;
 namespace Hotshot.Player
 {
     /// <summary>
-    /// PRESENTATION ONLY, every machine: puts the body's hands where they're told, after animation.
-    /// The one place hand IK happens. Callers (PlayerWeaponPose, for every body) work out WHERE the hands go
-    /// and call Solve in LateUpdate; this does the arm maths
-    /// (TwoBoneIK, with shoulder assist), the elbow direction, and the out-of-reach warnings.
-    ///
-    /// Put it on the Player root. Needs a humanoid Animator below it.
+    /// Hands: puts the body's hands where the pose wants them, after animation. The one place hand IK happens: the
+    /// pose works out WHERE the hands go; this does the arm maths (TwoBoneIK, with shoulder assist), the elbow
+    /// direction, and the out-of-reach warnings. Needs a humanoid Animator below the player.
     /// Out of reach: a warning once per arm and label, and a red line in the Scene view (Gizmos on).
     /// </summary>
-    [DisallowMultipleComponent]
-    public sealed class PlayerArmIK : MonoBehaviour
+    public sealed partial class PlayerWeaponPose
     {
-        public enum Side { Right, Left }
+        public enum ArmSide { Right, Left }
 
-        [Tooltip("Empty = the first Animator below this object. Must be humanoid.")]
+        [Header("Hands (arm IK)")]
+
+        [Tooltip("Empty = the first Animator below the player. Must be humanoid.")]
         [SerializeField] private Animator animator;
         [Tooltip("Where the elbows point, from each shoulder, in the body's space: x outward (mirrored for the " +
                  "left arm), y up, z forward.")]
@@ -42,17 +40,17 @@ namespace Hotshot.Player
         private readonly HashSet<string> _warned = new();
 
         /// <summary>False (with an error logged) if the body has no humanoid arms.</summary>
-        public bool IsReady { get; private set; }
+        private bool ArmsReady { get; set; }
 
         /// <summary>The right hand bone (the gun's Hand Socket hangs under it).</summary>
         public Transform RightHand => _right.Hand;
 
-        private void Awake()
+        private void InitArms()
         {
             if (animator == null) animator = GetComponentInChildren<Animator>();
             if (animator == null || !animator.isHuman)
             {
-                Debug.LogError($"[PlayerArmIK] {name}: needs a humanoid Animator below it. No hand IK.", this);
+                Debug.LogError($"[PlayerWeaponPose] {name}: needs a humanoid Animator below it. No hand IK.", this);
                 return;
             }
 
@@ -63,13 +61,13 @@ namespace Hotshot.Player
             if (_right.Upper == null || _right.Lower == null || _right.Hand == null
                 || _left.Upper == null || _left.Lower == null || _left.Hand == null)
             {
-                Debug.LogError($"[PlayerArmIK] {name}: the humanoid is missing arm bones. No hand IK.", this);
+                Debug.LogError($"[PlayerWeaponPose] {name}: the humanoid is missing arm bones. No hand IK.", this);
                 return;
             }
             if (_right.Shoulder == null || _left.Shoulder == null)
-                Debug.LogWarning($"[PlayerArmIK] {name}: the humanoid has no Shoulder bones, so no shoulder assist.", this);
+                Debug.LogWarning($"[PlayerWeaponPose] {name}: the humanoid has no Shoulder bones, so no shoulder assist.", this);
 
-            IsReady = true;
+            ArmsReady = true;
         }
 
         private void Fill(Arm arm, HumanBodyBones shoulder, HumanBodyBones upper, HumanBodyBones lower, HumanBodyBones hand)
@@ -82,17 +80,17 @@ namespace Hotshot.Player
 
         /// <summary>
         /// Move a hand to a pose, blended from where the animation put it (weight 0 = untouched, 1 = exactly there).
-        /// Call in LateUpdate, after anything that moves the spine. Returns how far the hand fell short.
+        /// Call in LateTick, after anything that moves the spine. Returns how far the hand fell short.
         /// </summary>
         /// <param name="label">Names the target in the out-of-reach warning (e.g. the weapon), once per arm and label.</param>
-        public float Solve(Side side, Vector3 position, Quaternion rotation, float weight, string label)
+        private float SolveArm(ArmSide side, Vector3 position, Quaternion rotation, float weight, string label)
         {
-            if (!IsReady || weight <= 0f) return 0f;
-            Arm arm = side == Side.Right ? _right : _left;
+            if (!ArmsReady || weight <= 0f) return 0f;
+            Arm arm = side == ArmSide.Right ? _right : _left;
 
             Vector3 pos = Vector3.Lerp(arm.Hand.position, position, weight);
             Quaternion rot = Quaternion.Slerp(arm.Hand.rotation, rotation, weight);
-            float sign = side == Side.Right ? 1f : -1f;
+            float sign = side == ArmSide.Right ? 1f : -1f;
             Vector3 hint = arm.Upper.position + _body.TransformDirection(new Vector3(elbowHint.x * sign, elbowHint.y, elbowHint.z));
 
             arm.Target = pos;
@@ -100,7 +98,7 @@ namespace Hotshot.Player
             arm.MissFrame = Time.frameCount;
 
             if (weight >= 1f && arm.Miss > reachTolerance && _warned.Add($"{side}:{label}"))
-                Debug.LogWarning($"[PlayerArmIK] {name}: the {side.ToString().ToLower()} hand can't reach '{label}' (short by " +
+                Debug.LogWarning($"[PlayerWeaponPose] {name}: the {side.ToString().ToLower()} hand can't reach '{label}' (short by " +
                                  $"{arm.Miss * 100f:0.#} cm). Bring the target closer to the body. Red line in the Scene view.", this);
             return arm.Miss;
         }
@@ -109,7 +107,7 @@ namespace Hotshot.Player
         /// The right hand pose that puts <paramref name="socket"/> (any transform under the right hand, e.g. the
         /// gun's Hand Socket) exactly on <paramref name="pose"/>.
         /// </summary>
-        public Pose RightHandPoseFor(Transform socket, Pose pose)
+        private Pose RightHandPoseFor(Transform socket, Pose pose)
         {
             Transform hand = _right.Hand;
             Quaternion socketInHand = Quaternion.Inverse(hand.rotation) * socket.rotation;
@@ -120,7 +118,7 @@ namespace Hotshot.Player
 
         private void OnDrawGizmos()
         {
-            if (!IsReady) return;
+            if (!ArmsReady) return;
             Gizmos.color = Color.red;
             DrawMiss(_right);
             DrawMiss(_left);

@@ -6,8 +6,8 @@ using Hotshot.Vehicles;
 namespace Hotshot.Player
 {
     /// <summary>
-    /// YOUR PLAYER ONLY (IOwnerOnly): sells speed through the driver's third-person camera. Each frame while you
-    /// drive, it works out how fast the vehicle is going and hands these to PlayerCamera and PlayerRiding:
+    /// Speed: sells speed through the driver's third-person camera. Each frame while you drive, it works out how
+    /// fast the vehicle is going, and the camera uses it:
     ///   - FOV widens with speed: the full Fov At Top Speed at the engine's top speed, more past it (downhill,
     ///     boosts) at Overspeed Fov, never beyond the hard ceiling Max Fov Add. Accelerating punches it wider
     ///     and braking pulls it in (Accel Fov).
@@ -20,10 +20,9 @@ namespace Hotshot.Player
     /// server (VehicleNetState), not from how the local copy moves: a client's copy is moved by network
     /// interpolation, whose uneven steps made the acceleration effects jerk the camera back and forth.
     /// </summary>
-    [DisallowMultipleComponent]
-    public sealed class PlayerDriveCamera : MonoBehaviour, IOwnerOnly
+    public sealed partial class PlayerCamera
     {
-        [Header("Speed")]
+        [Header("Driving: speed")]
         [Tooltip("The speed (m/s) that counts as top speed. 0 = the vehicle's engine top speed (VehicleEngine).")]
         [Unit("m/s")][SerializeField, Min(0f)] private float topSpeedOverride = 0f;
         [Tooltip("How quickly the measured speed follows the real one (per second). Lower = smoother, laggier.")]
@@ -33,7 +32,7 @@ namespace Hotshot.Player
         [Tooltip("Seconds for the effects to fade in when you take the wheel, and out when you leave it.")]
         [Unit("s")][SerializeField, Min(0.01f)] private float fadeTime = 0.5f;
 
-        [Header("Field of view")]
+        [Header("Driving: field of view")]
         [Tooltip("Degrees added at top speed.")]
         [Unit("°")][SerializeField] private float fovAtTopSpeed = 16f;
         [Tooltip("How the FOV builds from standstill (0) to top speed (1).")]
@@ -49,7 +48,7 @@ namespace Hotshot.Player
         [Tooltip("How quickly the FOV follows its target (per second).")]
         [Unit("1/s")][SerializeField, Min(0.1f)] private float fovResponse = 6f;
 
-        [Header("Camera position")]
+        [Header("Driving: camera position")]
         [Tooltip("Metres the camera pulls back at top speed.")]
         [Unit("m")][SerializeField] private float pullBackAtTopSpeed = 1.2f;
         [Tooltip("Metres the camera drops at top speed. Lower reads faster.")]
@@ -59,7 +58,7 @@ namespace Hotshot.Player
         [Tooltip("Limits on the acceleration lag: (closest in, furthest back), metres.")]
         [SerializeField] private Vector2 accelLagLimits = new(-0.6f, 1.2f);
 
-        [Header("Shake")]
+        [Header("Driving: shake")]
         [Tooltip("Fraction of top speed where shake starts.")]
         [Range(0f, 1f)][SerializeField] private float shakeStart = 0.6f;
         [Tooltip("Shake (degrees) at top speed. It keeps growing past top speed, up to twice this.")]
@@ -69,7 +68,7 @@ namespace Hotshot.Player
         [Tooltip("How fast the shake wobbles (Hz).")]
         [Unit("Hz")][SerializeField, Min(0.1f)] private float shakeFrequency = 12f;
 
-        [Header("Banking")]
+        [Header("Driving: banking")]
         [Tooltip("Degrees the horizon banks per degree/second of turning.")]
         [SerializeField, Min(0f)] private float bankPerTurnRate = 0.04f;
         [Tooltip("Most the horizon banks (degrees).")]
@@ -77,7 +76,7 @@ namespace Hotshot.Player
         [Tooltip("How quickly the bank follows (per second).")]
         [Unit("1/s")][SerializeField, Min(0.1f)] private float bankResponse = 4f;
 
-        [Header("Post-processing (optional)")]
+        [Header("Driving: post-processing (optional)")]
         [Tooltip("A profile with the high-speed look (motion blur, lens distortion, chromatic aberration, vignette). " +
                  "Empty = none. It's put on a global Volume on this machine only.")]
         [SerializeField] private VolumeProfile speedProfile;
@@ -85,8 +84,6 @@ namespace Hotshot.Player
         [SerializeField] private Vector2 profileRange = new(0.6f, 1.15f);
         [SerializeField] private float profilePriority = 50f;
 
-        private PlayerRiding _riding;
-        private PlayerCamera _camera;
         private Volume _volume;
 
         private VehicleSeat _seat;
@@ -104,24 +101,13 @@ namespace Hotshot.Player
         private float _fov, _bank;
         private float _shakeSeed;
 
-        /// <summary>Metres to add to the seat's camera distance this frame (PlayerRiding).</summary>
-        public float ExtraDistance { get; private set; }
+        // Added to the seat camera's distance and focus point this frame (third person)
+        private float _speedExtraDistance;
+        private Vector3 _speedFocusOffset;
 
-        /// <summary>World offset for the seat's camera focus point this frame (PlayerRiding).</summary>
-        public Vector3 FocusOffset { get; private set; }
+        private void InitSpeed() => _shakeSeed = Random.value * 100f;
 
-        private void Awake()
-        {
-            _riding = GetComponent<PlayerRiding>();
-            _camera = GetComponent<PlayerCamera>();
-            if (_riding == null)
-                Debug.LogError($"[PlayerDriveCamera] {name}: no PlayerRiding, so it can't tell when you're driving.", this);
-            if (_camera == null)
-                Debug.LogError($"[PlayerDriveCamera] {name}: no PlayerCamera to apply the effects to.", this);
-            _shakeSeed = Random.value * 100f;
-        }
-
-        private void OnEnable()
+        private void EnableSpeed()
         {
             if (speedProfile == null) return;
             var go = new GameObject("Speed Volume (local player)");
@@ -133,24 +119,24 @@ namespace Hotshot.Player
             _volume.weight = 0f;
         }
 
-        private void OnDisable()
+        private void DisableSpeed()
         {
             if (_volume != null) Destroy(_volume.gameObject);
             _volume = null;
-            if (_camera != null) _camera.SetDriveEffects(0f, Vector3.zero);
-            ExtraDistance = 0f;
-            FocusOffset = Vector3.zero;
+            _driveFov = 0f;
+            _driveTilt = Quaternion.identity;
+            _speedExtraDistance = 0f;
+            _speedFocusOffset = Vector3.zero;
             _active = 0f;
         }
 
-        /// <summary>Per-frame presentation. PlayerRoot calls this, in its frame order.</summary>
-        internal void LateTick()
+        /// <summary>Every frame, before the camera is placed: work out this frame's speed effects.</summary>
+        private void UpdateSpeed(float dt)
         {
-            if (_riding == null || _camera == null) return;
-            float dt = Time.deltaTime;
-            if (dt <= 0f) return;
+            PlayerRiding riding = _player != null ? _player.Riding : null;
+            if (riding == null || dt <= 0f) return;
 
-            VehicleSeat seat = _riding.IsDriving ? _riding.CurrentSeat : null;
+            VehicleSeat seat = riding.IsDriving ? riding.CurrentSeat : null;
             bool driving = seat != null && seat.ThirdPerson;
             if (seat != _seat) BindSeat(seat);
 
@@ -169,8 +155,8 @@ namespace Hotshot.Player
 
             // Position: pull back and drop with speed, lag behind on acceleration.
             float lag = Mathf.Clamp(_accel * accelLag, accelLagLimits.x, accelLagLimits.y);
-            ExtraDistance = (pullBackAtTopSpeed * ramp + lag) * _active;
-            FocusOffset = Vector3.down * (dropAtTopSpeed * ramp * _active);
+            _speedExtraDistance = (pullBackAtTopSpeed * ramp + lag) * _active;
+            _speedFocusOffset = Vector3.down * (dropAtTopSpeed * ramp * _active);
 
             // Shake: speed near the top, plus skids.
             float speedShake = shakeAtTopSpeed * Mathf.Pow(Mathf.Clamp(Mathf.InverseLerp(shakeStart, 1f, t) + Mathf.Max(0f, t - 1f), 0f, 2f), 2f);
@@ -186,7 +172,8 @@ namespace Hotshot.Player
             float bankTarget = Mathf.Clamp(-_yawRate * bankPerTurnRate, -maxBank, maxBank) * _active;
             _bank = Damp(_bank, bankTarget, bankResponse, dt);
 
-            _camera.SetDriveEffects(_fov, new Vector3(shake.x, shake.y, shake.z + _bank));
+            _driveFov = _fov;
+            _driveTilt = Quaternion.Euler(shake.x, shake.y, shake.z + _bank);
 
             if (_volume != null)
                 _volume.weight = Mathf.Clamp01(Mathf.InverseLerp(profileRange.x, profileRange.y, t)) * _active;
@@ -201,7 +188,7 @@ namespace Hotshot.Player
             _hasLast = false;
             if (_vehicle == null)
             {
-                Debug.LogError($"[PlayerDriveCamera] Seat '{seat.name}' has no Vehicle on its root: no speed effects.", seat);
+                Debug.LogError($"[PlayerCamera] Seat '{seat.name}' has no Vehicle on its root: no speed effects.", seat);
                 return;
             }
 
@@ -213,7 +200,7 @@ namespace Hotshot.Player
                 else
                 {
                     _topSpeed = 20f;
-                    Debug.LogError($"[PlayerDriveCamera] '{_vehicle.name}' has no VehicleEngine and Top Speed Override is 0. " +
+                    Debug.LogError($"[PlayerCamera] '{_vehicle.name}' has no VehicleEngine and Top Speed Override is 0. " +
                                    "Using 20 m/s; set the override.", this);
                 }
             }

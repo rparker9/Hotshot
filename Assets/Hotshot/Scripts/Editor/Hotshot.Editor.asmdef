@@ -4,7 +4,10 @@
     "references": [
         "Hotshot.Core",
         "Hotshot.World",
-        "Hotshot.Level"
+        "Hotshot.Level",
+        "Hotshot.Player",
+        "Unity.Netcode.Runtime",
+        "KinematicCharacterController"
     ],
     "includePlatforms": [
         "Editor"

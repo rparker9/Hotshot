@@ -30,6 +30,8 @@ namespace Hotshot.Player
     ///                 Held   (SERVER writes, PlayerInteraction): the object in the player's hands.
     ///                 Seat   (SERVER writes, VehicleSeating through ISeatOccupant): which vehicle seat, if any.
     ///   Owner-only  switches the IOwnerOnly components (input, aim, camera) on for the owner, off elsewhere.
+    ///   Spawning    tells the parts that aren't networked themselves (sightline, animation, weapon pose) when
+    ///               the player spawns and despawns.
     ///   Frame order runs every part's per-frame presentation in one fixed order, in LateUpdate below. That
     ///               method IS the frame: read it to know what happens when.
     /// </summary>
@@ -43,17 +45,12 @@ namespace Hotshot.Player
 
         // Found on first use, so they work from any component's Awake, whatever order Unity runs them in.
         private PlayerMovement _movement;
-        private PlayerDeckSync _deckSync;
         private PlayerInputRouter _input;
         private PlayerAim _aim;
         private PlayerCamera _camera;
-        private PlayerCameraBob _cameraBob;
-        private PlayerDriveCamera _driveCamera;
         private PlayerSightline _sightline;
-        private PlayerHeadAim _headAim;
         private PlayerLocomotionAnimation _locomotion;
         private PlayerUpperBodyAnimation _upperBody;
-        private PlayerArmIK _armIK;
         private PlayerFootstepSounds _footsteps;
         private PlayerShooting _shooting;
         private PlayerLoadout _loadout;
@@ -65,17 +62,12 @@ namespace Hotshot.Player
         private KinematicCharacterMotor _motor;
 
         public PlayerMovement Movement => Part(ref _movement);
-        public PlayerDeckSync DeckSync => Part(ref _deckSync);
         public PlayerInputRouter InputRouter => Part(ref _input);
         public PlayerAim Aim => Part(ref _aim);
         public PlayerCamera Camera => Part(ref _camera);
-        public PlayerCameraBob CameraBob => Part(ref _cameraBob);
-        public PlayerDriveCamera DriveCamera => Part(ref _driveCamera);
         public PlayerSightline Sightline => Part(ref _sightline);
-        public PlayerHeadAim HeadAim => Part(ref _headAim);
         public PlayerLocomotionAnimation Locomotion => Part(ref _locomotion);
         public PlayerUpperBodyAnimation UpperBody => Part(ref _upperBody);
-        public PlayerArmIK ArmIK => Part(ref _armIK);
         public PlayerFootstepSounds Footsteps => Part(ref _footsteps);
         public PlayerShooting Shooting => Part(ref _shooting);
         public PlayerLoadout Loadout => Part(ref _loadout);
@@ -105,10 +97,8 @@ namespace Hotshot.Player
         /// </summary>
         private void LateUpdate()
         {
-            // 1. Where the body is: riding a deck (yours, then other players'), sitting in a seat.
+            // 1. Where the body is: on a deck (yours, or another player's on our copy), in a seat.
             if (On(Movement)) Movement.LateTick();
-            if (On(DeckSync)) DeckSync.LateTick();
-            if (On(DriveCamera)) DriveCamera.LateTick();     // before Riding: it places the seat camera with these
             if (On(Riding)) Riding.LateTick();
 
             // 2. Where you're looking (recoil settles).
@@ -116,13 +106,13 @@ namespace Hotshot.Player
 
             // 3. The body, after the Animator: legs and look, then the upper body around the gun.
             if (On(Locomotion)) Locomotion.LateTick();
-            if (On(HeadAim)) HeadAim.LateTick();
+            if (On(Sightline)) Sightline.HeadAimTick();      // the head's target, for the next animation pass
             if (On(UpperBody)) UpperBody.LateTick();
 
             // 4. The eyes, from the posed head. Everything below sees from here.
             if (On(Sightline)) Sightline.LateTick();
 
-            // 5. Your camera at the eyes, then the gun and hands (which follow the camera's aiming slide).
+            // 5. Your camera at the eyes (with bob and speed effects), then the gun and hands.
             if (On(Camera)) Camera.LateTick();
             if (On(WeaponPose)) WeaponPose.LateTick();
         }
@@ -260,8 +250,14 @@ namespace Hotshot.Player
         public override void OnNetworkSpawn()
         {
             _held.OnValueChanged += OnHeldValueChanged;
-            if (!IsOwner) return;
 
+            // The parts that aren't networked themselves learn about spawning from here, in this order.
+            if (Sightline != null) Sightline.OnPlayerSpawned();
+            if (Locomotion != null) Locomotion.OnPlayerSpawned();
+            if (UpperBody != null) UpperBody.OnPlayerSpawned();
+            if (WeaponPose != null) WeaponPose.OnPlayerSpawned();
+
+            if (!IsOwner) return;
             LocalPlayer.Register(NetworkObject);
             foreach (Behaviour behaviour in _ownerOnly)
                 if (behaviour != null) behaviour.enabled = true;
@@ -274,6 +270,9 @@ namespace Hotshot.Player
             // Let owner-only parts clean up (cursor, fallback camera...) before the player goes away.
             foreach (Behaviour behaviour in _ownerOnly)
                 if (behaviour != null) behaviour.enabled = false;
+
+            if (WeaponPose != null) WeaponPose.OnPlayerDespawned();
+            if (Sightline != null) Sightline.OnPlayerDespawned();
 
             if (IsOwner) LocalPlayer.Unregister(NetworkObject);
         }

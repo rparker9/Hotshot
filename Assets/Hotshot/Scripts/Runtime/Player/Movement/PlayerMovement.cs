@@ -24,14 +24,14 @@ namespace Hotshot.Player
     /// - Rides whatever rigidbody it stands on (the truck bed) in that body's own space: before each step the
     ///   character is put back on its spot on the body as the body is NOW, and each frame it's drawn on its spot
     ///   on the body as RENDERED. So the truck can't move out from under it between steps (no shaking, no
-    ///   tailgate sliding into it at speed), and other machines get its spot on the truck (PlayerDeckSync), not a
+    ///   tailgate sliding into it at speed), and other machines get its spot on the truck (PlayerMovement.Net.cs), not a
     ///   world position that's already out of date. Jumping keeps you with the truck while you're above it;
     ///   leaving it (jumping off the side, landing elsewhere) keeps the truck's momentum.
     /// - Publishes movement/aim to PlayerRoot so remote players can animate.
     /// </summary>
     [RequireComponent(typeof(KinematicCharacterMotor))]
     [RequireComponent(typeof(PlayerRoot))]
-    public sealed class PlayerMovement : NetworkBehaviour, ICharacterController
+    public sealed partial class PlayerMovement : NetworkBehaviour, ICharacterController
     {
         [SerializeField] private MovementSettings settings;
 
@@ -81,8 +81,7 @@ namespace Hotshot.Player
         private Vector3 _lastPlatformPos;    // platform position last step
         private Vector3 _platformVelocity;   // how fast the platform is moving: kept as momentum when we leave it
         private Bounds _deckBounds;          // the platform's outline, in its space
-        private NetworkObject _deckObject;   // for PlayerDeckSync
-        private PlayerDeckSync _deckSync;
+        private NetworkObject _deckObject;   // sent to other machines (PlayerMovement.Net.cs)
         private float _renderYaw;            // platform heading as last drawn (turns the view)
         private bool _warnedNoDeckObject;
 
@@ -97,9 +96,6 @@ namespace Hotshot.Player
             _motor = GetComponent<KinematicCharacterMotor>();
             _player = GetComponent<PlayerRoot>();
             _aim = GetComponent<PlayerAim>();
-            _deckSync = GetComponent<PlayerDeckSync>();
-            if (_deckSync == null)
-                Debug.LogError($"[PlayerMovement] {name}: no PlayerDeckSync, so other players see riders lag behind moving vehicles.", this);
 
             _motor.CharacterController = this;
             _motor.InteractiveRigidbodyHandling = false; // we never push rigidbodies; see class summary
@@ -279,7 +275,7 @@ namespace Hotshot.Player
             {
                 _prevLocalPos = _platformLocalPos;
                 _platformLocalPos = ToPlatformSpace(_motor.TransientPosition);
-                if (_deckSync != null && _deckObject != null) _deckSync.OwnerSet(_deckObject, _platformLocalPos);
+                if (_deckObject != null) OwnerSetDeck(_deckObject, _platformLocalPos);
             }
         }
 
@@ -369,7 +365,7 @@ namespace Hotshot.Player
             _platform = null;
             _deckObject = null;
             _platformVelocity = Vector3.zero;
-            if (_deckSync != null) _deckSync.OwnerClear();
+            OwnerClearDeck();
         }
 
         /// <summary>
@@ -411,13 +407,19 @@ namespace Hotshot.Player
         }
 
         /// <summary>
-        /// OWNER, every frame: draw us on our spot on the platform as it's rendered this frame (between the last two
-        /// steps' spots), after KCC's own interpolation, and turn the view as the platform turns.
+        /// Per-frame presentation. PlayerRoot calls this, in its frame order.
+        /// Your player: drawn on its spot on the platform as it's rendered this frame (between the last two steps'
+        /// spots), after KCC's own interpolation; the view turns as the platform turns.
+        /// Other players: placed on their spot on our copy of the deck they're on (PlayerMovement.Net.cs).
         /// </summary>
-        /// <summary>Per-frame presentation. PlayerRoot calls this, in its frame order.</summary>
         internal void LateTick()
         {
-            if (!IsOwner || _platform == null || !IsActive) return;
+            if (!IsOwner)
+            {
+                RemoteDeckTick();
+                return;
+            }
+            if (_platform == null || !IsActive) return;
 
             Transform platform = _platform.transform;   // rendered pose: interpolated on the host, network-moved on clients
             float t = Time.fixedDeltaTime > 0f ? Mathf.Clamp01((Time.time - Time.fixedTime) / Time.fixedDeltaTime) : 1f;
