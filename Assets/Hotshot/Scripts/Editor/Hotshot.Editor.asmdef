@@ -7,7 +7,8 @@
         "Hotshot.Level",
         "Hotshot.Player",
         "Unity.Netcode.Runtime",
-        "KinematicCharacterController"
+        "KinematicCharacterController",
+        "Hotshot.Vehicles"
     ],
     "includePlatforms": [
         "Editor"

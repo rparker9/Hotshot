@@ -14,8 +14,8 @@ namespace Hotshot.Vehicles
     ///     reach it through the usual Hitbox path, so put a Hitbox on the body colliders.
     ///   - Zones: Front, Rear, Left, Right, each 1 (intact) to 0 (destroyed). Every hit also wears down the zone
     ///     it landed in, and each zone hurts the vehicle in its own way (see EFFECTS).
-    ///   - Dents: a capped list of dents that VehicleDeformer turns into a crumpled body on every machine.
-    ///   - Holes: a capped list of bullet hits that VehicleDamageMarks hands to the shaders: holes on the body,
+    ///   - Dents: a capped list of dents, turned into a crumpled body on every machine (VehicleDamage.Dents.cs).
+    ///   - Holes: a capped list of bullet hits, handed to the shaders (VehicleDamage.Holes.cs): holes on the body,
     ///     cracks on the glass.
     ///
     /// Sources of damage:
@@ -29,7 +29,7 @@ namespace Hotshot.Vehicles
     [DisallowMultipleComponent]
     [RequireComponent(typeof(Vehicle))]
     [RequireComponent(typeof(Health))]
-    public sealed class VehicleDamage : NetBehaviour
+    public sealed partial class VehicleDamage : NetBehaviour
     {
         [Header("Zones")]
         [Tooltip("Middle of the body (root-local, m). Hits are sorted into zones by where they land around it. " +
@@ -164,6 +164,22 @@ namespace Hotshot.Vehicles
             for (int i = 0; i < hitboxes.Length; i++) _hitColliders[i] = hitboxes[i].GetComponent<Collider>();
             if (hitboxes.Length == 0)
                 Debug.LogError($"[VehicleDamage] {name}: no Hitbox on the body colliders, so gunfire can't hurt it.", this);
+
+            InitDents();
+            InitHoles();
+        }
+
+        /// <summary>Every machine, every frame: show what changed (dents bend the body, holes go to the shaders).</summary>
+        private void LateUpdate()
+        {
+            PresentDents();
+            PresentHoles();
+        }
+
+        public override void OnDestroy()
+        {
+            DestroyDents();
+            base.OnDestroy();
         }
 
         public override void OnNetworkSpawn()

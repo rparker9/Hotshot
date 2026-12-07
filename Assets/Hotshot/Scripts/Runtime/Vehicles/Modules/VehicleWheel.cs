@@ -30,13 +30,13 @@ namespace Hotshot.Vehicles
         public override int Order => VehicleModuleOrder.Wheels;
 
         // ---- Inputs (set by other modules each step) ----
-        /// <summary>Engine force for this wheel (N). Set by VehiclePower.</summary>
+        /// <summary>Engine force for this wheel (N). Set by VehicleHandling (power).</summary>
         public float DriveForce { get; set; }
-        /// <summary>Brake amount 0..1. Set by VehicleBrakes.</summary>
+        /// <summary>Brake amount 0..1. Set by VehicleHandling (brakes).</summary>
         public float BrakeInput { get; set; }
-        /// <summary>Handbrake amount 0..1: how much of its sideways grip this wheel has lost. Set by VehicleBrakes.</summary>
+        /// <summary>Handbrake amount 0..1: how much of its sideways grip this wheel has lost. Set by VehicleHandling (brakes).</summary>
         public float HandbrakeInput { get; set; }
-        /// <summary>Share of sideways grip kept, 0..1 (1 = normal). Set by VehicleDrift; stays 1 without it.</summary>
+        /// <summary>Share of sideways grip kept, 0..1 (1 = normal). Set by VehicleHandling (drift).</summary>
         public float SideGripScale { get; set; } = 1f;
 
         // ---- Read-only state ----

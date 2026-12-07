@@ -6,7 +6,7 @@ namespace Hotshot.Vehicles
 {
     /// <summary>
     /// One dent in the body, in the vehicle root's local space. The server writes these into VehicleDamage.Dents;
-    /// every machine's VehicleDeformer rebuilds the mesh from the whole list, so the shape is the same everywhere.
+    /// every machine rebuilds the mesh (VehicleDamage.Dents.cs) from the whole list, so the shape is the same everywhere.
     /// </summary>
     public struct VehicleDent : INetworkSerializable, IEquatable<VehicleDent>
     {

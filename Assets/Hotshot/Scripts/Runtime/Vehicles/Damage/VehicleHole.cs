@@ -6,7 +6,7 @@ namespace Hotshot.Vehicles
 {
     /// <summary>
     /// One bullet hit on the body, in the vehicle root's local space. The server writes these into
-    /// VehicleDamage.Holes; every machine's VehicleDamageMarks passes them to the body and glass shaders.
+    /// VehicleDamage.Holes; every machine passes them (VehicleDamage.Holes.cs) to the body and glass shaders.
     /// </summary>
     public struct VehicleHole : INetworkSerializable, IEquatable<VehicleHole>
     {

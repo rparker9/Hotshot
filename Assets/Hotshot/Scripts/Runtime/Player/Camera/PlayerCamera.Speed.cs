@@ -23,7 +23,7 @@ namespace Hotshot.Player
     public sealed partial class PlayerCamera
     {
         [Header("Driving: speed")]
-        [Tooltip("The speed (m/s) that counts as top speed. 0 = the vehicle's engine top speed (VehicleEngine).")]
+        [Tooltip("The speed (m/s) that counts as top speed. 0 = the vehicle's engine top speed (VehicleHandling).")]
         [Unit("m/s")][SerializeField, Min(0f)] private float topSpeedOverride = 0f;
         [Tooltip("How quickly the measured speed follows the real one (per second). Lower = smoother, laggier.")]
         [Unit("1/s")][SerializeField, Min(0.1f)] private float speedSmoothing = 8f;
@@ -195,12 +195,12 @@ namespace Hotshot.Player
             _topSpeed = topSpeedOverride;
             if (_topSpeed <= 0f)
             {
-                var engine = _vehicle.GetModule<VehicleEngine>();
+                var engine = _vehicle.GetModule<VehicleHandling>();
                 if (engine != null) _topSpeed = engine.TopSpeed;
                 else
                 {
                     _topSpeed = 20f;
-                    Debug.LogError($"[PlayerCamera] '{_vehicle.name}' has no VehicleEngine and Top Speed Override is 0. " +
+                    Debug.LogError($"[PlayerCamera] '{_vehicle.name}' has no VehicleHandling and Top Speed Override is 0. " +
                                    "Using 20 m/s; set the override.", this);
                 }
             }

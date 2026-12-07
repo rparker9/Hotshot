@@ -15,7 +15,7 @@ namespace Hotshot.Vehicles
     ///   - pressing W while rolling backward
     ///   - drifting and losing speed faster than Drift Brake Decel. There's no brake key for this: a driver
     ///     dabbing the brake mid-drift is faked from how quickly the car is actually slowing down.
-    ///   - drift button (VehicleDrift): a flash as the drift starts (a trail-brake dab to throw the weight
+    ///   - drift button (VehicleHandling): a flash as the drift starts (a trail-brake dab to throw the weight
     ///     forward), and short flickers when the driver swings the steering hard against the drift (a
     ///     left-foot dab to adjust the angle). Faked too: it reads instantly to anyone watching.
     /// Nobody driving, or parked (double-tap brake) = off: the brake is held, but there's no foot on the pedal.
@@ -50,7 +50,7 @@ namespace Hotshot.Vehicles
         [Tooltip("Once a drift turns them on, they stay on at least this long, so they don't flicker.")]
         [Unit("s")][SerializeField, Min(0f)] private float driftBrakeHold = 0.3f;
 
-        [Header("Drift button (VehicleDrift)")]
+        [Header("Drift button (VehicleHandling)")]
         [Tooltip("Brake light flash (seconds) when a drift starts. 0 = none.")]
         [Unit("s")][SerializeField, Min(0f)] private float driftEntryFlash = 0.3f;
         [Tooltip("Steering swung against the drift at least this fast (full lock = 1, per second) flickers the brake lights. " +
@@ -95,12 +95,11 @@ namespace Hotshot.Vehicles
         private bool _subscribed;
 
         // Server
-        private VehicleBrakes _brakes;
+        private VehicleHandling _handling;
         private bool _headlightsOn;
         private float _lastSpeed;
         private float _speedLoss;        // smoothed, m/s²
         private float _driftHold;        // seconds left of drift brake lights
-        private VehicleDrift _drift;     // optional
         private int _lastDriftDir;
         private float _lastSteer;
         private float _flickerGap;       // seconds until another counter-steer flicker is allowed
@@ -109,10 +108,9 @@ namespace Hotshot.Vehicles
 
         protected override void OnBind()
         {
-            _brakes = Vehicle.GetModule<VehicleBrakes>();
-            if (_brakes == null)
-                Debug.LogError($"[VehicleLights] {Vehicle.name}: no VehicleBrakes, so drift braking can't show.", this);
-            _drift = Vehicle.GetModule<VehicleDrift>();   // optional: no drift button, no drift flashes
+            _handling = Vehicle.GetModule<VehicleHandling>();
+            if (_handling == null)
+                Debug.LogError($"[VehicleLights] {Vehicle.name}: no VehicleHandling, so drift braking can't show.", this);
 
             _brakeFull = FullIntensities(brakeLights, nameof(brakeLights));
             _headFull = FullIntensities(headlights, nameof(headlights));
@@ -191,9 +189,9 @@ namespace Hotshot.Vehicles
         private void DriftButtonFlashes(in VehicleControls controls, float dt)
         {
             _flickerGap = Mathf.Max(0f, _flickerGap - dt);
-            if (_drift == null) return;
+            if (_handling == null) return;
 
-            int dir = _drift.Direction;
+            int dir = _handling.DriftDirection;
             if (dir != 0 && _lastDriftDir == 0)
                 _driftHold = Mathf.Max(_driftHold, driftEntryFlash);
 
@@ -238,14 +236,14 @@ namespace Hotshot.Vehicles
             _lastSpeed = speed;
             _speedLoss = Mathf.Lerp(_speedLoss, loss, 1f - Mathf.Exp(-dt / DecelSmoothing));
 
-            bool drifting = _brakes != null && _brakes.HandbrakeSlide > DriftingSlide;
+            bool drifting = _handling != null && _handling.HandbrakeSlide > DriftingSlide;
             _driftHold = drifting && _speedLoss > driftBrakeDecel
                 ? driftBrakeHold
                 : Mathf.Max(0f, _driftHold - dt);
 
             DriftButtonFlashes(controls, dt);
 
-            bool pedal = (state.Brake > 0f && !state.Parked)  // Space (VehicleBrakes ran before us). Parked: no foot on it
+            bool pedal = (state.Brake > 0f && !state.Parked)  // Space (VehicleHandling ran before us). Parked: no foot on it
                          || controls.Throttle < -0.01f         // reversing, or S against forward motion
                          || (controls.Throttle > 0.01f && Vehicle.ForwardSpeed < -RollingBackSpeed);
 

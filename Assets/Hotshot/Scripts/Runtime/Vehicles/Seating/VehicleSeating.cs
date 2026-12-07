@@ -110,10 +110,10 @@ namespace Hotshot.Vehicles
             if (!IsDriver(clientId)) return;
             _driverControls = new VehicleControls(throttle, steer, brake ? 1f : 0f, handbrake, drift);
 
-            if (drift && !_warnedNoDrift && _vehicle.GetModule<VehicleDrift>() == null)
+            if (drift && !_warnedNoDrift && _vehicle.GetModule<VehicleHandling>() == null)
             {
                 _warnedNoDrift = true;
-                Debug.LogWarning($"[VehicleSeating] {name}: the drift button was pressed but there's no VehicleDrift module, so nothing happens. Add one to the vehicle.", this);
+                Debug.LogWarning($"[VehicleSeating] {name}: the drift button was pressed but there's no VehicleHandling module, so nothing happens. Add one to the vehicle.", this);
             }
         }
 
@@ -138,10 +138,10 @@ namespace Hotshot.Vehicles
             if (!RequireServer()) return;
             if (!IsDriver(clientId)) return;
 
-            var brakes = _vehicle.GetModule<VehicleBrakes>();
+            var brakes = _vehicle.GetModule<VehicleHandling>();
             if (brakes == null)
             {
-                Debug.LogError($"[VehicleSeating] {name}: no VehicleBrakes module, so the vehicle can't park.", this);
+                Debug.LogError($"[VehicleSeating] {name}: no VehicleHandling module, so the vehicle can't park.", this);
                 return;
             }
             brakes.ServerTogglePark();

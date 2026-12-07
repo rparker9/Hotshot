@@ -223,7 +223,7 @@ namespace Hotshot.Vehicles
         }
 
         /// <summary>
-        /// First module of a type, e.g. GetModule&lt;VehicleSteering&gt;(). Null if absent.
+        /// First module of a type, e.g. GetModule&lt;VehicleHandling&gt;(). Null if absent.
         /// </summary>
         public T GetModule<T>() where T : VehicleModule
         {

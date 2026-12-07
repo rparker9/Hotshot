@@ -39,10 +39,7 @@ namespace Hotshot.Vehicles
     /// <summary>Step order for modules. Leave gaps so new modules can slot in between.</summary>
     public static class VehicleModuleOrder
     {
-        public const int Steering = 100;
-        public const int Power = 200;
-        public const int Brakes = 300;
-        public const int Drift = 350;    // after brakes, before the wheels apply their forces
+        public const int Handling = 100;   // steering, power, brakes, drift (VehicleHandling), before the wheels
         public const int Wheels = 400;
         public const int TireMarks = 450;   // Present only: after the wheels find the ground
         public const int Lights = 500;   // after everything that decides how the vehicle is driven

@@ -1606,17 +1606,12 @@ GameObject:
   - component: {fileID: 4239807760813714140}
   - component: {fileID: 7787504688104751727}
   - component: {fileID: 8206477856362408139}
-  - component: {fileID: 7768220147044556662}
   - component: {fileID: 1679213736212943939}
-  - component: {fileID: 2434624667251425261}
-  - component: {fileID: 4534104129618912850}
   - component: {fileID: 4892972594662925280}
   - component: {fileID: 5459021474432624935}
   - component: {fileID: 8915519870896995753}
-  - component: {fileID: 1514210566166321082}
-  - component: {fileID: 6497121279037949932}
   - component: {fileID: -4705548068796739799}
-  - component: {fileID: 3972722377549817138}
+  - component: {fileID: 8386646784144045731}
   m_Layer: 8
   m_Name: Vehicle
   m_TagString: Untagged
@@ -1783,23 +1778,6 @@ MonoBehaviour:
   impactSpeedThreshold: 3
   tipAngle: 60
   stuckSpeed: 0.05
---- !u!114 &7768220147044556662
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3430703773991628202}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: a8c9e26c81f345f28e6dfe6fd5e622e4, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::VehicleEngine
-  maxForce: 6200
-  power: 60000
-  reverseForce: 3100
-  maxForwardSpeed: 30
-  maxReverseSpeed: 10
 --- !u!114 &1679213736212943939
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1816,41 +1794,6 @@ MonoBehaviour:
   seats:
   - {fileID: 2262851955697819312}
   - {fileID: 4212663566235344634}
---- !u!114 &2434624667251425261
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3430703773991628202}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 3e7861f1d0fb4e60856507a652d52f54, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::VehicleSteering
-  axle: {fileID: 5076293386212617008}
-  maxSteerAngle: 20
-  steerSpeed: 360
-  steerAtHighSpeed: 0.35
-  highSpeed: 15
---- !u!114 &4534104129618912850
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3430703773991628202}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f930ce8a3cde408fbf100c249c804695, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::VehicleBrakes
-  response: 6
-  releaseResponse: 0
-  handbrakeDrag: 0.5
-  handbrakeResponse: 5
-  handbrakeMinSpeed: 4
-  driveOffThrottle: 0.1
 --- !u!114 &4892972594662925280
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1913,6 +1856,25 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Hotshot.Vehicles::Hotshot.Vehicles.VehicleDamage
   ShowTopMostFoldoutHeaderGroup: 1
+  bodyMeshes:
+  - {fileID: 4376274885175468538}
+  - {fileID: 3790912822604111726}
+  - {fileID: 8620057596353227322}
+  - {fileID: 9076701918082320507}
+  - {fileID: 5089366523507849504}
+  - {fileID: 8521185568452155711}
+  - {fileID: 4714989389612663628}
+  maxPush: 0.3
+  crumple: 0.4
+  creaseSize: 0.15
+  renderers:
+  - {fileID: 8011490571255942951}
+  - {fileID: 6264064869556722044}
+  - {fileID: 7452832720565305094}
+  - {fileID: 5992607089143159729}
+  - {fileID: 3270981932641351152}
+  - {fileID: 7945091536166865702}
+  - {fileID: 8300795911335608159}
   zoneCenter: {x: 0, y: 1.36, z: -0.14}
   zoneHalfSize: {x: 1.15, y: 0.9, z: 2.22}
   zoneStrength: 80
@@ -1936,59 +1898,6 @@ MonoBehaviour:
   holeReferenceDamage: 30
   holeSizeLimits: {x: 0.05, y: 0.25}
   holeSurfaceTolerance: 0.05
---- !u!114 &1514210566166321082
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3430703773991628202}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4f4a6ec291f35044aa7d49c29efffa13, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Hotshot.Vehicles::Hotshot.Vehicles.VehicleDeformer
-  bodyMeshes:
-  - {fileID: 4376274885175468538}
-  - {fileID: 3790912822604111726}
-  - {fileID: 8620057596353227322}
-  - {fileID: 9076701918082320507}
-  - {fileID: 5089366523507849504}
-  - {fileID: 8521185568452155711}
-  - {fileID: 4714989389612663628}
-  maxPush: 0.3
-  crumple: 0.4
-  creaseSize: 0.15
---- !u!114 &6497121279037949932
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3430703773991628202}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 56ddf5f654806714c8af1ea09469ee9d, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Hotshot.Vehicles::Hotshot.Vehicles.VehicleDrift
-  minSpeed: 8
-  sideThreshold: 0.25
-  rearGrip: 0.15
-  frontGrip: 0.35
-  gripOutTime: 0.15
-  gripReturnTime: 0.4
-  tightTurnRate: 85
-  wideTurnRate: 30
-  yawResponse: 240
-  slipAngle: 30
-  followGain: 3
-  maxFollowRate: 110
-  slideDrag: 0.2
-  endSpeed: 5
-  brakeEnds: 0.5
-  exitDriveAfter: 1.2
-  exitDriveSpeed: 2
-  exitDriveTime: 0.5
 --- !u!114 &-4705548068796739799
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2003,7 +1912,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Hotshot.Vehicles::Hotshot.Vehicles.VehicleTireMarks
   sprayHeight: 0.1
   sprayLift: 0.6
---- !u!114 &3972722377549817138
+--- !u!114 &8386646784144045731
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -2012,17 +1921,43 @@ MonoBehaviour:
   m_GameObject: {fileID: 3430703773991628202}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d4f803558e3029f47bd407c432319d6a, type: 3}
+  m_Script: {fileID: 11500000, guid: 4837693a6d739af4f984f48c06604ca5, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Hotshot.Vehicles::Hotshot.Vehicles.VehicleDamageMarks
-  renderers:
-  - {fileID: 8011490571255942951}
-  - {fileID: 6264064869556722044}
-  - {fileID: 7452832720565305094}
-  - {fileID: 5992607089143159729}
-  - {fileID: 3270981932641351152}
-  - {fileID: 7945091536166865702}
-  - {fileID: 8300795911335608159}
+  m_EditorClassIdentifier: Hotshot.Vehicles::Hotshot.Vehicles.VehicleHandling
+  brakeResponse: 6
+  brakeReleaseResponse: 0
+  handbrakeDrag: 0.5
+  handbrakeResponse: 5
+  handbrakeMinSpeed: 4
+  driveOffThrottle: 0.1
+  driftMinSpeed: 8
+  driftSideThreshold: 0.25
+  rearGrip: 0.15
+  frontGrip: 0.35
+  gripOutTime: 0.15
+  gripReturnTime: 0.4
+  tightTurnRate: 85
+  wideTurnRate: 30
+  yawResponse: 240
+  driftSlipAngle: 30
+  followGain: 3
+  maxFollowRate: 110
+  driftSlideDrag: 0.2
+  driftEndSpeed: 5
+  driftBrakeEnds: 0.5
+  exitDriveAfter: 1.2
+  exitDriveSpeed: 2
+  exitDriveTime: 0.5
+  maxForce: 6200
+  enginePower: 60000
+  reverseForce: 3100
+  maxForwardSpeed: 30
+  maxReverseSpeed: 10
+  axle: {fileID: 5076293386212617008}
+  maxSteerAngle: 20
+  steerSpeed: 360
+  steerAtHighSpeed: 0.35
+  highSpeed: 15
 --- !u!1 &3480582597879332454
 GameObject:
   m_ObjectHideFlags: 0

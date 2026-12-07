@@ -80,7 +80,7 @@ namespace Hotshot.Player
         /// <param name="steer">The steer input, clamped between -1 and 1.</param>
         /// <param name="brake">Whether the brake is applied.</param>
         /// <param name="freeLook">While held, camera steering stops following the camera and holds the heading the vehicle had when it was pressed, so the player can look around.</param>
-        /// <param name="drift">Arcade drift button held (VehicleDrift).</param>
+        /// <param name="drift">Arcade drift button held (VehicleHandling).</param>
         public void SetDriverInput(float throttle, float steer, bool brake, bool freeLook, bool drift)
         {
             _throttle = Mathf.Clamp(throttle, -1f, 1f);

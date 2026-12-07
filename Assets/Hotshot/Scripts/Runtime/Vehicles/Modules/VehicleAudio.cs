@@ -83,7 +83,7 @@ namespace Hotshot.Vehicles
         private const float BrakeOn = 0.3f;          // brake amount that counts as braking
         private const float ImpactCooldown = 0.15f;  // s: one crash reports several contacts; one sound for them
 
-        private VehicleEngine _engine;
+        private VehicleHandling _engine;
         private VehicleSeating _seating;
         private AudioSource _idle, _drive, _driveInside;
         private float _idleVolume, _driveVolume, _insideVolume;   // each loop's full volume (its SoundDef's)
@@ -110,9 +110,9 @@ namespace Hotshot.Vehicles
 
         protected override void OnBind()
         {
-            _engine = Vehicle.GetModule<VehicleEngine>();
+            _engine = Vehicle.GetModule<VehicleHandling>();
             _seating = Vehicle.GetComponent<VehicleSeating>();
-            if (_engine == null) Debug.LogError($"[VehicleAudio] {Vehicle.name}: no VehicleEngine, so no engine sound.", this);
+            if (_engine == null) Debug.LogError($"[VehicleAudio] {Vehicle.name}: no VehicleHandling, so no engine sound.", this);
 
             Require(idleLoop, "Idle Loop");
             Require(driveLoop, "Drive Loop");
