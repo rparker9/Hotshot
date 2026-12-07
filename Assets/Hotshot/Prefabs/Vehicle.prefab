@@ -1956,8 +1956,8 @@ MonoBehaviour:
   axle: {fileID: 5076293386212617008}
   maxSteerAngle: 20
   steerSpeed: 360
-  steerAtHighSpeed: 0.35
-  highSpeed: 15
+  steerAtHighSpeed: 0.3
+  highSpeed: 25
 --- !u!1 &3480582597879332454
 GameObject:
   m_ObjectHideFlags: 0
