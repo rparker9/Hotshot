@@ -71,9 +71,6 @@ namespace Hotshot.Vehicles
                  "Bigger than Break Radius: a crash's contact point is rough, and a crash crumples a wide area.")]
         [Unit("m")][SerializeField, Min(0.01f)] private float crashBreakRadius = 0.9f;
 
-        [Header("Emissive Materials")]
-        [SerializeField] private Material[] emissives = new Material[0];
-
         /// <summary>Pressing W counts as braking only when rolling backward faster than this (m/s).</summary>
         private const float RollingBackSpeed = 0.5f;
         /// <summary>Time constant (s) for smoothing speed loss: physics steps are noisy.</summary>
@@ -128,14 +125,6 @@ namespace Hotshot.Vehicles
             _lightHealth = new float[_all.Length];
             for (int i = 0; i < _lightHealth.Length; i++) _lightHealth[i] = lightStrength;
             _broken = 0;
-
-            // Emissive materials: on when the lights are on, off when they're off. This is purely cosmetic.
-            bool emissiveOn = _headlightsOn;
-            for (int i = 0; i < emissives.Length; i++)
-            {
-                if (emissives[i] == null) continue;
-                emissives[i].SetFloat("_EMISSION", emissiveOn ? 1f : 0f);
-            }
         }
 
         // ============================================================
@@ -250,14 +239,6 @@ namespace Hotshot.Vehicles
             state.BrakeLights = Vehicle.HasControlSource && (pedal || _driftHold > 0f);
             state.Headlights = _headlightsOn;
             state.BrokenLights = _broken;
-
-            // Emissive materials: on when the lights are on, off when they're off. This is purely cosmetic.
-            bool emissiveOn = state.BrakeLights || state.Headlights;
-            for (int i = 0; i < emissives.Length; i++)
-            {
-                if (emissives[i] == null) continue;
-                emissives[i].SetFloat("_EmissiveOn", emissiveOn ? 1f : 0f);
-            }
         }
         // ============================================================
         // EVERY MACHINE
