@@ -17,7 +17,7 @@ namespace Hotshot.Characters
     /// clock runs on our own frame time and is only nudged toward "newest minus delay", so it never needs the two
     /// machines' clocks to agree, and a late or lost message just means holding the last pose a moment longer.
     /// </summary>
-    public sealed partial class PlayerRagdoll
+    public sealed partial class CharacterRagdoll
     {
         [Header("Other players: pose playback")]
         [Tooltip("How far (s) behind the server's newest pose clients show it. Enough to always have a pose " +
@@ -91,7 +91,7 @@ namespace Hotshot.Characters
                 if (!_warnedBoneCount)
                 {
                     _warnedBoneCount = true;
-                    Debug.LogError($"[PlayerRagdoll] {name}: the server's ragdoll has {snapshot.Bones?.Length ?? 0} bones, " +
+                    Debug.LogError($"[CharacterRagdoll] {name}: the server's ragdoll has {snapshot.Bones?.Length ?? 0} bones, " +
                                    $"this copy has {_bones.Length}. Same prefab on every machine? Pose ignored.", this);
                 }
                 return;

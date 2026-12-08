@@ -7,10 +7,10 @@ using Hotshot.Core;
 namespace Hotshot.Characters
 {
     /// <summary>
-    /// The network side of PlayerRiding: the owner's requests (driving, headlights, getting out) and what the
-    /// server does with them. PlayerRiding.cs is the riding itself.
+    /// The network side of CharacterRiding: the owner's requests (driving, headlights, getting out) and what the
+    /// server does with them. CharacterRiding.cs is the riding itself.
     /// </summary>
-    public sealed partial class PlayerRiding
+    public sealed partial class CharacterRiding
     {
         // ============================================================
         // RPCs

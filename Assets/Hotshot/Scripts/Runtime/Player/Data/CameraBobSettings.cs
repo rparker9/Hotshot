@@ -13,7 +13,7 @@ namespace Hotshot.Player
     public sealed class CameraBobSettings : ScriptableObject
     {
         [Header("Bob (from the body animation)")]
-        [Tooltip("Extra share of your body's head movement on top of PlayerSightline's head follow. Its size, timing " +
+        [Tooltip("Extra share of your body's head movement on top of CharacterSightline's head follow. Its size, timing " +
                  "and shape for walking, running, strafing, backpedalling, crouching and standing still all come " +
                  "from the animations.")]
         [FormerlySerializedAs("bodyBobStrength")]

@@ -8,17 +8,17 @@ using Hotshot.Core;
 namespace Hotshot.Characters
 {
     /// <summary>
-    /// The network side of PlayerShooting: the synced aiming/reloading state, the shot and reload requests the
-    /// server checks (ShotValidator), and what it relays to everyone else. PlayerShooting.cs is the owner's
+    /// The network side of CharacterShooting: the synced aiming/reloading state, the shot and reload requests the
+    /// server checks (ShotValidator), and what it relays to everyone else. CharacterShooting.cs is the owner's
     /// firing, reloading and gun handling, and what every machine reads.
     /// </summary>
-    public sealed partial class PlayerShooting
+    public sealed partial class CharacterShooting
     {
         // ============================================================
         // SYNCED STATE
         // ============================================================
 
-        // ---- Synced presentation state (owner writes; PlayerWeaponPose and the animation read it) ----
+        // ---- Synced presentation state (owner writes; CharacterWeaponPose and the animation read it) ----
         private readonly NetworkVariable<bool> _aiming = new(
             false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         private readonly NetworkVariable<bool> _reloading = new(
@@ -29,9 +29,9 @@ namespace Hotshot.Characters
         // ============================================================
 
         // ---- Server ----
-        private readonly ShotValidator[] _validators = new ShotValidator[PlayerLoadout.SlotCount];   // per slot
-        private readonly ushort[] _serverSerial = new ushort[PlayerLoadout.SlotCount];
-        private int _serverHand = PlayerLoadout.Holstered;
+        private readonly ShotValidator[] _validators = new ShotValidator[CharacterLoadout.SlotCount];   // per slot
+        private readonly ushort[] _serverSerial = new ushort[CharacterLoadout.SlotCount];
+        private int _serverHand = CharacterLoadout.Holstered;
 
         // ============================================================
         // LIFECYCLE
@@ -66,7 +66,7 @@ namespace Hotshot.Characters
         /// </summary>
         private void ServerTrackGuns()
         {
-            for (int s = 0; s < PlayerLoadout.SlotCount; s++)
+            for (int s = 0; s < CharacterLoadout.SlotCount; s++)
             {
                 GunItem gun = _loadout.Get(s);
                 if (gun.Serial == _serverSerial[s]) continue;
@@ -81,12 +81,12 @@ namespace Hotshot.Characters
             int hand = _loadout.InHand;
             if (hand != _serverHand)
             {
-                if (_serverHand != PlayerLoadout.Holstered) _validators[_serverHand]?.CancelReload();
+                if (_serverHand != CharacterLoadout.Holstered) _validators[_serverHand]?.CancelReload();
                 _serverHand = hand;
             }
 
             // A reload that has run its time takes its rounds from the reserve.
-            for (int s = 0; s < PlayerLoadout.SlotCount; s++)
+            for (int s = 0; s < CharacterLoadout.SlotCount; s++)
             {
                 ShotValidator validator = _validators[s];
                 if (validator == null || !validator.ReloadDue(Time.time)) continue;
@@ -99,7 +99,7 @@ namespace Hotshot.Characters
 
         /// <summary>SERVER: the validator for the gun in hand, or null.</summary>
         private ShotValidator HandValidator =>
-            _loadout.InHand == PlayerLoadout.Holstered ? null : _validators[_loadout.InHand];
+            _loadout.InHand == CharacterLoadout.Holstered ? null : _validators[_loadout.InHand];
 
         // ============================================================
         // RPCs (server)

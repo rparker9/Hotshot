@@ -17,7 +17,7 @@ namespace Hotshot.Characters
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(CharacterRoot))]
-    public sealed partial class PlayerInteraction : NetBehaviour, IInteractor
+    public sealed partial class CharacterInteraction : NetBehaviour, IInteractor
     {
         [Header("Reach")]
         [Tooltip("Extra range the server allows on top of each Interactable's Interact Range: the server sees " +
@@ -82,7 +82,7 @@ namespace Hotshot.Characters
             _player = GetComponent<CharacterRoot>();
             _camera = GetComponent<ICharacterView>();
             if (eye == null)
-                Debug.LogError($"{name}: PlayerInteraction has no EyePoint assigned.", this);
+                Debug.LogError($"{name}: CharacterInteraction has no EyePoint assigned.", this);
         }
 
         public override void OnNetworkSpawn()

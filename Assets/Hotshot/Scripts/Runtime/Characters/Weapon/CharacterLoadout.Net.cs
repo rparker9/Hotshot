@@ -7,11 +7,11 @@ using Hotshot.Combat;
 namespace Hotshot.Characters
 {
     /// <summary>
-    /// The network side of PlayerLoadout: what's synced (slots, gun in hand, ammo reserve), the server's writes,
-    /// and the gun locker requests checked on the server. PlayerLoadout.cs is what everyone reads and the
+    /// The network side of CharacterLoadout: what's synced (slots, gun in hand, ammo reserve), the server's writes,
+    /// and the gun locker requests checked on the server. CharacterLoadout.cs is what everyone reads and the
     /// owner's choices.
     /// </summary>
-    public sealed partial class PlayerLoadout
+    public sealed partial class CharacterLoadout
     {
         // ============================================================
         // SYNCED STATE
@@ -47,13 +47,13 @@ namespace Hotshot.Characters
             {
                 if (weapon.slot != slot)
                 {
-                    Debug.LogError($"[PlayerLoadout] {name}: '{weapon.name}' is a {weapon.slot}, not a {slot}.", this);
+                    Debug.LogError($"[CharacterLoadout] {name}: '{weapon.name}' is a {weapon.slot}, not a {slot}.", this);
                     return;
                 }
                 int index = catalog.IndexOf(weapon);
                 if (index < 0)
                 {
-                    Debug.LogError($"[PlayerLoadout] {name}: '{weapon.name}' isn't in the Weapon Catalog.", this);
+                    Debug.LogError($"[CharacterLoadout] {name}: '{weapon.name}' isn't in the Weapon Catalog.", this);
                     return;
                 }
                 gun = GunItem.Mint(index, loaded);
@@ -147,7 +147,7 @@ namespace Hotshot.Characters
             int index = catalog.IndexOf(calibre);
             if (index < 0 || index >= _reserve.Count)
             {
-                Debug.LogError($"[PlayerLoadout] {name}: calibre '{calibre.name}' isn't in the Weapon Catalog.", this);
+                Debug.LogError($"[CharacterLoadout] {name}: calibre '{calibre.name}' isn't in the Weapon Catalog.", this);
                 return -1;
             }
             return index;

@@ -17,7 +17,7 @@ namespace Hotshot.Characters
     /// The server checks against the real vehicle and the player as it shows them, so the hit happens where the
     /// host sees it. Each ends in ServerKnockDown(launch, impact point, push).
     /// </summary>
-    public sealed partial class PlayerRagdoll
+    public sealed partial class CharacterRagdoll
     {
         [Header("Knocked down: hit by a vehicle")]
         [Tooltip("A vehicle moving at least this fast (m/s) where it touches you knocks you down.")]
@@ -58,7 +58,7 @@ namespace Hotshot.Characters
         {
             _vehicleMask = LayerMask.GetMask("Vehicle");
             if (_vehicleMask == 0)
-                Debug.LogError($"[PlayerRagdoll] {name}: there's no 'Vehicle' layer, so vehicles can't knock you down.", this);
+                Debug.LogError($"[CharacterRagdoll] {name}: there's no 'Vehicle' layer, so vehicles can't knock you down.", this);
         }
 
         /// <summary>SERVER, every physics step while up.</summary>
@@ -177,7 +177,7 @@ namespace Hotshot.Characters
 
         // ---- Hard landings (only the owner's controller knows) ----
 
-        /// <summary>OWNER, from PlayerMovement: we landed falling this fast (m/s).</summary>
+        /// <summary>OWNER, from CharacterMovement: we landed falling this fast (m/s).</summary>
         private void OnLanded(float speed)
         {
             if (_phase != Phase.Up || speed < fallSpeed || _player.IsSeated) return;

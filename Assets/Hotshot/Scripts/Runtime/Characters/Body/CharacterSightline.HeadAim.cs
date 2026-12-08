@@ -11,7 +11,7 @@ namespace Hotshot.Characters
     /// Runs earlier in the frame than the eyes (CharacterRoot calls HeadAimTick after the legs, before the upper body):
     /// the target it sets is used by the rig in the next animation pass.
     /// </summary>
-    public sealed partial class PlayerSightline
+    public sealed partial class CharacterSightline
     {
         [Header("Head aim")]
         [Tooltip("Rig containing a Multi-Aim constraint on the head/neck that targets Head Aim Target. " +
@@ -23,7 +23,7 @@ namespace Hotshot.Characters
         [Tooltip("How fast head aim fades in/out when taking or leaving the driver's seat (per second)")]
         [SerializeField] private float blendSpeed = 4f;
 
-        private bool IsDriving => _player.Riding != null && _player.Riding.Mode == PlayerMode.Driver;
+        private bool IsDriving => _player.Riding != null && _player.Riding.Mode == CharacterMode.Driver;
 
         private void InitHeadAim()
         {
@@ -33,7 +33,7 @@ namespace Hotshot.Characters
         private void SpawnHeadAim()
         {
             if (lookRig == null || viewPosition == null || headAimTarget == null)
-                Debug.LogError($"[PlayerSightline] {name}: head aim needs Look Rig, View Position and Head Aim Target. " +
+                Debug.LogError($"[CharacterSightline] {name}: head aim needs Look Rig, View Position and Head Aim Target. " +
                                "The head won't follow the aim.", this);
 
             // Anyone who joins while a player is already driving starts with head aim off.

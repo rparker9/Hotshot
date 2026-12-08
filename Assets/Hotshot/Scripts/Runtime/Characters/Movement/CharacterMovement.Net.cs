@@ -15,7 +15,7 @@ namespace Hotshot.Characters
     /// Off the deck it does nothing and the NetworkTransform moves the player as usual. Stepping off blends from the
     /// deck spot to the NetworkTransform's spot over Leave Blend, so it doesn't pop.
     /// </summary>
-    public sealed partial class PlayerMovement
+    public sealed partial class CharacterMovement
     {
         [Header("Other players on a deck")]
         [Tooltip("How quickly other machines follow a rider's spot on the deck (per second). Higher = tighter, but " +

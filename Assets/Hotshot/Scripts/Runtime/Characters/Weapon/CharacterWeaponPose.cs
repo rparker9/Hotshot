@@ -6,27 +6,27 @@ namespace Hotshot.Characters
 {
     /// <summary>
     /// EVERY BODY, presentation: the gun in the body's hands. Runs on every machine from the same inputs
-    /// (PlayerSightline; the synced weapon, aiming, sprinting and reloading state; the Fired event), so
+    /// (CharacterSightline; the synced weapon, aiming, sprinting and reloading state; the Fired event), so
     /// everyone sees the same pose you do. Nothing here affects where shots go.
     ///
     /// Update, the gun's state:
     ///   - which model is shown: spawned in Hand Socket; a new one swaps in once the old one is fully away;
     ///   - Out (0..1): how far the gun is out, over the weapon's Draw Time, both ways. It raises the gun from
-    ///     low ready (drawing) and lowers it back (putting away, switching); PlayerUpperBodyAnimation fades its
+    ///     low ready (drawing) and lowers it back (putting away, switching); CharacterUpperBodyAnimation fades its
     ///     layer with it. Only synced state and the weapon asset decide it, so every machine agrees;
     ///   - Ads (0..1): how far into aiming, eased over the weapon's ADS Time; PlayerCamera zooms with it.
-    /// LateTick, the pose (after PlayerSightline and PlayerCamera, in CharacterRoot's frame order):
+    /// LateTick, the pose (after CharacterSightline and PlayerCamera, in CharacterRoot's frame order):
     ///   1. relative to the sightline: the weapon's Hip pose, blending to its ADS pose (Sight at ADS Sight
     ///      Position), plus low ready (by how far it's not out), sprint pose, sway (steadier when aiming) and kick;
-    ///   2. hands (PlayerWeaponPose.Arms.cs): right hand so the Hand Socket lands on the handle, then the gun is placed
+    ///   2. hands (CharacterWeaponPose.Arms.cs): right hand so the Hand Socket lands on the handle, then the gun is placed
     ///      exactly (sights line up even if the arm falls short); left hand onto the gun's Left Hand Grip.
     /// While reloading it hands the gun back to the animation clips (Pose Blend Time), so the reload shows.
     /// Drawing and putting away aren't excluded: only the owner knows their timing, and the body has no draw
     /// clips, so the gun is held in pose from the start, the same on every machine.
     /// </summary>
     [DisallowMultipleComponent]
-    [RequireComponent(typeof(PlayerShooting), typeof(PlayerSightline))]
-    public sealed partial class PlayerWeaponPose : MonoBehaviour
+    [RequireComponent(typeof(CharacterShooting), typeof(CharacterSightline))]
+    public sealed partial class CharacterWeaponPose : MonoBehaviour
     {
         [Header("Gun")]
         [Tooltip("Empty child of the right hand bone. The gun's root (its handle) goes exactly here.")]
@@ -56,10 +56,10 @@ namespace Hotshot.Characters
         [Tooltip("How much of the weapon's Kick Up tips the gun up, at the hip and when aiming")]
         [SerializeField] private Vector2 kickTiltHipAds = new(1f, 0.4f);
 
-        private PlayerShooting _shooting;
+        private CharacterShooting _shooting;
         private CharacterRoot _player;
-        private PlayerSightline _sightline;
-        private PlayerWeaponFx _fx;
+        private CharacterSightline _sightline;
+        private CharacterWeaponFx _fx;
         private bool _ready;
 
         private WeaponModel _model;
@@ -77,7 +77,7 @@ namespace Hotshot.Characters
         private WeaponModel _sightModel;   // the model _sightLocal was measured on
         private Vector3 _sightLocal;       // the Sight, in the gun root's space
 
-        // ---- For PlayerUpperBodyAnimation and PlayerCamera ----
+        // ---- For CharacterUpperBodyAnimation and PlayerCamera ----
         /// <summary>The weapon whose model is in the hand (null = none).</summary>
         public WeaponDefinition Shown => _shown;
         /// <summary>The gun model in the hand (null = none).</summary>
@@ -95,10 +95,10 @@ namespace Hotshot.Characters
 
         private void Awake()
         {
-            _shooting = GetComponent<PlayerShooting>();
+            _shooting = GetComponent<CharacterShooting>();
             _player = GetComponent<CharacterRoot>();
-            _sightline = GetComponent<PlayerSightline>();
-            _fx = GetComponent<PlayerWeaponFx>();
+            _sightline = GetComponent<CharacterSightline>();
+            _fx = GetComponent<CharacterWeaponFx>();
             InitArms();
         }
 
@@ -106,12 +106,12 @@ namespace Hotshot.Characters
         internal void OnPlayerSpawned()
         {
             string missing = handSocket == null ? "a Hand Socket (an empty under the right hand bone)"
-                           : _sightline == null ? "a PlayerSightline on the Player root"
+                           : _sightline == null ? "a CharacterSightline on the Player root"
                            : !ArmsReady ? "working hand IK (see the error above)"
                            : null;
             if (missing != null)
             {
-                Debug.LogError($"[PlayerWeaponPose] {name}: needs {missing}. No gun on this body.", this);
+                Debug.LogError($"[CharacterWeaponPose] {name}: needs {missing}. No gun on this body.", this);
                 return;
             }
 
@@ -166,7 +166,7 @@ namespace Hotshot.Characters
 
             if (def.modelPrefab == null)
             {
-                Debug.LogError($"[PlayerWeaponPose] Weapon '{def.name}' has no Model Prefab.", this);
+                Debug.LogError($"[CharacterWeaponPose] Weapon '{def.name}' has no Model Prefab.", this);
                 return;
             }
 
@@ -277,7 +277,7 @@ namespace Hotshot.Characters
             _sightModel = model;
             if (model.Sight == null)
             {
-                Debug.LogError($"[PlayerWeaponPose] Gun model '{model.name}' has no Sight, so aiming can't line up " +
+                Debug.LogError($"[CharacterWeaponPose] Gun model '{model.name}' has no Sight, so aiming can't line up " +
                                "its sights. Using a guess 7 cm above the handle.", model);
                 _sightLocal = new Vector3(0f, 0.07f, 0f);
                 return;

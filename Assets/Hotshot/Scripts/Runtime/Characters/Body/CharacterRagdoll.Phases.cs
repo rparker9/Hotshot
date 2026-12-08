@@ -17,7 +17,7 @@ namespace Hotshot.Characters
     /// CheckInvariants (editor and development builds) checks every frame that the body really is in the state
     /// its phase says, and logs an error once per broken rule per phase.
     /// </summary>
-    public sealed partial class PlayerRagdoll
+    public sealed partial class CharacterRagdoll
     {
         private int _phaseFrame;                 // Time.frameCount when the current phase started
         private float _phaseStartTime;
@@ -29,7 +29,7 @@ namespace Hotshot.Characters
             if (next == _phase) return;
             if (!IsAllowed(_phase, next))
             {
-                Debug.LogError($"[PlayerRagdoll] {name}: refused to go from {_phase} to {next} " +
+                Debug.LogError($"[CharacterRagdoll] {name}: refused to go from {_phase} to {next} " +
                                $"({Role}). That switch shouldn't happen.", this);
                 return;
             }
@@ -215,7 +215,7 @@ namespace Hotshot.Characters
         {
             if (ok || !_reported.Add(rule)) return;
             _invariantErrors++;
-            Debug.LogError($"[PlayerRagdoll] {name} ({Role}): in {_phase} " +
+            Debug.LogError($"[CharacterRagdoll] {name} ({Role}): in {_phase} " +
                            $"(for {Time.time - _phaseStartTime:0.00}s) expected {rule}, and it isn't.", this);
         }
 

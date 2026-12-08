@@ -8,15 +8,15 @@ namespace Hotshot.Characters
     /// <summary>
     /// EVERY BODY, presentation: the upper body's animation around the gun. Nothing here affects where shots go.
     ///  - The Animator's "Upper Body" layer plays hold / aim / reload clips for the shown weapon's hold type,
-    ///    fading in and out with PlayerWeaponPose's Out (so it follows the gun coming out and going away).
+    ///    fading in and out with CharacterWeaponPose's Out (so it follows the gun coming out and going away).
     ///  - After animation, while armed: the chest is turned back to face the aim (undoing the torso twist of
     ///    the strafe clips) and follows part of the look pitch, so the shoulders stay square to the gun and
     ///    the hands can reach it. The head is put back afterwards, so head aim isn't doubled.
-    /// PlayerWeaponPose then places the gun and puts the hands on it.
+    /// CharacterWeaponPose then places the gun and puts the hands on it.
     /// </summary>
     [DisallowMultipleComponent]
-    [RequireComponent(typeof(PlayerShooting), typeof(PlayerWeaponPose), typeof(PlayerSightline))]
-    public sealed class PlayerUpperBodyAnimation : MonoBehaviour
+    [RequireComponent(typeof(CharacterShooting), typeof(CharacterWeaponPose), typeof(CharacterSightline))]
+    public sealed class CharacterUpperBodyAnimation : MonoBehaviour
     {
         [Header("Body")]
         [SerializeField] private Animator animator;
@@ -45,9 +45,9 @@ namespace Hotshot.Characters
         [Tooltip("Float 0..1: the reload states' Motion Time, so the clip fills exactly Reload Time")]
         [SerializeField] private string reloadProgressParam = "ReloadProgress";
 
-        private PlayerShooting _shooting;
-        private PlayerWeaponPose _pose;
-        private PlayerSightline _sightline;
+        private CharacterShooting _shooting;
+        private CharacterWeaponPose _pose;
+        private CharacterSightline _sightline;
         private CharacterRoot _player;
         private Transform _leftUpperArm, _rightUpperArm;
         private bool _ready;
@@ -61,9 +61,9 @@ namespace Hotshot.Characters
 
         private void Awake()
         {
-            _shooting = GetComponent<PlayerShooting>();
-            _pose = GetComponent<PlayerWeaponPose>();
-            _sightline = GetComponent<PlayerSightline>();
+            _shooting = GetComponent<CharacterShooting>();
+            _pose = GetComponent<CharacterWeaponPose>();
+            _sightline = GetComponent<CharacterSightline>();
             _player = GetComponent<CharacterRoot>();
             if (animator == null) animator = GetComponentInChildren<Animator>();
             if (animator != null && animator.isHuman)
@@ -76,7 +76,7 @@ namespace Hotshot.Characters
             {
                 _layer = animator.GetLayerIndex(upperBodyLayer);
                 if (_layer < 0)
-                    Debug.LogError($"[PlayerUpperBodyAnimation] {name}: the Animator has no '{upperBodyLayer}' layer.", this);
+                    Debug.LogError($"[CharacterUpperBodyAnimation] {name}: the Animator has no '{upperBodyLayer}' layer.", this);
                 _weaponType = Param(weaponTypeParam);
                 _isAiming = Param(isAimingParam);
                 _isReloading = Param(isReloadingParam);
@@ -89,7 +89,7 @@ namespace Hotshot.Characters
         {
             if (animator == null)
             {
-                Debug.LogError($"[PlayerUpperBodyAnimation] {name}: needs an Animator. No upper-body animation.", this);
+                Debug.LogError($"[CharacterUpperBodyAnimation] {name}: needs an Animator. No upper-body animation.", this);
                 return;
             }
             if (_layer >= 0) animator.SetLayerWeight(_layer, 0f);
@@ -179,7 +179,7 @@ namespace Hotshot.Characters
             foreach (var p in animator.parameters)
                 if (p.name == paramName) return p.nameHash;
 
-            Debug.LogWarning($"[PlayerUpperBodyAnimation] Animator has no '{paramName}' parameter; it will be skipped.", this);
+            Debug.LogWarning($"[CharacterUpperBodyAnimation] Animator has no '{paramName}' parameter; it will be skipped.", this);
             return 0;
         }
     }

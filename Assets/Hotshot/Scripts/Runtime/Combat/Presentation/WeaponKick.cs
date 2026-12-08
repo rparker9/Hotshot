@@ -3,9 +3,9 @@ using UnityEngine;
 namespace Hotshot.Combat
 {
     /// <summary>
-    /// The held gun's kick (PlayerWeaponPose, every body): each shot adds to a target that fades back to zero,
+    /// The held gun's kick (CharacterWeaponPose, every body): each shot adds to a target that fades back to zero,
     /// and the current value eases toward the target (same easing as the camera recoil).
-    /// Up = degrees the gun tips up (PlayerWeaponPose scales it and adds a push back).
+    /// Up = degrees the gun tips up (CharacterWeaponPose scales it and adds a push back).
     /// </summary>
     public sealed class WeaponKick
     {

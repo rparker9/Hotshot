@@ -7,16 +7,16 @@ namespace Hotshot.Characters
     /// <summary>
     /// What a shot looks and sounds like: muzzle flash, gunshot, tracers, impacts, and the reload sound.
     /// Runs on every machine.
-    /// Driven by PlayerShooting's events; nothing here affects where shots go or what they hit.
+    /// Driven by CharacterShooting's events; nothing here affects where shots go or what they hit.
     ///
-    /// Also tracks the gun model's muzzle (PlayerWeaponPose reports it), so it knows where shots appear
+    /// Also tracks the gun model's muzzle (CharacterWeaponPose reports it), so it knows where shots appear
     /// to come from. There's one gun per player, the one in the body's hands, for everyone including you.
     /// </summary>
     [DisallowMultipleComponent]
-    [RequireComponent(typeof(PlayerShooting))]
-    public sealed class PlayerWeaponFx : MonoBehaviour
+    [RequireComponent(typeof(CharacterShooting))]
+    public sealed class CharacterWeaponFx : MonoBehaviour
     {
-        private PlayerShooting _weapon;
+        private CharacterShooting _weapon;
 
         private Transform _muzzle;
 
@@ -24,7 +24,7 @@ namespace Hotshot.Characters
 
         private void Awake()
         {
-            _weapon = GetComponent<PlayerShooting>();
+            _weapon = GetComponent<CharacterShooting>();
             _player = GetComponent<CharacterRoot>();
         }
 
@@ -43,7 +43,7 @@ namespace Hotshot.Characters
         }
 
         // ============================================================
-        // MUZZLE (reported by PlayerUpperBodyAnimation)
+        // MUZZLE (reported by CharacterUpperBodyAnimation)
         // ============================================================
 
         /// <summary>Called when a gun model spawns in the hands: its muzzle.</summary>

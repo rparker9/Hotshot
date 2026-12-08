@@ -10,7 +10,7 @@ namespace Hotshot.Characters
     /// direction, and the out-of-reach warnings. Needs a humanoid Animator below the player.
     /// Out of reach: a warning once per arm and label, and a red line in the Scene view (Gizmos on).
     /// </summary>
-    public sealed partial class PlayerWeaponPose
+    public sealed partial class CharacterWeaponPose
     {
         public enum ArmSide { Right, Left }
 
@@ -50,7 +50,7 @@ namespace Hotshot.Characters
             if (animator == null) animator = GetComponentInChildren<Animator>();
             if (animator == null || !animator.isHuman)
             {
-                Debug.LogError($"[PlayerWeaponPose] {name}: needs a humanoid Animator below it. No hand IK.", this);
+                Debug.LogError($"[CharacterWeaponPose] {name}: needs a humanoid Animator below it. No hand IK.", this);
                 return;
             }
 
@@ -61,11 +61,11 @@ namespace Hotshot.Characters
             if (_right.Upper == null || _right.Lower == null || _right.Hand == null
                 || _left.Upper == null || _left.Lower == null || _left.Hand == null)
             {
-                Debug.LogError($"[PlayerWeaponPose] {name}: the humanoid is missing arm bones. No hand IK.", this);
+                Debug.LogError($"[CharacterWeaponPose] {name}: the humanoid is missing arm bones. No hand IK.", this);
                 return;
             }
             if (_right.Shoulder == null || _left.Shoulder == null)
-                Debug.LogWarning($"[PlayerWeaponPose] {name}: the humanoid has no Shoulder bones, so no shoulder assist.", this);
+                Debug.LogWarning($"[CharacterWeaponPose] {name}: the humanoid has no Shoulder bones, so no shoulder assist.", this);
 
             ArmsReady = true;
         }
@@ -98,7 +98,7 @@ namespace Hotshot.Characters
             arm.MissFrame = Time.frameCount;
 
             if (weight >= 1f && arm.Miss > reachTolerance && _warned.Add($"{side}:{label}"))
-                Debug.LogWarning($"[PlayerWeaponPose] {name}: the {side.ToString().ToLower()} hand can't reach '{label}' (short by " +
+                Debug.LogWarning($"[CharacterWeaponPose] {name}: the {side.ToString().ToLower()} hand can't reach '{label}' (short by " +
                                  $"{arm.Miss * 100f:0.#} cm). Bring the target closer to the body. Red line in the Scene view.", this);
             return arm.Miss;
         }
