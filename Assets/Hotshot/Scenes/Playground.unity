@@ -1784,6 +1784,10 @@ PrefabInstance:
       propertyPath: m_AnchoredPosition.y
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 8083564055068587229, guid: 8f0109f5a7c1cb6409235cb18eba48a0, type: 3}
+      propertyPath: NetworkConfig.PlayerPrefab
+      value: 
+      objectReference: {fileID: 4067403742148502755, guid: 68fbea22168d4644a9bbf49a3dcddf91, type: 3}
     - target: {fileID: 8413015381769043336, guid: 8f0109f5a7c1cb6409235cb18eba48a0, type: 3}
       propertyPath: m_Name
       value: AppRoot
@@ -3066,6 +3070,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 82364905}
+  - {fileID: 1843889131}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1589462875
@@ -3080,6 +3085,56 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d7f164a760a879443ae3e9ba94f932e6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Hotshot.Core::Hotshot.Core.PlayerSpawn
+--- !u!1 &1843889130
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1843889131}
+  - component: {fileID: 1843889132}
+  m_Layer: 0
+  m_Name: NPCSpawner
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1843889131
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1843889130}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1589462874}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1843889132
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1843889130}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0247f16330b041b18067f209847b165b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.Npc::Hotshot.Npc.NpcDebugSpawner
+  npcPrefab: {fileID: 5503234135535406931, guid: 5747a863328c0a94498d80038a6d4938, type: 3}
+  spawnKey: 98
+  deckKey: 99
+  clearKey: 100
+  spawnDistance: 8
+  deckOffset: {x: 0, y: 1.6, z: -1.6}
 --- !u!43 &1941836682
 Mesh:
   m_ObjectHideFlags: 0

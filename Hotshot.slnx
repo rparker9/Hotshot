@@ -1,7 +1,7 @@
 ﻿<Solution>
+  <Project Path="Hotshot.Characters.csproj" />
   <Project Path="Hotshot.Core.csproj" />
   <Project Path="Hotshot.Level.csproj" />
-  <Project Path="Hotshot.Characters.csproj" />
   <Project Path="Hotshot.Combat.csproj" />
   <Project Path="Assembly-CSharp.csproj" />
   <Project Path="Assembly-CSharp-Editor.csproj" />
