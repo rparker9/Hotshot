@@ -7,20 +7,20 @@ namespace Hotshot.Player
     /// YOUR PLAYER ONLY (ILocalPlayerOnly: CharacterRoot switches it on): places your camera, once per frame, after
     /// everything it depends on has moved. On every other copy of the player the camera object stays off.
     ///
-    /// First person (on foot, or a first-person seat): it starts on the look rig (PlayerAim turns it) and then
-    ///   1. moves to your body's eyes (PlayerSightline), so you see from your own head;
+    /// First person (on foot, or a first-person seat): it starts on the look rig (CharacterAim turns it) and then
+    ///   1. moves to your body's eyes (CharacterSightline), so you see from your own head;
     ///   2. adds the head bob offset and tilt (PlayerCamera.Bob.cs);
     ///   3. while aiming, slides onto the gun's sight line and zooms (the weapon's ADS Sight Position x/y and
-    ///      ADS FOV Multiplier; PlayerWeaponPose keeps the gun itself where everyone sees it).
+    ///      ADS FOV Multiplier; CharacterWeaponPose keeps the gun itself where everyone sees it).
     /// Third person (some vehicle seats): behind a focus point along your aim, pulled in if something's in the
     /// way. Switching between the two blends over View Blend Time. While driving, the speed effects
     /// (PlayerCamera.Speed.cs) add FOV, pull-back, drop, shake and banking on top.
     ///
-    /// Shots and reach start from the same eyes (the EyePoint follows PlayerSightline); the aiming slide and head
+    /// Shots and reach start from the same eyes (the EyePoint follows CharacterSightline); the aiming slide and head
     /// bob only move the camera. Owns the scene's fallback camera too (off while you have a player).
     /// </summary>
     [DisallowMultipleComponent]
-    [RequireComponent(typeof(PlayerAim))]
+    [RequireComponent(typeof(CharacterAim))]
     public sealed partial class PlayerCamera : MonoBehaviour, ILocalPlayerOnly, ICharacterView
     {
         [Tooltip("Your camera: a child of the look rig's Pitch Pivot")]
@@ -37,9 +37,9 @@ namespace Hotshot.Player
         private const string FallbackCameraTag = "FallbackCamera";
 
         private CharacterRoot _player;
-        private PlayerAim _aim;
-        private PlayerSightline _sightline;
-        private PlayerWeaponPose _pose;
+        private CharacterAim _aim;
+        private CharacterSightline _sightline;
+        private CharacterWeaponPose _pose;
         private GameObject _fallbackCamera;
         private bool _ready;
         private float _baseFov;
@@ -85,9 +85,9 @@ namespace Hotshot.Player
         private void Awake()
         {
             _player = GetComponent<CharacterRoot>();
-            _aim = GetComponent<PlayerAim>();
-            _sightline = GetComponent<PlayerSightline>();
-            _pose = GetComponent<PlayerWeaponPose>();
+            _aim = GetComponent<CharacterAim>();
+            _sightline = GetComponent<CharacterSightline>();
+            _pose = GetComponent<CharacterWeaponPose>();
             InitSpeed();
 
             if (playerCamera == null)
@@ -111,9 +111,9 @@ namespace Hotshot.Player
             if (playerCamera.transform.parent == null)
                 Debug.LogError($"[PlayerCamera] {name}: the camera must be a child of the look rig's Pitch Pivot.", this);
             if (_sightline == null)
-                Debug.LogError($"[PlayerCamera] {name}: no PlayerSightline, so the camera stays on the rig, not your eyes.", this);
+                Debug.LogError($"[PlayerCamera] {name}: no CharacterSightline, so the camera stays on the rig, not your eyes.", this);
             if (_pose == null)
-                Debug.LogWarning($"[PlayerCamera] {name}: no PlayerWeaponPose, so aiming won't move or zoom the camera.", this);
+                Debug.LogWarning($"[PlayerCamera] {name}: no CharacterWeaponPose, so aiming won't move or zoom the camera.", this);
 
             playerCamera.gameObject.SetActive(true);
             playerCamera.nearClipPlane = nearClip;
@@ -143,7 +143,7 @@ namespace Hotshot.Player
 
         /// <summary>
         /// Third person: the camera goes behind the focus point along your aim, pulled in if something is in
-        /// the way. Call every frame (before LateTick) while it should be active (PlayerRiding does, for third-person
+        /// the way. Call every frame (before LateTick) while it should be active (CharacterRiding does, for third-person
         /// seats). The speed effects are added on top while driving.
         /// cut: switch instantly instead of blending (the blend starts from a fixed spot, which looks wrong when the
         /// focus is flying away, e.g. a knockdown). ignoreRoot: colliders under it don't pull the camera in either

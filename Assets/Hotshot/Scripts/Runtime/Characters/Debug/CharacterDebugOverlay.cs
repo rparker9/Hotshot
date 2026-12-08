@@ -5,9 +5,9 @@ namespace Hotshot.Characters
 {
     /// <summary>
     /// On-screen debug readout for every player on this machine, top right. Toggle with F3 (alongside the vehicle
-    /// readout). For now: each player's ragdoll (PlayerRagdoll.DebugSummary). Put one anywhere in the scene.
+    /// readout). For now: each player's ragdoll (CharacterRagdoll.DebugSummary). Put one anywhere in the scene.
     /// </summary>
-    public sealed class PlayerDebugOverlay : MonoBehaviour
+    public sealed class CharacterDebugOverlay : MonoBehaviour
     {
         [SerializeField] private Key toggleKey = Key.F3;
         [SerializeField] private bool visibleOnStart = false;
@@ -16,7 +16,7 @@ namespace Hotshot.Characters
         [SerializeField] private float width = 420f;
 
         private bool _visible;
-        private PlayerRagdoll[] _ragdolls = new PlayerRagdoll[0];
+        private CharacterRagdoll[] _ragdolls = new CharacterRagdoll[0];
         private float _nextRefresh;
         private GUIStyle _box, _label, _header;
 
@@ -31,7 +31,7 @@ namespace Hotshot.Characters
             if (_visible && Time.unscaledTime >= _nextRefresh)
             {
                 _nextRefresh = Time.unscaledTime + 0.5f;
-                _ragdolls = FindObjectsByType<PlayerRagdoll>();
+                _ragdolls = FindObjectsByType<CharacterRagdoll>();
             }
         }
 
@@ -49,7 +49,7 @@ namespace Hotshot.Characters
             GUILayout.Label("PLAYERS  (F3)", _header);
 
             int shown = 0;
-            foreach (PlayerRagdoll ragdoll in _ragdolls)
+            foreach (CharacterRagdoll ragdoll in _ragdolls)
             {
                 if (ragdoll == null || !ragdoll.IsSpawned) continue;
                 shown++;
@@ -62,7 +62,7 @@ namespace Hotshot.Characters
                 GUILayout.Label($"<b>{ragdoll.name}</b>  ({who})", _label);
                 GUILayout.Label("Ragdoll  " + ragdoll.DebugSummary(), _label);
             }
-            if (shown == 0) GUILayout.Label("no spawned players with a PlayerRagdoll", _label);
+            if (shown == 0) GUILayout.Label("no spawned players with a CharacterRagdoll", _label);
 
             GUILayout.EndVertical();
             GUILayout.EndArea();

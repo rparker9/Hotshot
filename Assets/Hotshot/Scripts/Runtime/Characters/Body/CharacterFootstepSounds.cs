@@ -8,7 +8,7 @@ namespace Hotshot.Characters
     /// <summary>
     /// Footstep and landing sounds, on every machine. Nothing is networked.
     ///
-    /// Steps play when the body animation puts a foot down (PlayerLocomotionAnimation.FootDown), so they match what other
+    /// Steps play when the body animation puts a foot down (CharacterLocomotionAnimation.FootDown), so they match what other
     /// players see and, for you, the head bob (which follows the same clock). Loudness grows with gait (walk,
     /// run, sprint) and crouching is quiet. Landings come from synced CharacterRoot instead: a landing step after
     /// real airtime.
@@ -17,8 +17,8 @@ namespace Hotshot.Characters
     /// there's none.
     /// </summary>
     [DisallowMultipleComponent]
-    [RequireComponent(typeof(CharacterRoot), typeof(PlayerLocomotionAnimation))]
-    public sealed class PlayerFootstepSounds : MonoBehaviour
+    [RequireComponent(typeof(CharacterRoot), typeof(CharacterLocomotionAnimation))]
+    public sealed class CharacterFootstepSounds : MonoBehaviour
     {
         [Tooltip("Played on ground with no GroundSurface, or whose surface has no Footsteps. Required.")]
         [SerializeField] private SoundDef defaultFootsteps;
@@ -40,16 +40,16 @@ namespace Hotshot.Characters
         private const float RayUp = 0.5f, RayLength = 1f;
 
         private CharacterRoot _player;
-        private PlayerLocomotionAnimation _body;
+        private CharacterLocomotionAnimation _body;
         private float _airTime;
         private bool _wasGrounded = true;
 
         private void Awake()
         {
             _player = GetComponent<CharacterRoot>();
-            _body = GetComponent<PlayerLocomotionAnimation>();
+            _body = GetComponent<CharacterLocomotionAnimation>();
             if (defaultFootsteps == null)
-                Debug.LogError($"[PlayerFootstepSounds] {name}: no Default Footsteps.", this);
+                Debug.LogError($"[CharacterFootstepSounds] {name}: no Default Footsteps.", this);
         }
 
         private void OnEnable() => _body.FootDown += OnFootDown;

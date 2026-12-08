@@ -11,10 +11,10 @@ namespace Hotshot.Characters
     /// It never moves the camera itself (PlayerCamera does). Other machines see your aim through CharacterRoot.
     ///
     /// SetEyeHeight raises or lowers the rig for seats, and works on every machine (switched off or not). (Shots and reach start from the EyePoint,
-    /// which PlayerSightline keeps on the body's eyes; the rig height is what the camera starts from.)
+    /// which CharacterSightline keeps on the body's eyes; the rig height is what the camera starts from.)
     /// </summary>
     [DisallowMultipleComponent]
-    public sealed class PlayerAim : MonoBehaviour, IOwnerOnly
+    public sealed class CharacterAim : MonoBehaviour, IOwnerOnly
     {
         [Header("Look Rig")]
         [Tooltip("Turns left/right (world space, or relative to the seat)")]
@@ -84,7 +84,7 @@ namespace Hotshot.Characters
         private void Awake()
         {
             if (yawPivot == null || pitchPivot == null)
-                Debug.LogError($"[PlayerAim] {name}: needs Yaw Pivot and Pitch Pivot. No aiming.", this);
+                Debug.LogError($"[CharacterAim] {name}: needs Yaw Pivot and Pitch Pivot. No aiming.", this);
         }
 
         private void OnEnable()
@@ -142,7 +142,7 @@ namespace Hotshot.Characters
         /// <summary>
         /// Make the aim relative to a rotation (a vehicle seat), or pass null to return to world space.
         /// Entering faces the seat's forward; leaving keeps the current world heading.
-        /// Expects one call per frame while seated (PlayerRiding calls it every LateTick).
+        /// Expects one call per frame while seated (CharacterRiding calls it every LateTick).
         /// </summary>
         public void SetReference(Quaternion? reference, float yawLimit = 180f)
         {

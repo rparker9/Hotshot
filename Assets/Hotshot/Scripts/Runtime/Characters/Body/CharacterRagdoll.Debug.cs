@@ -6,10 +6,10 @@ using Hotshot.Core;
 namespace Hotshot.Characters
 {
     /// <summary>
-    /// Debugging: what the F3 readout (PlayerDebugOverlay) shows about this ragdoll, and a key that knocks your own
+    /// Debugging: what the F3 readout (CharacterDebugOverlay) shows about this ragdoll, and a key that knocks your own
     /// player down on demand (editor and development builds only).
     /// </summary>
-    public sealed partial class PlayerRagdoll
+    public sealed partial class CharacterRagdoll
     {
         [Header("Debug (editor and development builds)")]
         [Tooltip("Knocks your own player down: thrown the way you're looking, legs swept out (lands on its back).")]
@@ -26,7 +26,7 @@ namespace Hotshot.Characters
 
             if (_phase != Phase.Up || _player.IsSeated)
             {
-                Debug.LogWarning($"[PlayerRagdoll] {name}: debug knockdown ignored ({(_player.IsSeated ? "seated" : _phase.ToString())}).", this);
+                Debug.LogWarning($"[CharacterRagdoll] {name}: debug knockdown ignored ({(_player.IsSeated ? "seated" : _phase.ToString())}).", this);
                 return;
             }
 
@@ -45,7 +45,7 @@ namespace Hotshot.Characters
             if (rpcParams.Receive.SenderClientId != OwnerClientId) return;
             if (!Debug.isDebugBuild)
             {
-                Debug.LogWarning($"[PlayerRagdoll] SERVER refused a debug knockdown from {name}: not a development build.", this);
+                Debug.LogWarning($"[CharacterRagdoll] SERVER refused a debug knockdown from {name}: not a development build.", this);
                 return;
             }
             if (!(launch.sqrMagnitude < 2500f)) return;   // over 50 m/s, or NaN
@@ -55,7 +55,7 @@ namespace Hotshot.Characters
         /// <summary>SERVER: pushed along the launch at the feet, so the legs go out from under (it tumbles onto its back).</summary>
         private void DebugKnockDown(Vector3 launch)
         {
-            Debug.Log($"[PlayerRagdoll] {name}: debug knockdown, launch {launch}.", this);
+            Debug.Log($"[CharacterRagdoll] {name}: debug knockdown, launch {launch}.", this);
             ServerKnockDown(launch, transform.position, Vector3.ProjectOnPlane(launch, Vector3.up));
         }
 

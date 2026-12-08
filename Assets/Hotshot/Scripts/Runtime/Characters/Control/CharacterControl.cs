@@ -7,7 +7,7 @@ namespace Hotshot.Characters
     /// Applies a brain's intent to the character's parts, according to what the character is doing:
     ///   on foot    walk, use and carry things, choose and fire weapons (not while carrying or sprinting);
     ///   driver     drive, brake, drift, free look, headlights, get out; no shooting;
-    ///   passenger  look around, get out; no shooting (for now: PlayerMode.CanShoot);
+    ///   passenger  look around, get out; no shooting (for now: CharacterMode.CanShoot);
     ///   knocked down (ragdoll): look only; the trigger lets go.
     /// The same rules for a player and an NPC: only the brain differs. Every mode still runs with an empty
     /// intent, so the motor keeps applying gravity and deceleration, the trigger lets go, and a vehicle gets
@@ -25,18 +25,18 @@ namespace Hotshot.Characters
 
         public CharacterControl(CharacterRoot character) => _character = character;
 
-        private PlayerMovement Motor => _character.Movement;
-        private PlayerAim Aim => _character.Aim;
-        private PlayerInteraction Interactor => _character.Interaction;
-        private PlayerRiding Seat => _character.Riding;
-        private PlayerShooting Weapon => _character.Shooting;
-        private PlayerLoadout Loadout => _character.Loadout;
-        private PlayerRagdoll Ragdoll => _character.Ragdoll;
+        private CharacterMovement Motor => _character.Movement;
+        private CharacterAim Aim => _character.Aim;
+        private CharacterInteraction Interactor => _character.Interaction;
+        private CharacterRiding Seat => _character.Riding;
+        private CharacterShooting Weapon => _character.Shooting;
+        private CharacterLoadout Loadout => _character.Loadout;
+        private CharacterRagdoll Ragdoll => _character.Ragdoll;
 
         /// <summary>Apply this frame's intent.</summary>
         public void Tick(in CharacterIntent intent, float dt)
         {
-            if (Motor == null) return;   // CharacterRoot reports a missing PlayerMovement at spawn
+            if (Motor == null) return;   // CharacterRoot reports a missing CharacterMovement at spawn
 
             // The aim first, so everything after (the interaction raycast, the shot) uses this frame's view.
             ApplyLook(intent, dt);
@@ -48,11 +48,11 @@ namespace Hotshot.Characters
                 return;
             }
 
-            switch (Seat != null ? Seat.Mode : PlayerMode.OnFoot)
+            switch (Seat != null ? Seat.Mode : CharacterMode.OnFoot)
             {
-                case PlayerMode.OnFoot: UpdateOnFoot(intent, dt); break;
-                case PlayerMode.Driver: UpdateDriver(intent, dt); break;
-                case PlayerMode.Passenger: UpdatePassenger(intent, dt); break;
+                case CharacterMode.OnFoot: UpdateOnFoot(intent, dt); break;
+                case CharacterMode.Driver: UpdateDriver(intent, dt); break;
+                case CharacterMode.Passenger: UpdatePassenger(intent, dt); break;
             }
         }
 
@@ -101,7 +101,7 @@ namespace Hotshot.Characters
         private void UpdatePassenger(in CharacterIntent intent, float dt)
         {
             if (intent.Interact) Seat.RequestExit();
-            UpdateWeapon(intent, allowed: false);   // no shooting as a passenger (for now): PlayerMode.CanShoot
+            UpdateWeapon(intent, allowed: false);   // no shooting as a passenger (for now): CharacterMode.CanShoot
             StandStill(dt);
         }
 

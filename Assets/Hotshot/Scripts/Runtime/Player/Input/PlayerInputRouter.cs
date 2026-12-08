@@ -14,7 +14,7 @@ namespace Hotshot.Player
     /// Paused, or a menu open: an empty intent (nothing pressed, no look), so the trigger lets go, the motor
     /// keeps applying gravity and a vehicle gets "no throttle".
     /// </summary>
-    [RequireComponent(typeof(PlayerMovement))]
+    [RequireComponent(typeof(CharacterMovement))]
     public sealed class PlayerInputRouter : MonoBehaviour, ILocalPlayerOnly, ICharacterBrain
     {
         private PlayerControls _controls;

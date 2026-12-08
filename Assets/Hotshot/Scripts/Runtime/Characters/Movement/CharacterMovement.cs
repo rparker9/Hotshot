@@ -24,18 +24,18 @@ namespace Hotshot.Characters
     /// - Rides whatever rigidbody it stands on (the truck bed) in that body's own space: before each step the
     ///   character is put back on its spot on the body as the body is NOW, and each frame it's drawn on its spot
     ///   on the body as RENDERED. So the truck can't move out from under it between steps (no shaking, no
-    ///   tailgate sliding into it at speed), and other machines get its spot on the truck (PlayerMovement.Net.cs), not a
+    ///   tailgate sliding into it at speed), and other machines get its spot on the truck (CharacterMovement.Net.cs), not a
     ///   world position that's already out of date. Jumping keeps you with the truck while you're above it;
     ///   leaving it (jumping off the side, landing elsewhere) keeps the truck's momentum.
     /// - Publishes movement/aim to CharacterRoot so remote players can animate.
     /// </summary>
     [RequireComponent(typeof(KinematicCharacterMotor))]
     [RequireComponent(typeof(CharacterRoot))]
-    public sealed partial class PlayerMovement : NetworkBehaviour, ICharacterController
+    public sealed partial class CharacterMovement : NetworkBehaviour, ICharacterController
     {
         [SerializeField] private MovementSettings settings;
 
-        /// <summary>Walk/run/sprint speeds etc. Read by PlayerLocomotionAnimation to map speed to the locomotion blend.</summary>
+        /// <summary>Walk/run/sprint speeds etc. Read by CharacterLocomotionAnimation to map speed to the locomotion blend.</summary>
         public MovementSettings Settings => settings;
 
         [Tooltip("Layers the player stands on and is blocked by even though physics ignores them for the Player layer " +
@@ -54,7 +54,7 @@ namespace Hotshot.Characters
 
         private KinematicCharacterMotor _motor;
         private CharacterRoot _player;
-        private PlayerAim _aim;
+        private CharacterAim _aim;
 
         // Latest input (set every frame by CharacterControl, used every physics step)
         private Vector2 _move;
@@ -81,14 +81,14 @@ namespace Hotshot.Characters
         private Vector3 _lastPlatformPos;    // platform position last step
         private Vector3 _platformVelocity;   // how fast the platform is moving: kept as momentum when we leave it
         private Bounds _deckBounds;          // the platform's outline, in its space
-        private NetworkObject _deckObject;   // sent to other machines (PlayerMovement.Net.cs)
+        private NetworkObject _deckObject;   // sent to other machines (CharacterMovement.Net.cs)
         private float _renderYaw;            // platform heading as last drawn (turns the view)
         private bool _warnedNoDeckObject;
 
         // Held object: never collide with what we carry
         private Transform _held;
 
-        /// <summary>False while seated (PlayerRiding turns the motor off).</summary>
+        /// <summary>False while seated (CharacterRiding turns the motor off).</summary>
         public bool IsActive => _motor != null && _motor.enabled;
 
         /// <summary>OWNER: the moving body we're standing on (a truck bed), or null.</summary>
@@ -98,7 +98,7 @@ namespace Hotshot.Characters
         {
             _motor = GetComponent<KinematicCharacterMotor>();
             _player = GetComponent<CharacterRoot>();
-            _aim = GetComponent<PlayerAim>();
+            _aim = GetComponent<CharacterAim>();
 
             _motor.CharacterController = this;
             _motor.InteractiveRigidbodyHandling = false; // we never push rigidbodies; see class summary
@@ -111,7 +111,7 @@ namespace Hotshot.Characters
 
             int vehicleLayer = LayerMask.NameToLayer("Vehicle");
             if (vehicleLayer >= 0 && (_motor.CollidableLayers & (1 << vehicleLayer)) == 0)
-                Debug.LogError($"[PlayerMovement] {name}: the player doesn't collide with the Vehicle layer: it will fall " +
+                Debug.LogError($"[CharacterMovement] {name}: the player doesn't collide with the Vehicle layer: it will fall " +
                                "through vehicles and walk through them. Add Vehicle to Solid Layers.", this);
         }
 
@@ -179,7 +179,7 @@ namespace Hotshot.Characters
             Vector3 selfVelocity = active ? _motor.BaseVelocity : Vector3.zero;
             float horizSpeed = Vector3.ProjectOnPlane(selfVelocity, Vector3.up).magnitude;
 
-            _player.OwnerSetMotion(new PlayerMotion
+            _player.OwnerSetMotion(new CharacterMotion
             {
                 Move = active ? _move : Vector2.zero,
                 Speed = horizSpeed < 0.01f ? 0f : horizSpeed,
@@ -249,7 +249,7 @@ namespace Hotshot.Characters
         public void UpdateRotation(ref Quaternion currentRotation, float deltaTime)
         {
             // The root never rotates: the camera's yaw pivot turns the view, and
-            // PlayerLocomotionAnimation turns the body model. Keep the capsule upright.
+            // CharacterLocomotionAnimation turns the body model. Keep the capsule upright.
             currentRotation = Quaternion.identity;
         }
 
@@ -356,7 +356,7 @@ namespace Hotshot.Characters
             if (_deckObject == null && !_warnedNoDeckObject)
             {
                 _warnedNoDeckObject = true;
-                Debug.LogWarning($"[PlayerMovement] Standing on '{body.name}', which has no NetworkObject: other players " +
+                Debug.LogWarning($"[CharacterMovement] Standing on '{body.name}', which has no NetworkObject: other players " +
                                  "will see us by world position, lagging behind it if it moves.", body);
             }
         }
@@ -373,7 +373,7 @@ namespace Hotshot.Characters
 
         /// <summary>
         /// Forget the platform without keeping its momentum: we're being moved somewhere else on purpose
-        /// (sat in a seat, put at a vehicle's exit point). PlayerRiding calls this.
+        /// (sat in a seat, put at a vehicle's exit point). CharacterRiding calls this.
         /// </summary>
         public void ForgetPlatform() => LeavePlatform(keepMomentum: false);
 
@@ -413,7 +413,7 @@ namespace Hotshot.Characters
         /// Per-frame presentation. CharacterRoot calls this, in its frame order.
         /// Your player: drawn on its spot on the platform as it's rendered this frame (between the last two steps'
         /// spots), after KCC's own interpolation; the view turns as the platform turns.
-        /// Other players: placed on their spot on our copy of the deck they're on (PlayerMovement.Net.cs).
+        /// Other players: placed on their spot on our copy of the deck they're on (CharacterMovement.Net.cs).
         /// </summary>
         internal void LateTick()
         {

@@ -20,8 +20,8 @@ namespace Hotshot.Characters
     /// Everything is read from synced state every frame, so late joiners are correct immediately.
     /// Missing optional Animator parameters are skipped quietly.
     /// </summary>
-    [RequireComponent(typeof(CharacterRoot), typeof(PlayerMovement))]
-    public sealed class PlayerLocomotionAnimation : MonoBehaviour
+    [RequireComponent(typeof(CharacterRoot), typeof(CharacterMovement))]
+    public sealed class CharacterLocomotionAnimation : MonoBehaviour
     {
         [Header("Character Model")]
         [Tooltip("Character visual root: rotates to face the aim direction (or the seat)")]
@@ -47,7 +47,7 @@ namespace Hotshot.Characters
         [Tooltip("Float: clip playback rate, so feet match the ground (use as the Locomotion state's Speed Multiplier)")]
         [SerializeField] private string locomotionSpeedParam = "LocomotionSpeed";
 
-        [Header("Locomotion (walk, run and sprint speeds come from PlayerMovement's MovementSettings)")]
+        [Header("Locomotion (walk, run and sprint speeds come from CharacterMovement's MovementSettings)")]
         [Tooltip("The forward walk clip WITH root motion (Walk01_Forward [RM]). Only its travel speed is read, so " +
                  "playback can match ground speed; the blend tree keeps using the in-place clips.")]
         [SerializeField] private AnimationClip walkClip;
@@ -98,7 +98,7 @@ namespace Hotshot.Characters
 
         private Animator _animator;
         private CharacterRoot _player;
-        private PlayerRiding _riding;
+        private CharacterRiding _riding;
         private MovementSettings _movement;
         private float _walkClipSpeed, _runClipSpeed, _sprintClipSpeed;   // m/s, read from the [RM] clips
 
@@ -122,11 +122,11 @@ namespace Hotshot.Characters
         {
             var _animators = GetComponentsInChildren<Animator>();
             _player = GetComponent<CharacterRoot>();
-            _riding = GetComponent<PlayerRiding>();
+            _riding = GetComponent<CharacterRiding>();
 
             if (_animators == null || _animators.Length == 0)
             {
-                Debug.LogError($"[PlayerLocomotionAnimation] No Animator under {name}.", this);
+                Debug.LogError($"[CharacterLocomotionAnimation] No Animator under {name}.", this);
                 return;
             }
 
@@ -145,7 +145,7 @@ namespace Hotshot.Characters
             
             if (_animator == null)
             {
-                Debug.LogError($"[PlayerLocomotionAnimation] No Animator with the 'Player' tag under {name}.", this);
+                Debug.LogError($"[CharacterLocomotionAnimation] No Animator with the 'Player' tag under {name}.", this);
                 return;
             }
 
@@ -163,11 +163,11 @@ namespace Hotshot.Characters
 
             _locomotionHash = Animator.StringToHash(locomotionState);
             if (!_animator.HasState(0, _locomotionHash))
-                Debug.LogError($"[PlayerLocomotionAnimation] No '{locomotionState}' state on the Animator's base layer: no footsteps or head bob.", this);
+                Debug.LogError($"[CharacterLocomotionAnimation] No '{locomotionState}' state on the Animator's base layer: no footsteps or head bob.", this);
 
-            _movement = GetComponent<PlayerMovement>().Settings;
+            _movement = GetComponent<CharacterMovement>().Settings;
             if (_movement == null)
-                Debug.LogError($"[PlayerLocomotionAnimation] PlayerMovement on {name} has no MovementSettings: no locomotion.", this);
+                Debug.LogError($"[CharacterLocomotionAnimation] CharacterMovement on {name} has no MovementSettings: no locomotion.", this);
 
             _walkClipSpeed = ClipSpeed(walkClip, "Walk Clip");
             _runClipSpeed = ClipSpeed(runClip, "Run Clip");
@@ -179,7 +179,7 @@ namespace Hotshot.Characters
                 NeckBone = _animator.GetBoneTransform(HumanBodyBones.Neck);
             }
             if (HeadBone == null || NeckBone == null)
-                Debug.LogError($"[PlayerLocomotionAnimation] {name}: the body has no humanoid Head and Neck bones.", this);
+                Debug.LogError($"[CharacterLocomotionAnimation] {name}: the body has no humanoid Head and Neck bones.", this);
         }
 
         /// <summary>The player spawned on the network. CharacterRoot calls this.</summary>
@@ -345,14 +345,14 @@ namespace Hotshot.Characters
         {
             if (clip == null)
             {
-                Debug.LogError($"[PlayerLocomotionAnimation] {name}: no {field}, so feet will slide at that gait.", this);
+                Debug.LogError($"[CharacterLocomotionAnimation] {name}: no {field}, so feet will slide at that gait.", this);
                 return 0f;
             }
 
             Vector3 v = clip.averageSpeed;
             float speed = new Vector2(v.x, v.z).magnitude;
             if (speed < 0.01f)
-                Debug.LogError($"[PlayerLocomotionAnimation] {name}: {field} '{clip.name}' doesn't travel. Use the [RM] (root motion) version.", this);
+                Debug.LogError($"[CharacterLocomotionAnimation] {name}: {field} '{clip.name}' doesn't travel. Use the [RM] (root motion) version.", this);
             return speed;
         }
 
@@ -400,8 +400,8 @@ namespace Hotshot.Characters
             foreach (var p in _animator.parameters)
                 if (p.name == paramName) return p.nameHash;
 
-            if (required) Debug.LogError($"[PlayerLocomotionAnimation] Animator is missing required parameter '{paramName}'.", this);
-            else Debug.LogWarning($"[PlayerLocomotionAnimation] Animator has no '{paramName}' parameter; it will be skipped.", this);
+            if (required) Debug.LogError($"[CharacterLocomotionAnimation] Animator is missing required parameter '{paramName}'.", this);
+            else Debug.LogWarning($"[CharacterLocomotionAnimation] Animator has no '{paramName}' parameter; it will be skipped.", this);
             return 0;
         }
     }

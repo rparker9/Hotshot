@@ -7,10 +7,10 @@ using Hotshot.Interaction;
 namespace Hotshot.Characters
 {
     /// <summary>
-    /// The network side of PlayerInteraction: the owner's requests (use, throw, carry target) and the server's
-    /// checks and actions (reach, line of sight, picking up and dropping). PlayerInteraction.cs is the rest.
+    /// The network side of CharacterInteraction: the owner's requests (use, throw, carry target) and the server's
+    /// checks and actions (reach, line of sight, picking up and dropping). CharacterInteraction.cs is the rest.
     /// </summary>
-    public sealed partial class PlayerInteraction
+    public sealed partial class CharacterInteraction
     {
         // ============================================================
         // RPCs (server)
@@ -29,7 +29,7 @@ namespace Hotshot.Characters
                     return;
                 }
                 // The owner saw a target and the server said no: a desync worth knowing about.
-                Debug.LogWarning($"[PlayerInteraction] SERVER refused {name} (client {OwnerClientId}) using " +
+                Debug.LogWarning($"[CharacterInteraction] SERVER refused {name} (client {OwnerClientId}) using " +
                                  $"{target.name}: {refused}", this);
             }
 

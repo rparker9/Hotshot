@@ -10,7 +10,7 @@ namespace Hotshot.Characters
     ///   - falling out of the world (below Kill Height): an error, and up at the last safe place at once.
     /// Being seated while down can't happen: the server refuses seats (every request) while a player is down.
     /// </summary>
-    public sealed partial class PlayerRagdoll
+    public sealed partial class CharacterRagdoll
     {
         [Header("Safety")]
         [Tooltip("The body falling below this height (m) counts as out of the world: you get up at the last place " +
@@ -46,7 +46,7 @@ namespace Hotshot.Characters
         private bool OutOfWorld()
         {
             if (!(PhysPelvis.position.y < killHeight) && !float.IsNaN(PhysPelvis.position.y)) return false;
-            Debug.LogError($"[PlayerRagdoll] {name}: the body fell out of the world (below {killHeight} m). " +
+            Debug.LogError($"[CharacterRagdoll] {name}: the body fell out of the world (below {killHeight} m). " +
                            $"Up at the last safe place, {_lastSafePos}.", this);
             _getUpPos = _lastSafePos;
             _getUpTeleported = true;

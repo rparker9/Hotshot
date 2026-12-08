@@ -9,7 +9,7 @@ namespace Hotshot.Player
     ///
     /// The bob is your body's own head movement, so its size, timing and shape come from the animations: it dips
     /// as each foot touches down, in step with your footstep sounds, and matches what other players see.
-    /// Note: the camera already sits at your body's eyes (PlayerSightline), so this bob comes on top of that
+    /// Note: the camera already sits at your body's eyes (CharacterSightline), so this bob comes on top of that
     /// (CameraBobSettings Strength is an extra share, not the whole bob). Strafe lean and landing dip are only here.
     ///
     /// First person only, and only the camera moves: the EyePoint never does, so shots, reach and what other
@@ -97,10 +97,10 @@ namespace Hotshot.Player
         {
             offset = Vector3.zero;
             roll = 0f;
-            PlayerLocomotionAnimation body = _player.Locomotion;
+            CharacterLocomotionAnimation body = _player.Locomotion;
             if (body == null) return;
             Transform root = body.ModelRoot, head = body.HeadBone, neck = body.NeckBone;
-            if (root == null || head == null || neck == null) return;   // PlayerLocomotionAnimation already logged it
+            if (root == null || head == null || neck == null) return;   // CharacterLocomotionAnimation already logged it
 
             Vector3 h = root.InverseTransformPoint(head.position);
             Vector3 n = root.InverseTransformPoint(neck.position);
@@ -120,7 +120,7 @@ namespace Hotshot.Player
             roll = -(tilt - _headTiltMean);   // camera roll: positive z tips left
         }
 
-        /// <summary>From PlayerMovement (owner): we hit the ground falling at this speed (m/s).</summary>
+        /// <summary>From CharacterMovement (owner): we hit the ground falling at this speed (m/s).</summary>
         private void OnLanded(float fallSpeed)
         {
             if (fallSpeed < bobSettings.minLandingSpeed) return;

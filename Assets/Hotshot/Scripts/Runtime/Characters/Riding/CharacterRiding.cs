@@ -10,12 +10,12 @@ namespace Hotshot.Characters
     /// Puts this player in their vehicle seat. Runs on EVERY machine:
     /// each one places seated players at the seat locally, so riders never jitter.
     ///
-    /// Owner only: sends driver input and exit requests, keeps your aim relative to the seat (PlayerAim), and
+    /// Owner only: sends driver input and exit requests, keeps your aim relative to the seat (CharacterAim), and
     /// runs the third-person seat camera (PlayerCamera). Runs before both (execution order) so they use this
     /// frame's seat position.
     /// </summary>
     [RequireComponent(typeof(CharacterRoot))]
-    public sealed partial class PlayerRiding : NetworkBehaviour
+    public sealed partial class CharacterRiding : NetworkBehaviour
     {
         [Tooltip("Driver input sends per second")]
         [Unit("Hz")][SerializeField] private float inputSendRate = 20f;
@@ -24,9 +24,9 @@ namespace Hotshot.Characters
 
         private CharacterRoot _player;
         private KinematicCharacterMotor _motor;
-        private PlayerMovement _movement;
+        private CharacterMovement _movement;
         private Collider _capsule;
-        private PlayerAim _aim;          // owner: aim relative to the seat
+        private CharacterAim _aim;          // owner: aim relative to the seat
         private ICharacterView _camera;  // a person's: the seat camera (null for an NPC)
 
         private VehicleSeating _vehicle;
@@ -51,21 +51,21 @@ namespace Hotshot.Characters
 
         public VehicleSeat CurrentSeat => _seat;
         public bool IsSeated => _seat != null;
-        public bool IsDriving => Mode == PlayerMode.Driver;
+        public bool IsDriving => Mode == CharacterMode.Driver;
 
         /// <summary>What the player is doing, from the seat they're in. Works on every machine.</summary>
-        public PlayerMode Mode =>
-            _seat == null ? PlayerMode.OnFoot :
-            _seat.Role == VehicleSeat.SeatRole.Driver ? PlayerMode.Driver :
-            PlayerMode.Passenger;
+        public CharacterMode Mode =>
+            _seat == null ? CharacterMode.OnFoot :
+            _seat.Role == VehicleSeat.SeatRole.Driver ? CharacterMode.Driver :
+            CharacterMode.Passenger;
 
         private void Awake()
         {
             _player = GetComponent<CharacterRoot>();
             _motor = GetComponent<KinematicCharacterMotor>();
-            _movement = GetComponent<PlayerMovement>();
+            _movement = GetComponent<CharacterMovement>();
             _capsule = GetComponent<CapsuleCollider>();
-            _aim = GetComponent<PlayerAim>();
+            _aim = GetComponent<CharacterAim>();
             _camera = GetComponent<ICharacterView>();
         }
 
@@ -161,7 +161,7 @@ namespace Hotshot.Characters
                 else if (!_warnedDriftAngles)
                 {
                     _warnedDriftAngles = true;
-                    Debug.LogError($"[PlayerRiding] Seat '{_seat.name}': Camera Drift Full Angle must be above Start Angle. Camera drift is off.", _seat);
+                    Debug.LogError($"[CharacterRiding] Seat '{_seat.name}': Camera Drift Full Angle must be above Start Angle. Camera drift is off.", _seat);
                 }
             }
 

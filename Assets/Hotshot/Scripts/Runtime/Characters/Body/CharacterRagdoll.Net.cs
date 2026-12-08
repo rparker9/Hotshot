@@ -9,9 +9,9 @@ namespace Hotshot.Characters
     /// The ragdoll over the network. The server decides and simulates; the phase (down or up, which knockdown,
     /// and where and how they got up) is a small reliable NetworkVariable the server writes, here. While down, the
     /// server streams the pose separately, once per network tick, and every other machine (the owner too) plays it
-    /// back (PlayerRagdoll.Pose.cs). So everyone sees the same fall, at the same delay as the truck that caused it.
+    /// back (CharacterRagdoll.Pose.cs). So everyone sees the same fall, at the same delay as the truck that caused it.
     ///
-    /// The root needs nothing special: the owner keeps it under the body while down (PlayerRagdoll.cs), so the
+    /// The root needs nothing special: the owner keeps it under the body while down (CharacterRagdoll.cs), so the
     /// NetworkTransform carries it as usual; the body is positioned in the world, so the root moving under it
     /// can't drag it.
     ///
@@ -19,7 +19,7 @@ namespace Hotshot.Characters
     /// up (RemoteReconcile). A missed change, two changes in one tick, or joining late all end in the right phase.
     /// Knockdowns counts every knockdown, so a new one is never mistaken for the last.
     /// </summary>
-    public sealed partial class PlayerRagdoll
+    public sealed partial class CharacterRagdoll
     {
         public struct RagdollState : INetworkSerializable, IEquatable<RagdollState>
         {
@@ -77,7 +77,7 @@ namespace Hotshot.Characters
             if (TryGetComponent(out NetworkTransform netTransform) && netTransform.IsSpawned)
                 netTransform.Teleport(position, transform.rotation, transform.localScale);
             else
-                Debug.LogError($"[PlayerRagdoll] {name}: no spawned NetworkTransform to teleport; others will see the " +
+                Debug.LogError($"[CharacterRagdoll] {name}: no spawned NetworkTransform to teleport; others will see the " +
                                "player slide to the get-up spot.", this);
         }
 

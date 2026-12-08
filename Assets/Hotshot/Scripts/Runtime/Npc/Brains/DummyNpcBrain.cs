@@ -94,7 +94,7 @@ namespace Hotshot.Npc
             bool clear = CanSee(from, to, _target);
             intent.Aim = facing && clear;
 
-            PlayerShooting gun = _self.Shooting;
+            CharacterShooting gun = _self.Shooting;
             if (gun != null && gun.Weapon != null && gun.Ammo <= 0 && gun.Reserve > 0 && !gun.IsReloading)
                 intent.Reload = true;
 

@@ -16,7 +16,7 @@ namespace Hotshot.Characters
     /// visible pose, switched on and launched; every frame the visible bones copy it. Clients never switch it on:
     /// they pose the visible bones from the network.
     /// </summary>
-    public sealed partial class PlayerRagdoll
+    public sealed partial class CharacterRagdoll
     {
         private Transform[] _bones = new Transform[0];      // visible ragdoll bones (pelvis first, parents before children)
         private Rigidbody[] _phys = new Rigidbody[0];        // their physics copies, same order
@@ -69,7 +69,7 @@ namespace Hotshot.Characters
                 foreach (Joint source in _bones[i].GetComponents<Joint>())
                 {
                     if (source is CharacterJoint cj) CopyJoint(cj, _phys[i].gameObject);
-                    else Debug.LogError($"[PlayerRagdoll] {name}: {source.GetType().Name} on {_bones[i].name} isn't " +
+                    else Debug.LogError($"[CharacterRagdoll] {name}: {source.GetType().Name} on {_bones[i].name} isn't " +
                                         "supported (the Ragdoll Wizard makes CharacterJoints). Skipped.", this);
                 }
             }
@@ -121,7 +121,7 @@ namespace Hotshot.Characters
                     copy = sphere;
                     break;
                 default:
-                    Debug.LogError($"[PlayerRagdoll] {name}: {source.GetType().Name} on {source.name} isn't supported " +
+                    Debug.LogError($"[CharacterRagdoll] {name}: {source.GetType().Name} on {source.name} isn't supported " +
                                    "(capsule, box, sphere). Skipped.", this);
                     return null;
             }
@@ -135,7 +135,7 @@ namespace Hotshot.Characters
             int connected = System.Array.IndexOf(_bones, source.connectedBody != null ? source.connectedBody.transform : null);
             if (connected < 0)
             {
-                Debug.LogError($"[PlayerRagdoll] {name}: the joint on {source.name} connects to something outside the " +
+                Debug.LogError($"[CharacterRagdoll] {name}: the joint on {source.name} connects to something outside the " +
                                "ragdoll. Skipped.", this);
                 return;
             }

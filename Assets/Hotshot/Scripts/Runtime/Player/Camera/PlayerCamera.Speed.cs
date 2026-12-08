@@ -134,7 +134,7 @@ namespace Hotshot.Player
         /// <summary>Every frame, before the camera is placed: work out this frame's speed effects.</summary>
         private void UpdateSpeed(float dt)
         {
-            PlayerRiding riding = _player != null ? _player.Riding : null;
+            CharacterRiding riding = _player != null ? _player.Riding : null;
             if (riding == null || dt <= 0f) return;
 
             VehicleSeat seat = riding.IsDriving ? riding.CurrentSeat : null;

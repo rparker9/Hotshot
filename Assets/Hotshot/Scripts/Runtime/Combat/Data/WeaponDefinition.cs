@@ -114,7 +114,7 @@ namespace Hotshot.Combat
         [Range(0f, 1f)] public float adsSteadiness = 0.3f;
 
         [Header("View: Kick")]
-        [Tooltip("Per shot, the held gun tips up and comes back (scaled in PlayerWeaponPose). Seen by everyone. " +
+        [Tooltip("Per shot, the held gun tips up and comes back (scaled in CharacterWeaponPose). Seen by everyone. " +
                  "Separate from Recoil, which kicks your camera.")]
         [Unit("°")] public float kickUp = 4f;
         [Tooltip("How fast it moves into a kick")]

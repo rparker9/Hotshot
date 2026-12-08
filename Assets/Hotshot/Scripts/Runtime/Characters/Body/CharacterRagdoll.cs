@@ -6,7 +6,7 @@ namespace Hotshot.Characters
     /// <summary>
     /// Knocks the player down as a ragdoll, then stands them back up.
     ///
-    /// Phases (PlayerRagdoll.Phases.cs, the only place that switches them):
+    /// Phases (CharacterRagdoll.Phases.cs, the only place that switches them):
     ///   Up        - normal: the Animator drives the body; the physics skeleton is off.
     ///   Down      - limp: the server simulates the physics skeleton and its visible bones copy it; every other
     ///               machine (the owner too) plays back the server's pose. The owner: no input but looking, and
@@ -16,14 +16,14 @@ namespace Hotshot.Characters
     /// The SERVER decides and simulates every knockdown: it simulates the vehicles, so it checks hits against the
     /// real truck and the ragdoll touches the real truck, and every machine sees the truck and the body with the
     /// same delay. The owner only reports hard landings (its controller is the only one that knows). The files:
-    ///   PlayerRagdoll.cs           tunables for the fall and get-up, setup, the per-step and per-frame drivers
-    ///   PlayerRagdoll.Triggers.cs  what knocks you down (vehicle hits, thrown from a deck, hard landings)
-    ///   PlayerRagdoll.Phases.cs    switching phases, and the invariants checked every frame
-    ///   PlayerRagdoll.Skeleton.cs  the separate physics skeleton built from the Ragdoll Wizard's setup
-    ///   PlayerRagdoll.Safety.cs    ground queries, room to stand, last safe place, out of the world
-    ///   PlayerRagdoll.Net.cs       the synced phase (server-written), catching up to it, what the server checks
-    ///   PlayerRagdoll.Pose.cs      the pose stream while down, and its playback on other machines
-    ///   PlayerRagdoll.Debug.cs     the F3 readout line
+    ///   CharacterRagdoll.cs           tunables for the fall and get-up, setup, the per-step and per-frame drivers
+    ///   CharacterRagdoll.Triggers.cs  what knocks you down (vehicle hits, thrown from a deck, hard landings)
+    ///   CharacterRagdoll.Phases.cs    switching phases, and the invariants checked every frame
+    ///   CharacterRagdoll.Skeleton.cs  the separate physics skeleton built from the Ragdoll Wizard's setup
+    ///   CharacterRagdoll.Safety.cs    ground queries, room to stand, last safe place, out of the world
+    ///   CharacterRagdoll.Net.cs       the synced phase (server-written), catching up to it, what the server checks
+    ///   CharacterRagdoll.Pose.cs      the pose stream while down, and its playback on other machines
+    ///   CharacterRagdoll.Debug.cs     the F3 readout line
     ///
     /// While down, the owner moves the player's root along the ground under the body it's shown (the server's
     /// pose) every physics step, so the root, the NetworkTransform, the hitbox and the eyes stay with the body.
@@ -33,7 +33,7 @@ namespace Hotshot.Characters
     /// collides with the world and vehicles but not with Player or Hitbox.
     /// </summary>
     [DisallowMultipleComponent]
-    public sealed partial class PlayerRagdoll : NetBehaviour
+    public sealed partial class CharacterRagdoll : NetBehaviour
     {
         [Header("Body")]
         [Tooltip("The hips bone (the Ragdoll Wizard's Pelvis). Empty = the humanoid Animator's Hips.")]
@@ -108,20 +108,20 @@ namespace Hotshot.Characters
 
             if (pelvis == null)
             {
-                Debug.LogError($"[PlayerRagdoll] {name}: no Pelvis (and no humanoid Animator to find the Hips). No ragdoll.", this);
+                Debug.LogError($"[CharacterRagdoll] {name}: no Pelvis (and no humanoid Animator to find the Hips). No ragdoll.", this);
                 return;
             }
             // The Ragdoll Wizard's setup on the visible bones (parents come before children; the pelvis first).
             Rigidbody[] authored = pelvis.GetComponentsInChildren<Rigidbody>(true);
             if (authored.Length < 2 || authored[0].transform != pelvis)
             {
-                Debug.LogError($"[PlayerRagdoll] {name}: the body has no ragdoll. Run GameObject > 3D Object > Ragdoll on " +
+                Debug.LogError($"[CharacterRagdoll] {name}: the body has no ragdoll. Run GameObject > 3D Object > Ragdoll on " +
                                "its bones (Pelvis = Hips).", this);
                 return;
             }
             int layer = LayerMask.NameToLayer(ragdollLayer);
             if (layer < 0)
-                Debug.LogError($"[PlayerRagdoll] {name}: there's no '{ragdollLayer}' layer. Add it in Tags and Layers; the " +
+                Debug.LogError($"[CharacterRagdoll] {name}: there's no '{ragdollLayer}' layer. Add it in Tags and Layers; the " +
                                "physics bones stay on Default until then.", this);
 
             InitTriggers();
@@ -167,12 +167,12 @@ namespace Hotshot.Characters
                 switch (_phase)
                 {
                     case Phase.Up:
-                        RememberSafePlace();      // PlayerRagdoll.Safety.cs
-                        ServerCheckTriggers(dt);  // PlayerRagdoll.Triggers.cs
+                        RememberSafePlace();      // CharacterRagdoll.Safety.cs
+                        ServerCheckTriggers(dt);  // CharacterRagdoll.Triggers.cs
                         break;
 
                     case Phase.Down:
-                        if (OutOfWorld()) break;  // PlayerRagdoll.Safety.cs
+                        if (OutOfWorld()) break;  // CharacterRagdoll.Safety.cs
                         _downTime += dt;
                         _stillTime = PhysPelvis.linearVelocity.magnitude < settleSpeed ? _stillTime + dt : 0f;
                         if (_downTime >= minDownTime && (_stillTime >= settleTime || _downTime >= maxDownTime))
@@ -217,7 +217,7 @@ namespace Hotshot.Characters
             }
             else
             {
-                Debug.LogWarning($"[PlayerRagdoll] {name}: no room to stand up near {spot}. Up at the last safe " +
+                Debug.LogWarning($"[CharacterRagdoll] {name}: no room to stand up near {spot}. Up at the last safe " +
                                  $"place, {_lastSafePos}.", this);
                 _getUpPos = _lastSafePos;
                 _getUpTeleported = true;
@@ -239,7 +239,7 @@ namespace Hotshot.Characters
         internal void LateTick()
         {
             if (!_ready) return;
-            if (!IsServer) RemoteReconcile();   // match the server's phase (PlayerRagdoll.Net.cs)
+            if (!IsServer) RemoteReconcile();   // match the server's phase (CharacterRagdoll.Net.cs)
 
             switch (_phase)
             {
@@ -247,7 +247,7 @@ namespace Hotshot.Characters
                     if (IsServer)
                     {
                         CopyPhysicsToBones();   // the visible body shows the physics one
-                        ServerSendPose();       // once per network tick (PlayerRagdoll.Pose.cs)
+                        ServerSendPose();       // once per network tick (CharacterRagdoll.Pose.cs)
                     }
                     else
                     {

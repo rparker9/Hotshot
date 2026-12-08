@@ -6,10 +6,10 @@ namespace Hotshot.Characters
 {
     /// <summary>
     /// How a player is moving and where they're aiming: what other machines animate their body from.
-    /// The owner (PlayerMovement) fills one in every frame; CharacterRoot syncs it as ONE network value,
+    /// The owner (CharacterMovement) fills one in every frame; CharacterRoot syncs it as ONE network value,
     /// sent only when something changed. Add a field here when remote bodies need to see something new.
     /// </summary>
-    public struct PlayerMotion : INetworkSerializable, IEquatable<PlayerMotion>
+    public struct CharacterMotion : INetworkSerializable, IEquatable<CharacterMotion>
     {
         /// <summary>Movement input, -1..1 (x strafe, y forward).</summary>
         public Vector2 Move;
@@ -25,7 +25,7 @@ namespace Hotshot.Characters
         public bool Sprinting;
 
         /// <summary>Standing still on the ground, looking ahead.</summary>
-        public static PlayerMotion Default => new() { Grounded = true };
+        public static CharacterMotion Default => new() { Grounded = true };
 
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
         {
@@ -49,12 +49,12 @@ namespace Hotshot.Characters
         }
 
         /// <summary>Exact comparison: the network value is only sent when this says it changed.</summary>
-        public bool Equals(PlayerMotion other) =>
+        public bool Equals(CharacterMotion other) =>
             Move == other.Move && Speed == other.Speed && AimYaw == other.AimYaw && AimPitch == other.AimPitch &&
             Grounded == other.Grounded && Jumping == other.Jumping &&
             Crouching == other.Crouching && Sprinting == other.Sprinting;
 
-        public override bool Equals(object obj) => obj is PlayerMotion other && Equals(other);
+        public override bool Equals(object obj) => obj is CharacterMotion other && Equals(other);
 
         public override int GetHashCode() =>
             HashCode.Combine(Move, Speed, AimYaw, AimPitch, Grounded, Jumping, Crouching, Sprinting);

@@ -8,19 +8,19 @@ using Hotshot.Core;
 namespace Hotshot.Characters
 {
     /// <summary>
-    /// The player's gun in hand: whichever PlayerLoadout says (sidearm, long gun, or none). Lives on the Player
+    /// The player's gun in hand: whichever CharacterLoadout says (sidearm, long gun, or none). Lives on the Player
     /// prefab; input comes from CharacterControl.
     ///
     /// Owner:  trigger -> predicted ammo/cooldown -> trace or spawn locally (instant feedback) -> RPC to server.
     /// Server: checks sender and seat here, then ShotValidator checks origin, fire rate, ammo and hits
     ///         -> applies damage -> RPC to others so they see the shot.
-    /// Every machine raises the events below; PlayerWeaponFx and PlayerWeaponPose turn them into flashes, tracers and kick.
+    /// Every machine raises the events below; CharacterWeaponFx and CharacterWeaponPose turn them into flashes, tracers and kick.
     ///
-    /// Hitscan is "client-reported, server-validated", the same idea as PlayerInteraction's reach check:
+    /// Hitscan is "client-reported, server-validated", the same idea as CharacterInteraction's reach check:
     /// the shooter says what it hit and the server checks the claim is plausible (near the hitbox,
     /// no wall in the way). It trusts clients more than a competitive shooter would, which is fine for co-op.
     ///
-    /// Shooting is on foot only for now (PlayerMode.CanShoot: seated, the gun is put away), and only aimed down
+    /// Shooting is on foot only for now (CharacterMode.CanShoot: seated, the gun is put away), and only aimed down
     /// sights: the trigger does nothing from the hip.
     /// While seated, every cast ignores the vehicle you're in, since your eye is inside it.
     ///
@@ -28,18 +28,18 @@ namespace Hotshot.Characters
     /// server (one ShotValidator per slot, rebuilt when a different gun goes in that slot). Switching guns
     /// drops a reload in progress and puts one gun away before drawing the other.
     ///
-    /// Reloading takes rounds from the player's reserve of the gun's calibre (PlayerLoadout). The owner decides
+    /// Reloading takes rounds from the player's reserve of the gun's calibre (CharacterLoadout). The owner decides
     /// how many when the reload starts (all it needs, or what's left); the server takes them from the reserve
     /// when its own copy of the reload finishes.
     /// </summary>
     [DisallowMultipleComponent]
-    [RequireComponent(typeof(CharacterRoot), typeof(PlayerLoadout))]
-    public sealed partial class PlayerShooting : NetworkBehaviour
+    [RequireComponent(typeof(CharacterRoot), typeof(CharacterLoadout))]
+    public sealed partial class CharacterShooting : NetworkBehaviour
     {
         private const float MaxCatchUp = 0.25f;      // s, cap on projectile fast-forward
 
         [Header("References")]
-        [Tooltip("Shot origin: the EyePoint (PlayerSightline keeps it on the body's eyes, on every machine).")]
+        [Tooltip("Shot origin: the EyePoint (CharacterSightline keeps it on the body's eyes, on every machine).")]
         [SerializeField] private EyePoint eye;
 
         [Header("Layers")]
@@ -59,16 +59,16 @@ namespace Hotshot.Characters
 
         // ---- All machines ----
         private CharacterRoot _player;
-        private PlayerLoadout _loadout;
-        private PlayerRiding _riding;
-        private PlayerWeaponFx _fx;   // optional: without it, shots work but show no flash/tracer/impact
-        private PlayerAim _aim;          // owner: recoil kicks it
+        private CharacterLoadout _loadout;
+        private CharacterRiding _riding;
+        private CharacterWeaponFx _fx;   // optional: without it, shots work but show no flash/tracer/impact
+        private CharacterAim _aim;          // owner: recoil kicks it
         private ICharacterView _camera;  // a person's: shots aim at what's under its crosshair (null for an NPC)
 
         // ---- Owner (predicted) ----
-        private readonly int[] _ammo = new int[PlayerLoadout.SlotCount];   // per slot
-        private readonly ushort[] _seenSerial = new ushort[PlayerLoadout.SlotCount];
-        private int _seenHand = PlayerLoadout.Holstered;
+        private readonly int[] _ammo = new int[CharacterLoadout.SlotCount];   // per slot
+        private readonly ushort[] _seenSerial = new ushort[CharacterLoadout.SlotCount];
+        private int _seenHand = CharacterLoadout.Holstered;
         private ushort _seenHandSerial;
         private WeaponDefinition _seenWeapon;
         private float _nextFireTime;
@@ -82,7 +82,7 @@ namespace Hotshot.Characters
         private float _drawEndTime = float.NegativeInfinity;
         private float _holsterEndTime;
 
-        // ---- Events (for presentation: PlayerWeaponFx, PlayerUpperBodyAnimation, PlayerWeaponPose) ----
+        // ---- Events (for presentation: CharacterWeaponFx, CharacterUpperBodyAnimation, CharacterWeaponPose) ----
 
         /// <summary>A shot was fired (once per shot, not per pellet): on the owner when it fires,
         /// on everyone else when the server relays it.</summary>
@@ -99,7 +99,7 @@ namespace Hotshot.Characters
         /// <summary>The weapon in hand, or null (holstered). Every machine.</summary>
         public WeaponDefinition Weapon => _loadout.InHandWeapon;
         /// <summary>OWNER: rounds in the magazine of the gun in hand.</summary>
-        public int Ammo => _loadout.InHand == PlayerLoadout.Holstered ? 0 : _ammo[_loadout.InHand];
+        public int Ammo => _loadout.InHand == CharacterLoadout.Holstered ? 0 : _ammo[_loadout.InHand];
         /// <summary>OWNER: rounds in the magazine of the gun in this slot (WeaponDefinition.Slot), in hand or not.</summary>
         public int AmmoIn(int slot) => slot >= 0 && slot < _ammo.Length ? _ammo[slot] : 0;
 
@@ -135,7 +135,7 @@ namespace Hotshot.Characters
             : 1f;
 
         /// <summary>The player's mode (on foot, driver, passenger). Seats are server-written, so this works everywhere.</summary>
-        private PlayerMode Mode => _riding != null ? _riding.Mode : PlayerMode.OnFoot;
+        private CharacterMode Mode => _riding != null ? _riding.Mode : CharacterMode.OnFoot;
 
         /// <summary>Gun out: has a weapon, hands free, and a mode that allows shooting. Works on every machine.</summary>
         public bool IsArmed
@@ -156,16 +156,16 @@ namespace Hotshot.Characters
         private void Awake()
         {
             _player = GetComponent<CharacterRoot>();
-            _loadout = GetComponent<PlayerLoadout>();
+            _loadout = GetComponent<CharacterLoadout>();
             _loadout.ServerLoadedRounds = slot => _validators[slot] != null ? _validators[slot].Ammo : -1;
-            _riding = GetComponent<PlayerRiding>();
-            _fx = GetComponent<PlayerWeaponFx>();
+            _riding = GetComponent<CharacterRiding>();
+            _fx = GetComponent<CharacterWeaponFx>();
             if (_fx == null)
-                Debug.LogWarning($"{name}: no PlayerWeaponFx; shots will have no flash, tracers or impacts.", this);
-            _aim = GetComponent<PlayerAim>();
+                Debug.LogWarning($"{name}: no CharacterWeaponFx; shots will have no flash, tracers or impacts.", this);
+            _aim = GetComponent<CharacterAim>();
             _camera = GetComponent<ICharacterView>();
             if (eye == null)
-                Debug.LogError($"{name}: PlayerShooting has no EyePoint assigned.", this);
+                Debug.LogError($"{name}: CharacterShooting has no EyePoint assigned.", this);
         }
 
         private void Update()
@@ -260,7 +260,7 @@ namespace Hotshot.Characters
         /// </summary>
         private void TrackGuns()
         {
-            for (int s = 0; s < PlayerLoadout.SlotCount; s++)
+            for (int s = 0; s < CharacterLoadout.SlotCount; s++)
             {
                 GunItem gun = _loadout.Get(s);
                 if (gun.Serial == _seenSerial[s]) continue;
@@ -269,7 +269,7 @@ namespace Hotshot.Characters
             }
 
             int hand = _loadout.InHand;
-            ushort handSerial = hand == PlayerLoadout.Holstered ? (ushort)0 : _loadout.Get(hand).Serial;
+            ushort handSerial = hand == CharacterLoadout.Holstered ? (ushort)0 : _loadout.Get(hand).Serial;
             if (hand == _seenHand && handSerial == _seenHandSerial) return;
 
             WeaponDefinition before = _seenWeapon, now = Weapon;

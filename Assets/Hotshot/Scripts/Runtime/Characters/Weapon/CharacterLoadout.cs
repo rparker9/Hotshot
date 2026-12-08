@@ -12,7 +12,7 @@ namespace Hotshot.Characters
     /// - The slots are SERVER-written: what you carry is the server's decision (starting guns now, the truck's
     ///   gun locker later).
     /// - Which slot is in hand is OWNER-written, so switching feels instant. The server still checks every shot
-    ///   against the gun actually in that slot (PlayerShooting).
+    ///   against the gun actually in that slot (CharacterShooting).
     ///
     /// Guns are synced as GunItems: a position in the WeaponCatalog plus the rounds in the magazine.
     ///
@@ -23,7 +23,7 @@ namespace Hotshot.Characters
     /// actions come here as the owner's requests, and the server checks the player is in reach of that locker.
     /// </summary>
     [DisallowMultipleComponent]
-    public sealed partial class PlayerLoadout : NetBehaviour, IGunCarrier
+    public sealed partial class CharacterLoadout : NetBehaviour, IGunCarrier
     {
         /// <summary>InHand when no gun is in hand.</summary>
         public const int Holstered = -1;
@@ -67,7 +67,7 @@ namespace Hotshot.Characters
 
         /// <summary>
         /// SERVER: the rounds actually loaded in a slot's gun right now (the server's magazine count), or -1 if
-        /// unknown. Set by PlayerShooting; GunItem.Loaded is only the count when the gun arrived.
+        /// unknown. Set by CharacterShooting; GunItem.Loaded is only the count when the gun arrived.
         /// </summary>
         internal Func<int, int> ServerLoadedRounds;
 
@@ -81,7 +81,7 @@ namespace Hotshot.Characters
         {
             if (catalog == null)
             {
-                Debug.LogError($"[PlayerLoadout] {name}: no Weapon Catalog, so no guns.", this);
+                Debug.LogError($"[CharacterLoadout] {name}: no Weapon Catalog, so no guns.", this);
                 return;
             }
             if (!IsServer) return;
@@ -169,9 +169,9 @@ namespace Hotshot.Characters
         private void OnValidate()
         {
             if (startSidearm != null && startSidearm.slot != WeaponDefinition.Slot.Sidearm)
-                Debug.LogWarning($"[PlayerLoadout] {name}: Start Sidearm '{startSidearm.name}' isn't a sidearm.", this);
+                Debug.LogWarning($"[CharacterLoadout] {name}: Start Sidearm '{startSidearm.name}' isn't a sidearm.", this);
             if (startLongGun != null && startLongGun.slot != WeaponDefinition.Slot.LongGun)
-                Debug.LogWarning($"[PlayerLoadout] {name}: Start Long Gun '{startLongGun.name}' isn't a long gun.", this);
+                Debug.LogWarning($"[CharacterLoadout] {name}: Start Long Gun '{startLongGun.name}' isn't a long gun.", this);
         }
     }
 }

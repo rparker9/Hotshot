@@ -6,23 +6,23 @@ namespace Hotshot.Characters
     /// <summary>
     /// EVERY BODY, presentation: the body's sightline, where its eyes are and which way they look. One answer
     /// for every machine, so what follows it looks the same to everyone:
-    ///   - PlayerWeaponPose holds the gun relative to it,
-    ///   - head aim (PlayerSightline.HeadAim.cs) turns the head along it,
+    ///   - CharacterWeaponPose holds the gun relative to it,
+    ///   - head aim (CharacterSightline.HeadAim.cs) turns the head along it,
     ///   - PlayerCamera (your own body) puts your camera at the eyes;
     ///   - the EyePoint follows the eyes, so shots and reach start where you see from (crouching, seated...).
     ///     Every machine does this for every body, so the server checks shots from its copy of the same eyes.
     ///
     /// Eyes: a point on the head bone (Eye Offset), smoothed in the player's own space, so the animation's
     /// jitter doesn't come through and driving doesn't make it trail.
-    /// Aim: yours comes straight from PlayerAim (exact). Other players' is their synced aim, smoothed so its
+    /// Aim: yours comes straight from CharacterAim (exact). Other players' is their synced aim, smoothed so its
     /// network steps don't show.
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(CharacterRoot))]
-    public sealed partial class PlayerSightline : MonoBehaviour
+    public sealed partial class CharacterSightline : MonoBehaviour
     {
         [Header("Eyes")]
-        [Tooltip("The head bone. Empty = the Animator's humanoid Head (from PlayerLocomotionAnimation).")]
+        [Tooltip("The head bone. Empty = the Animator's humanoid Head (from CharacterLocomotionAnimation).")]
         [SerializeField] private Transform head;
         [Tooltip("Where the eyes are, in the head bone's local space. Tune in Play Mode with Gizmos on " +
                  "(cyan sphere).")]
@@ -37,7 +37,7 @@ namespace Hotshot.Characters
         [Min(0f)] [SerializeField] private float aimSmoothSpeed = 15f;
 
         private CharacterRoot _player;
-        private PlayerAim _aim;          // your own body only
+        private CharacterAim _aim;          // your own body only
 
         private Vector3 _smoothedLocal;  // smoothed eyes, in the player's own space
         private bool _hasSmoothed;
@@ -88,10 +88,10 @@ namespace Hotshot.Characters
         {
             SpawnHeadAim();
 
-            if (head == null && TryGetComponent(out PlayerLocomotionAnimation body)) head = body.HeadBone;
+            if (head == null && TryGetComponent(out CharacterLocomotionAnimation body)) head = body.HeadBone;
             if (head == null)
             {
-                Debug.LogError($"[PlayerSightline] {name}: no head bone, so no eyes: the gun can't be held and " +
+                Debug.LogError($"[CharacterSightline] {name}: no head bone, so no eyes: the gun can't be held and " +
                                "your camera stays on the rig.", this);
                 return;
             }
@@ -102,12 +102,12 @@ namespace Hotshot.Characters
             {
                 _aim = _player.Aim;
                 if (_aim == null)
-                    Debug.LogError($"[PlayerSightline] {name}: no PlayerAim, so this body's aim is its synced aim (laggy).", this);
+                    Debug.LogError($"[CharacterSightline] {name}: no CharacterAim, so this body's aim is its synced aim (laggy).", this);
             }
 
             if (eye == null) eye = GetComponentInChildren<EyePoint>();
             if (eye == null)
-                Debug.LogError($"[PlayerSightline] {name}: no EyePoint below the player, so shots and reach won't " +
+                Debug.LogError($"[CharacterSightline] {name}: no EyePoint below the player, so shots and reach won't " +
                                "start from the eyes.", this);
 
             _pitch = _player.AimPitch;

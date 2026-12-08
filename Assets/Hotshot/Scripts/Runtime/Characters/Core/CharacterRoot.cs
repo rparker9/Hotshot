@@ -41,8 +41,8 @@ namespace Hotshot.Characters
     ///               (IsOwner alone means "this machine controls it": the player's, or the server for an NPC.)
     ///   Synced state (below) the values every machine needs. The network values are private: read the plain
     ///               properties and events, write through the methods, which say who may write:
-    ///                 Motion (OWNER writes, PlayerMovement, every frame): movement and aim, as one PlayerMotion.
-    ///                 Held   (SERVER writes, PlayerInteraction): the object in the player's hands.
+    ///                 Motion (OWNER writes, CharacterMovement, every frame): movement and aim, as one CharacterMotion.
+    ///                 Held   (SERVER writes, CharacterInteraction): the object in the player's hands.
     ///                 Seat   (SERVER writes, VehicleSeating through ISeatOccupant): which vehicle seat, if any.
     ///   Switching   IOwnerOnly parts (aim) on for the owner; ILocalPlayerOnly parts (input, camera) on only
     ///               when IsLocal; both off elsewhere.
@@ -61,35 +61,35 @@ namespace Hotshot.Characters
         // ============================================================
 
         // Found on first use, so they work from any component's Awake, whatever order Unity runs them in.
-        private PlayerMovement _movement;
-        private PlayerAim _aim;
-        private PlayerSightline _sightline;
-        private PlayerLocomotionAnimation _locomotion;
-        private PlayerUpperBodyAnimation _upperBody;
-        private PlayerFootstepSounds _footsteps;
-        private PlayerShooting _shooting;
-        private PlayerLoadout _loadout;
-        private PlayerWeaponPose _weaponPose;
-        private PlayerWeaponFx _weaponFx;
-        private PlayerInteraction _interaction;
-        private PlayerRiding _riding;
-        private PlayerRagdoll _ragdoll;
+        private CharacterMovement _movement;
+        private CharacterAim _aim;
+        private CharacterSightline _sightline;
+        private CharacterLocomotionAnimation _locomotion;
+        private CharacterUpperBodyAnimation _upperBody;
+        private CharacterFootstepSounds _footsteps;
+        private CharacterShooting _shooting;
+        private CharacterLoadout _loadout;
+        private CharacterWeaponPose _weaponPose;
+        private CharacterWeaponFx _weaponFx;
+        private CharacterInteraction _interaction;
+        private CharacterRiding _riding;
+        private CharacterRagdoll _ragdoll;
         private Health _health;
         private KinematicCharacterMotor _motor;
 
-        public PlayerMovement Movement => Part(ref _movement);
-        public PlayerAim Aim => Part(ref _aim);
-        public PlayerSightline Sightline => Part(ref _sightline);
-        public PlayerLocomotionAnimation Locomotion => Part(ref _locomotion);
-        public PlayerUpperBodyAnimation UpperBody => Part(ref _upperBody);
-        public PlayerFootstepSounds Footsteps => Part(ref _footsteps);
-        public PlayerShooting Shooting => Part(ref _shooting);
-        public PlayerLoadout Loadout => Part(ref _loadout);
-        public PlayerWeaponPose WeaponPose => Part(ref _weaponPose);
-        public PlayerWeaponFx WeaponFx => Part(ref _weaponFx);
-        public PlayerInteraction Interaction => Part(ref _interaction);
-        public PlayerRiding Riding => Part(ref _riding);
-        public PlayerRagdoll Ragdoll => Part(ref _ragdoll);
+        public CharacterMovement Movement => Part(ref _movement);
+        public CharacterAim Aim => Part(ref _aim);
+        public CharacterSightline Sightline => Part(ref _sightline);
+        public CharacterLocomotionAnimation Locomotion => Part(ref _locomotion);
+        public CharacterUpperBodyAnimation UpperBody => Part(ref _upperBody);
+        public CharacterFootstepSounds Footsteps => Part(ref _footsteps);
+        public CharacterShooting Shooting => Part(ref _shooting);
+        public CharacterLoadout Loadout => Part(ref _loadout);
+        public CharacterWeaponPose WeaponPose => Part(ref _weaponPose);
+        public CharacterWeaponFx WeaponFx => Part(ref _weaponFx);
+        public CharacterInteraction Interaction => Part(ref _interaction);
+        public CharacterRiding Riding => Part(ref _riding);
+        public CharacterRagdoll Ragdoll => Part(ref _ragdoll);
         public Health Health => Part(ref _health);
         public KinematicCharacterMotor Motor => Part(ref _motor);
 
@@ -221,8 +221,8 @@ namespace Hotshot.Characters
 
         private const NetworkVariableReadPermission Everyone = NetworkVariableReadPermission.Everyone;
 
-        private readonly NetworkVariable<PlayerMotion> _motion =
-            new(PlayerMotion.Default, Everyone, NetworkVariableWritePermission.Owner);
+        private readonly NetworkVariable<CharacterMotion> _motion =
+            new(CharacterMotion.Default, Everyone, NetworkVariableWritePermission.Owner);
         private readonly NetworkVariable<NetworkObjectReference> _held =
             new(default, Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<NetworkObjectReference> _seatVehicle =
@@ -232,7 +232,7 @@ namespace Hotshot.Characters
 
         /// <summary>Movement input, speed, aim and states (grounded, jumping, crouching, sprinting). Owner writes it
         /// every frame; other machines animate the body, aim the head and pose the gun from it.</summary>
-        public PlayerMotion Motion => _motion.Value;
+        public CharacterMotion Motion => _motion.Value;
 
         public Vector2 MoveInput => _motion.Value.Move;
         public float Speed => _motion.Value.Speed;
@@ -246,7 +246,7 @@ namespace Hotshot.Characters
         public Vector3 AimDirection => Quaternion.Euler(AimPitch, AimYaw, 0f) * Vector3.forward;
         public Quaternion BodyRotation => Quaternion.Euler(0f, AimYaw, 0f);
 
-        public void OwnerSetMotion(in PlayerMotion motion)
+        public void OwnerSetMotion(in CharacterMotion motion)
         {
             if (!RequireOwner()) return;
             _motion.Value = motion;
@@ -344,7 +344,7 @@ namespace Hotshot.Characters
                 Debug.LogError($"[CharacterRoot] {name}: the brain ({Brain.GetType().Name}) isn't a component, so it " +
                                "can't be switched on or off. Nothing will control this character.", this);
             if (Movement == null)
-                Debug.LogError($"[CharacterRoot] {name}: no PlayerMovement. The character can't move or publish its aim.", this);
+                Debug.LogError($"[CharacterRoot] {name}: no CharacterMovement. The character can't move or publish its aim.", this);
 
             // The parts that aren't networked themselves learn about spawning from here, in this order.
             if (Sightline != null) Sightline.OnPlayerSpawned();
