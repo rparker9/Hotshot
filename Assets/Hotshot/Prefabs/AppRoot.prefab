@@ -310,9 +310,9 @@ RectTransform:
   - {fileID: 328293851462293458}
   m_Father: {fileID: 1912406021023518639}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 1}
-  m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 175, y: -156.25}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 0, y: 0}
+  m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 300, y: 40}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &1172842827104663563
@@ -927,9 +927,9 @@ RectTransform:
   - {fileID: 4079911247230434023}
   m_Father: {fileID: 1912406021023518639}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 1}
-  m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 175, y: -218.75}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 0, y: 0}
+  m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 300, y: 40}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &1034260423227720813
@@ -2912,7 +2912,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 127.0.0.1
+  m_text: 
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
@@ -3707,9 +3707,9 @@ RectTransform:
   - {fileID: 8088953839370578274}
   m_Father: {fileID: 1912406021023518639}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 1}
-  m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 175, y: -93.75}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 0, y: 0}
+  m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 300, y: 40}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &6745463190767696527
@@ -4022,9 +4022,9 @@ RectTransform:
   - {fileID: 7991655926528743398}
   m_Father: {fileID: 1912406021023518639}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 1}
-  m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 175, y: -31.25}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 0, y: 0}
+  m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 300, y: 40}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &7398897191911509414
@@ -4488,6 +4488,7 @@ GameObject:
   - component: {fileID: 3901544354220286005}
   - component: {fileID: 2655588921673910568}
   - component: {fileID: 8638739372998249457}
+  - component: {fileID: 1003303925689780710}
   - component: {fileID: 7131317309329726832}
   - component: {fileID: 6561307949762926594}
   m_Layer: 0
@@ -4664,6 +4665,22 @@ MonoBehaviour:
   toggleKey: 96
   visibleOnStart: 0
   scale: 1
+--- !u!114 &1003303925689780710
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8413015381769043336}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 853dca6cb5f8f3e4794d8edb837a7940, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.Player::Hotshot.Player.PlayerDebugOverlay
+  toggleKey: 96
+  visibleOnStart: 0
+  scale: 1
+  width: 420
 --- !u!114 &7131317309329726832
 MonoBehaviour:
   m_ObjectHideFlags: 0
