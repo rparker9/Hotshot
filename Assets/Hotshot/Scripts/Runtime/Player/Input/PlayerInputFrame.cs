@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Hotshot.Player
 {
     /// <summary>
-    /// One frame of the local player's input, read once by PlayerInputRouter.
+    /// One frame of the local player's input, read once by PlayerInputRouter (the player's brain), which turns it into a CharacterIntent.
     /// Plain data: default(PlayerInputFrame) means "no input" (used while paused).
     /// </summary>
     public struct PlayerInputFrame

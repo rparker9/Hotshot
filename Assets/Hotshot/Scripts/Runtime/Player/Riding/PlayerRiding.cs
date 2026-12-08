@@ -70,11 +70,11 @@ namespace Hotshot.Player
         }
 
         // ============================================================
-        // OWNER INPUT API (called by PlayerInputRouter)
+        // OWNER INPUT API (called by CharacterControl)
         // ============================================================
 
         /// <summary>
-        /// Sets the driver input for the player. This method is called by the PlayerInputRouter to update the player's input state.
+        /// Sets the driver input for the player. This method is called by CharacterControl to update the player's input state.
         /// </summary>
         /// <param name="throttle">The throttle input, clamped between -1 and 1.</param>
         /// <param name="steer">The steer input, clamped between -1 and 1.</param>

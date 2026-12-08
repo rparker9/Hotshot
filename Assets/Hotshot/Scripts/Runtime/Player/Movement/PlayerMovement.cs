@@ -56,7 +56,7 @@ namespace Hotshot.Player
         private PlayerRoot _player;
         private PlayerAim _aim;
 
-        // Latest input (set every frame by PlayerInputRouter, used every physics step)
+        // Latest input (set every frame by CharacterControl, used every physics step)
         private Vector2 _move;
         private float _yaw;
         private bool _jump, _run, _crouch;
@@ -139,7 +139,7 @@ namespace Hotshot.Player
         private void OnHeldChanged(NetworkObject held) => _held = held != null ? held.transform : null;
 
         // ============================================================
-        // INPUT (owner, every frame from PlayerInputRouter)
+        // INPUT (owner, every frame from CharacterControl)
         // ============================================================
 
         /// <summary>Store this frame's input; KCC applies it in the next physics step. Also publishes state.</summary>

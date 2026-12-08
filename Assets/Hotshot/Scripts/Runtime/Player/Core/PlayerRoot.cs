@@ -23,6 +23,8 @@ namespace Hotshot.Player
     /// THE PLAYER. One per Player prefab, on the root. Start here: everything about a player is reachable from it.
     ///
     ///   Parts       Movement, Aim, Camera, Shooting, Riding... every player component, found once.
+    ///   Brain       the ICharacterBrain on this object (the player's input; an AI later). Every frame, wherever
+    ///               it's switched on, its intent goes to CharacterControl, which applies it to the parts.
     ///   IsLocal     true on the machine that owns this player ("is this me?"). Asked here, nowhere else.
     ///   Synced state (below) the values every machine needs. The network values are private: read the plain
     ///               properties and events, write through the methods, which say who may write:
@@ -32,11 +34,12 @@ namespace Hotshot.Player
     ///   Owner-only  switches the IOwnerOnly components (input, aim, camera) on for the owner, off elsewhere.
     ///   Spawning    tells the parts that aren't networked themselves (sightline, animation, weapon pose) when
     ///               the player spawns and despawns.
-    ///   Frame order runs every part's per-frame presentation in one fixed order, in LateUpdate below. That
-    ///               method IS the frame: read it to know what happens when.
+    ///   Frame order Update: the brain decides, CharacterControl applies it (before the parts' own Updates, so
+    ///               they see this frame's intent). LateUpdate: every part's per-frame presentation in one
+    ///               fixed order. Those two methods ARE the frame: read them to know what happens when.
     /// </summary>
     [DisallowMultipleComponent]
-    [DefaultExecutionOrder(-90)]   // LateUpdate: after KCC's interpolation (-100), before the HUD (100)
+    [DefaultExecutionOrder(-90)]   // Update: before the parts. LateUpdate: after KCC's interpolation (-100), before the HUD (100)
     public sealed class PlayerRoot : NetBehaviour, ISeatOccupant
     {
         // ============================================================
@@ -84,6 +87,29 @@ namespace Hotshot.Player
         {
             if (field == null) field = GetComponent<T>();
             return field;
+        }
+
+        // ============================================================
+        // BRAIN (decides) AND CONTROL (applies)
+        // ============================================================
+
+        private ICharacterBrain _brain;
+        private CharacterControl _control;
+
+        /// <summary>What decides what this character does: the player's input, or an AI. Null if there's none.</summary>
+        public ICharacterBrain Brain => _brain ??= GetComponent<ICharacterBrain>();
+
+        /// <summary>
+        /// Every frame, wherever the brain is switched on (the player's input: on the owner): ask it, then apply
+        /// its intent. Runs before the parts' own Updates (this component's execution order), so the motor, the
+        /// gun and the interaction see this frame's intent.
+        /// </summary>
+        private void Update()
+        {
+            if (Brain is not Behaviour brain || !brain.isActiveAndEnabled) return;
+            _control ??= new CharacterControl(this);
+            float dt = Time.deltaTime;
+            _control.Tick(Brain.Think(dt), dt);
         }
 
         /// <summary>This machine owns this player: it's "me". False until spawned.</summary>
@@ -278,6 +304,15 @@ namespace Hotshot.Player
         public override void OnNetworkSpawn()
         {
             _held.OnValueChanged += OnHeldValueChanged;
+
+            if (Brain == null)
+                Debug.LogError($"[PlayerRoot] {name}: no brain (a component implementing ICharacterBrain, e.g. " +
+                               "PlayerInputRouter). Nothing will control this character.", this);
+            else if (Brain is not Behaviour)
+                Debug.LogError($"[PlayerRoot] {name}: the brain ({Brain.GetType().Name}) isn't a component, so it " +
+                               "can't be switched on or off. Nothing will control this character.", this);
+            if (Movement == null)
+                Debug.LogError($"[PlayerRoot] {name}: no PlayerMovement. The character can't move or publish its aim.", this);
 
             // The parts that aren't networked themselves learn about spawning from here, in this order.
             if (Sightline != null) Sightline.OnPlayerSpawned();

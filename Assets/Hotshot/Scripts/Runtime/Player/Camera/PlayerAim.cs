@@ -94,7 +94,7 @@ namespace Hotshot.Player
         internal void LateTick() => UpdateRecoil(Time.deltaTime);
 
         // ============================================================
-        // INPUT (from PlayerInputRouter)
+        // INPUT (from CharacterControl)
         // ============================================================
 
         /// <summary>Apply this frame's raw look input (e.g. mouse delta).</summary>

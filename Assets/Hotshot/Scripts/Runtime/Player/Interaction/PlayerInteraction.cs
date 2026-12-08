@@ -11,7 +11,7 @@ namespace Hotshot.Player
     /// Also carries a held Pickup: E drops, Q throws.
     ///
     /// One path for everything: picking up is just the Pickup's interaction.
-    /// Input comes from PlayerInputRouter. The HUD reads two kinds of prompt:
+    /// Input comes from CharacterControl. The HUD reads two kinds of prompt:
     ///   LookTarget  - the thing you're looking at (its Verb and PromptPoint): "Pick up", "Board", "Use".
     ///   ModeActions - what you can do because of what you're doing: "Get out", "Drop", "Throw".
     /// </summary>
@@ -112,7 +112,7 @@ namespace Hotshot.Player
         }
 
         // ============================================================
-        // INPUT (owner, called by PlayerInputRouter)
+        // INPUT (owner, called by CharacterControl)
         // ============================================================
 
         /// <summary>E: use what you're looking at, otherwise drop what you're holding.</summary>

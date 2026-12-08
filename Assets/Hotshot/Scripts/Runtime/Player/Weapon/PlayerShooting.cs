@@ -9,7 +9,7 @@ namespace Hotshot.Player
 {
     /// <summary>
     /// The player's gun in hand: whichever PlayerLoadout says (sidearm, long gun, or none). Lives on the Player
-    /// prefab; input comes from PlayerInputRouter.
+    /// prefab; input comes from CharacterControl.
     ///
     /// Owner:  trigger -> predicted ammo/cooldown -> trace or spawn locally (instant feedback) -> RPC to server.
     /// Server: checks sender and seat here, then ShotValidator checks origin, fire rate, ammo and hits
@@ -217,7 +217,7 @@ namespace Hotshot.Player
         }
 
         // ============================================================
-        // INPUT (owner, called by PlayerInputRouter)
+        // INPUT (owner, called by CharacterControl)
         // ============================================================
 
         public void SetTrigger(bool held) => _triggerHeld = held;
