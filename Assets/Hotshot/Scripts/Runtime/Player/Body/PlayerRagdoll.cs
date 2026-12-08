@@ -376,6 +376,9 @@ namespace Hotshot.Player
             foreach (Collider c in _colliders) c.enabled = false;
 
             moveRoot?.Invoke();
+            // The root just jumped to the body; without this the eyes (and your view, and reach on the server)
+            // would ease across the gap from where the root was.
+            if (_player.Sightline != null) _player.Sightline.SnapEyes();
             if (_animator != null) _animator.enabled = true;
             _phase = Phase.GettingUp;
             _blend = 0f;
@@ -406,7 +409,8 @@ namespace Hotshot.Player
                     break;
 
                 case Phase.GettingUp:
-                    if (_blend == 0f && IsOwner && _player.Camera != null) _player.Camera.ClearThirdPerson();
+                    // Straight back into your eyes on the ground: they rise with the body as it blends up.
+                    if (_blend == 0f && IsOwner && _player.Camera != null) _player.Camera.ClearThirdPerson(cut: true);
 
                     // The animation has posed the body this frame; pull it from the fallen pose toward that.
                     _blend = Mathf.Min(1f, _blend + Time.deltaTime / blendTime);

@@ -183,11 +183,12 @@ namespace Hotshot.Player
             rotation = Quaternion.LookRotation(dir, Vector3.up) * _driveTilt;
         }
 
-        /// <summary>Back to first person (blends).</summary>
-        public void ClearThirdPerson()
+        /// <summary>Back to first person: blends, or switches instantly with cut.</summary>
+        public void ClearThirdPerson(bool cut = false)
         {
             if (!_thirdPerson || !_ready) return;
-            BeginViewBlend();
+            if (cut) _blendProgress = 1f;
+            else BeginViewBlend();
             _thirdPerson = false;
         }
 
