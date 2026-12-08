@@ -1,0 +1,240 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Hotshot.Player
+{
+    /// <summary>
+    /// The ragdoll's phases, and the only place that switches between them.
+    ///
+    ///   Up ──knockdown──▶ Down ──settled──▶ GettingUp ──blend done──▶ Up
+    ///                       ▲                    │
+    ///                       └──── knocked down again (not the server: others can lag a whole get-up)
+    ///
+    /// SetPhase runs the old phase's Exit, then the new phase's Enter. Everything a phase turns on or off (the
+    /// motor, the Animator, the physics skeleton, the camera, the eyes) is in those two, never elsewhere, so a
+    /// switch can't half-happen. Any other switch is a bug and is refused loudly.
+    ///
+    /// CheckInvariants (editor and development builds) checks every frame that the body really is in the state
+    /// its phase says, and logs an error once per broken rule per phase.
+    /// </summary>
+    public sealed partial class PlayerRagdoll
+    {
+        private int _phaseFrame;                 // Time.frameCount when the current phase started
+        private float _phaseStartTime;
+        private readonly HashSet<string> _reported = new();
+        private int _invariantErrors;
+
+        private void SetPhase(Phase next)
+        {
+            if (next == _phase) return;
+            if (!IsAllowed(_phase, next))
+            {
+                Debug.LogError($"[PlayerRagdoll] {name}: refused to go from {_phase} to {next} " +
+                               $"({Role}). That switch shouldn't happen.", this);
+                return;
+            }
+
+            Exit(_phase);
+            _phase = next;
+            _phaseFrame = Time.frameCount;
+            _phaseStartTime = Time.time;
+            _reported.Clear();
+            Enter(next);
+        }
+
+        private bool IsAllowed(Phase from, Phase to) => (from, to) switch
+        {
+            (Phase.Up, Phase.Down) => true,
+            (Phase.Down, Phase.GettingUp) => true,
+            (Phase.GettingUp, Phase.Up) => true,
+            (Phase.GettingUp, Phase.Down) => !IsServer,   // the server only knocks down from Up
+            _ => false,
+        };
+
+        // ============================================================
+        // EXIT
+        // ============================================================
+
+        private void Exit(Phase phase)
+        {
+            if (phase == Phase.Down)
+            {
+                // Straight back into your eyes on the ground: they rise with the body as it blends up.
+                if (IsOwner && _player.Camera != null) _player.Camera.ClearThirdPerson(cut: true);
+            }
+        }
+
+        // ============================================================
+        // ENTER
+        // ============================================================
+
+        private void Enter(Phase phase)
+        {
+            switch (phase)
+            {
+                case Phase.Down: EnterDown(); break;
+                case Phase.GettingUp: EnterGettingUp(); break;
+                case Phase.Up: EnterUp(); break;
+            }
+        }
+
+        /// <summary>
+        /// The animation stops. Server: the physics skeleton takes over from the pose the body has now, launched,
+        /// and the player drops what they carry. Others: the bones play back the server's pose. Owner: the
+        /// controller stops (the body moves the root now).
+        /// </summary>
+        private void EnterDown()
+        {
+            if (_animator != null) _animator.enabled = false;
+
+            if (IsOwner)
+            {
+                _player.Movement.ForgetPlatform();   // the knockdown's launch replaces the deck's momentum
+                _player.Motor.BaseVelocity = Vector3.zero;
+                _player.Motor.enabled = false;
+            }
+
+            if (IsServer)
+            {
+                PhysicsOnAt(_launch, _impactPoint, _push);
+                _downTime = _stillTime = 0f;
+                ServerSetDown();
+                if (_player.Interaction != null) _player.Interaction.ServerDrop();   // the load spills
+            }
+            else
+            {
+                RemoteStartPose();
+            }
+        }
+
+        /// <summary>
+        /// Freeze the fallen pose, switch the physics off, start the controller (the root followed the body, so
+        /// it's right there), hand the body back to the animation. LateTick then blends from the fallen pose.
+        /// </summary>
+        private void EnterGettingUp()
+        {
+            if (IsServer) CopyPhysicsToBones();   // the very last physics pose
+            for (int i = 0; i < _bones.Length; i++) _fallenRot[i] = _bones[i].localRotation;
+            _fallenPelvisPos = pelvis.position;
+            _fallenPelvisRot = pelvis.rotation;
+            PhysicsOff();
+
+            // Where: the server decided; everyone else reads it from the synced phase.
+            Vector3 spot;
+            bool teleported;
+            if (IsServer)
+            {
+                spot = _getUpPos;
+                teleported = _getUpTeleported;
+                _getUpTeleported = false;
+                ServerSetUp(spot, teleported);
+            }
+            else
+            {
+                spot = _state.Value.GetUpPos;
+                teleported = _state.Value.Teleported;
+            }
+
+            if (IsOwner && !_player.IsSeated)
+            {
+                _player.Motor.enabled = true;
+                _player.Motor.SetPosition(spot);   // usually a short step: the root followed the body
+                _player.Motor.BaseVelocity = Vector3.zero;
+                if (teleported) OwnerTeleportRoot(spot);   // far: others snap, not slide across the map
+            }
+
+            // The eyes are smoothed relative to the root; start them on the head, not easing in from it.
+            if (_player.Sightline != null) _player.Sightline.SnapEyes();
+            if (_animator != null) _animator.enabled = true;
+            _blend = teleported ? 1f : 0f;   // a teleport has nothing to blend from
+        }
+
+        /// <summary>Back to normal. Nothing to switch: GettingUp already did it all.</summary>
+        private void EnterUp() { }
+
+        /// <summary>
+        /// Straight to Up from anything, skipping the rules: for leaving the network (despawn), so nothing is left
+        /// tumbling and the body is whole if the object is ever reused. Not a get-up: no blend, nothing synced.
+        /// </summary>
+        private void ResetToUp()
+        {
+            PhysicsOff();
+            if (_animator != null) _animator.enabled = true;
+            if (_phase == Phase.Down && IsOwner && _player.Camera != null) _player.Camera.ClearThirdPerson(cut: true);
+            _phase = Phase.Up;
+            _getUpTeleported = false;
+            _poses.Clear();
+        }
+
+        // ============================================================
+        // INVARIANTS (editor and development builds)
+        // ============================================================
+
+        /// <summary>Every frame: is the body really in the state its phase says? Logs each broken rule once per phase.</summary>
+        private void CheckInvariants()
+        {
+            bool animatorOn = _animator == null || _animator.enabled;
+            bool owner = IsOwner;
+
+            switch (_phase)
+            {
+                case Phase.Up:
+                    Expect(animatorOn, "the Animator on");
+                    Expect(!PhysicsOn, "the physics skeleton off");
+                    break;
+
+                case Phase.Down:
+                    Expect(!animatorOn, "the Animator off");
+                    Expect(!_player.IsSeated, "not seated (the server refuses seats while down)");
+                    if (IsServer)
+                    {
+                        Expect(PhysicsOn, "the physics skeleton on");
+                        Expect(AllPhysics(simulated: true), "every physics bone simulated, with its collider on");
+                    }
+                    else
+                    {
+                        Expect(!PhysicsOn, "the physics skeleton off (only the server simulates)");
+                    }
+                    if (owner)
+                    {
+                        Expect(_player.Motor == null || !_player.Motor.enabled, "the character motor off");
+                        Expect(RootGap() < MaxRootGap, $"the root within {MaxRootGap} m of the body (it follows it)");
+                    }
+                    break;
+
+                case Phase.GettingUp:
+                    Expect(animatorOn, "the Animator on");
+                    Expect(!PhysicsOn, "the physics skeleton off");
+                    if (owner && !_player.IsSeated)
+                        Expect(_player.Motor == null || _player.Motor.enabled, "the character motor on");
+                    break;
+            }
+        }
+
+        private void Expect(bool ok, string rule)
+        {
+            if (ok || !_reported.Add(rule)) return;
+            _invariantErrors++;
+            Debug.LogError($"[PlayerRagdoll] {name} ({Role}): in {_phase} " +
+                           $"(for {Time.time - _phaseStartTime:0.00}s) expected {rule}, and it isn't.", this);
+        }
+
+        // A body flying fast moves this far in a physics step or two before the root catches up.
+        private const float MaxRootGap = 1.5f;
+
+        /// <summary>How far (m, flat) the root is from the pelvis.</summary>
+        private float RootGap()
+        {
+            Vector3 gap = pelvis.position - transform.position;
+            gap.y = 0f;
+            return gap.magnitude;
+        }
+
+        private bool AllPhysics(bool simulated)
+        {
+            foreach (Rigidbody body in _phys) if (body.isKinematic == simulated) return false;
+            foreach (Collider c in _physColliders) if (c.enabled != simulated) return false;
+            return true;
+        }
+    }
+}

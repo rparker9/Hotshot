@@ -169,6 +169,7 @@ namespace Hotshot.Player
         private void ReloadServerRpc(RpcParams rpcParams = default)
         {
             if (rpcParams.Receive.SenderClientId != OwnerClientId) return;
+            if (_player.ServerRefuseWhileDown("a reload")) return;
             HandValidator?.BeginReload(Time.time);
         }
 
@@ -182,6 +183,7 @@ namespace Hotshot.Player
             ShotValidator validator = HandValidator;
             if (validator == null || sender != OwnerClientId) return false;
             if (!Mode.CanShoot()) return false;
+            if (_player.ServerRefuseWhileDown("a shot")) return false;
 
             switch (validator.CheckShot(origin, EyePosition, pelletCount, Time.time))
             {

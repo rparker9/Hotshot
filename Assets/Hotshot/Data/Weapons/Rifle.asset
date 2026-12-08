@@ -58,8 +58,8 @@ MonoBehaviour:
   explosionRadius: 0
   projectileVisual: {fileID: 0}
   modelPrefab: {fileID: -2096274912089651938, guid: 502ddd943ec7d564b8a897025c4e18a1, type: 3}
-  hipPosition: {x: 0.15, y: -0.34, z: 0.075}
-  hipRotation: {x: 10.59, y: -40, z: 0}
+  hipPosition: {x: 0.15, y: -0.37, z: 0.1}
+  hipRotation: {x: 21.98, y: -26.7, z: 0}
   adsSightPosition: {x: 0, y: -0.04, z: 0.2}
   adsTime: 0.2
   adsFovMultiplier: 0.6

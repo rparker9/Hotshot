@@ -15,6 +15,7 @@ namespace Hotshot.Player
     {
         private PlayerControls _controls;
         private PlayerMovement _motor;
+        private PlayerRagdoll _ragdoll;
         private PlayerAim _aim;
         private PlayerInteraction _interactor;
         private PlayerRiding _seat;
@@ -36,6 +37,7 @@ namespace Hotshot.Player
         private void Awake()
         {
             _motor = GetComponent<PlayerMovement>();
+            _ragdoll = GetComponent<PlayerRagdoll>();
             _aim = GetComponent<PlayerAim>();
             _interactor = GetComponent<PlayerInteraction>();
             _seat = GetComponent<PlayerRiding>();
@@ -87,6 +89,13 @@ namespace Hotshot.Player
             // Camera first so the interaction raycast uses this frame's view.
             if (!blocked && _aim != null)
                 _aim.ApplyLook(input.Look, Time.deltaTime);
+
+            // Knocked down (ragdoll): look around, nothing else. The trigger lets go.
+            if (_ragdoll != null && _ragdoll.IsDown)
+            {
+                UpdateWeapon(default, allowed: false);
+                return;
+            }
 
             switch (_seat != null ? _seat.Mode : PlayerMode.OnFoot)
             {

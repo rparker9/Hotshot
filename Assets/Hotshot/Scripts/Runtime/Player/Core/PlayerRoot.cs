@@ -58,6 +58,7 @@ namespace Hotshot.Player
         private PlayerWeaponFx _weaponFx;
         private PlayerInteraction _interaction;
         private PlayerRiding _riding;
+        private PlayerRagdoll _ragdoll;
         private Health _health;
         private KinematicCharacterMotor _motor;
 
@@ -75,6 +76,7 @@ namespace Hotshot.Player
         public PlayerWeaponFx WeaponFx => Part(ref _weaponFx);
         public PlayerInteraction Interaction => Part(ref _interaction);
         public PlayerRiding Riding => Part(ref _riding);
+        public PlayerRagdoll Ragdoll => Part(ref _ragdoll);
         public Health Health => Part(ref _health);
         public KinematicCharacterMotor Motor => Part(ref _motor);
 
@@ -105,16 +107,26 @@ namespace Hotshot.Player
             if (On(Aim)) Aim.LateTick();
 
             // 3. The body, after the Animator: legs and look, then the upper body around the gun.
-            if (On(Locomotion)) Locomotion.LateTick();
-            if (On(Sightline)) Sightline.HeadAimTick();      // the head's target, for the next animation pass
-            if (On(UpperBody)) UpperBody.LateTick();
+            //    Limp (ragdoll): physics has the body, so the animation steps are skipped.
+            bool limp = Ragdoll != null && Ragdoll.IsLimp;
+            if (!limp && On(Locomotion)) Locomotion.LateTick();
+            if (!limp && On(Sightline)) Sightline.HeadAimTick();      // the head's target, for the next animation pass
+            if (!limp && On(UpperBody)) UpperBody.LateTick();
+
+            // 3b. Ragdoll: while down, the hitbox follows the body and your camera orbits it; getting up, the
+            //     fallen pose blends into the animation.
+            if (On(Ragdoll)) Ragdoll.LateTick();
 
             // 4. The eyes, from the posed head. Everything below sees from here.
             if (On(Sightline)) Sightline.LateTick();
 
             // 5. Your camera at the eyes (with bob and speed effects), then the gun and hands.
             if (On(Camera)) Camera.LateTick();
-            if (On(WeaponPose)) WeaponPose.LateTick();
+            if (On(WeaponPose))
+            {
+                if (limp) WeaponPose.LimpTick();   // the gun rides on the hand while the body is physics
+                else WeaponPose.LateTick();
+            }
         }
 
         private static bool On(Behaviour part) => part != null && part.isActiveAndEnabled;
@@ -205,6 +217,22 @@ namespace Hotshot.Player
         {
             if (!RequireServer()) return;
             _held.Value = default;
+        }
+
+        // ============================================================
+        // KNOCKED DOWN (the owner decides; the server refuses requests while it lasts)
+        // ============================================================
+
+        /// <summary>
+        /// SERVER: true, with a warning, if this player is knocked down (ragdoll), so a request from them should
+        /// be refused. The owner's input is already blocked while down; this catches requests sent just before
+        /// (still in flight) and anything that slips past.
+        /// </summary>
+        public bool ServerRefuseWhileDown(string request)
+        {
+            if (Ragdoll == null || !Ragdoll.IsDownSynced) return false;
+            Debug.LogWarning($"[PlayerRoot] SERVER refused {request} from {name} (client {OwnerClientId}): knocked down.", this);
+            return true;
         }
 
         // ============================================================

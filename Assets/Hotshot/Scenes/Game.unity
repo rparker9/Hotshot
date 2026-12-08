@@ -544,9 +544,65 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 366496364641269681, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
+      propertyPath: m_AdditionalLightsShadowResolutionTier
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 891457186568222962, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
+      propertyPath: m_Range
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 891457186568222962, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
+      propertyPath: m_Intensity
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 891457186568222962, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
+      propertyPath: m_Shadows.m_Type
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 891457186568222962, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
+      propertyPath: m_ColorTemperature
+      value: 5000
+      objectReference: {fileID: 0}
+    - target: {fileID: 891457186568222962, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
+      propertyPath: m_UseColorTemperature
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 1887829889590338816, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
+      propertyPath: m_AdditionalLightsShadowResolutionTier
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2640771398481048637, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
+      propertyPath: m_AdditionalLightsShadowResolutionTier
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 3430703773991628202, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
       propertyPath: m_Name
       value: Vehicle
+      objectReference: {fileID: 0}
+    - target: {fileID: 4048807163079147561, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
+      propertyPath: m_Range
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4048807163079147561, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
+      propertyPath: m_Intensity
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 4048807163079147561, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
+      propertyPath: m_Shadows.m_Type
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4048807163079147561, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
+      propertyPath: m_ColorTemperature
+      value: 5000
+      objectReference: {fileID: 0}
+    - target: {fileID: 4048807163079147561, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
+      propertyPath: m_UseColorTemperature
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4573966571428362314, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
+      propertyPath: m_AdditionalLightsShadowResolutionTier
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 4843782345793961611, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
       propertyPath: m_InScenePlaced
@@ -555,6 +611,22 @@ PrefabInstance:
     - target: {fileID: 4843782345793961611, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
       propertyPath: GlobalObjectIdHash
       value: 3307522159
+      objectReference: {fileID: 0}
+    - target: {fileID: 5260667689127028425, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
+      propertyPath: m_AdditionalLightsShadowResolutionTier
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 6768197528712851931, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
+      propertyPath: m_AdditionalLightsShadowResolutionTier
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 7474560325060378761, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
+      propertyPath: m_AdditionalLightsShadowResolutionTier
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8175707769142602439, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
+      propertyPath: m_AdditionalLightsShadowResolutionTier
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 8621051122680501763, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
       propertyPath: m_LocalPosition.x
@@ -826,6 +898,27 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1195557158 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 8413015381769043336, guid: 8f0109f5a7c1cb6409235cb18eba48a0, type: 3}
+  m_PrefabInstance: {fileID: 1540604656214372686}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1195557169
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1195557158}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 853dca6cb5f8f3e4794d8edb837a7940, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.Player::Hotshot.Player.PlayerDebugOverlay
+  toggleKey: 96
+  visibleOnStart: 0
+  scale: 1
+  width: 420
 --- !u!1 &1431377711
 GameObject:
   m_ObjectHideFlags: 0
@@ -1225,7 +1318,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5947523237362539369, guid: 8f0109f5a7c1cb6409235cb18eba48a0, type: 3}
       propertyPath: m_IsActive
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 6255692339602919432, guid: 8f0109f5a7c1cb6409235cb18eba48a0, type: 3}
       propertyPath: m_AnchorMax.y
@@ -1371,10 +1464,21 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 8638739372998249457, guid: 8f0109f5a7c1cb6409235cb18eba48a0, type: 3}
+      propertyPath: m_Enabled
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8638739372998249457, guid: 8f0109f5a7c1cb6409235cb18eba48a0, type: 3}
+      propertyPath: visibleOnStart
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 8413015381769043336, guid: 8f0109f5a7c1cb6409235cb18eba48a0, type: 3}
+      insertIndex: 8
+      addedObject: {fileID: 1195557169}
   m_SourcePrefab: {fileID: 100100000, guid: 8f0109f5a7c1cb6409235cb18eba48a0, type: 3}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:

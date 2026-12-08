@@ -56,6 +56,13 @@ namespace Hotshot.Player
         private float _leaveTimer;
         private Vector3 _netPos, _written;  // the NetworkTransform's latest position, and what we last drew
 
+        /// <summary>
+        /// Every machine: the vehicle this player stands on, from the synced deck state (null when not on one). The
+        /// owner's own controller has it first-hand as Platform; this is how the server knows for everyone else.
+        /// </summary>
+        public Rigidbody SyncedDeck =>
+            _deck.Value.OnDeck && _deck.Value.Deck.TryGet(out NetworkObject deck) ? deck.GetComponent<Rigidbody>() : null;
+
         /// <summary>OWNER: standing on (or jumping above) this vehicle, at this spot in its local space.</summary>
         private void OwnerSetDeck(NetworkObject deck, Vector3 local)
         {

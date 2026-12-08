@@ -121,6 +121,12 @@ namespace Hotshot.Player
             IsReady = false;
         }
 
+        /// <summary>
+        /// Drop the eye smoothing: next frame the eyes are exactly on the head. For when the body jumps relative to
+        /// the player's root (getting up from a ragdoll), which would otherwise slide the view across the gap.
+        /// </summary>
+        public void SnapEyes() => _hasSmoothed = false;
+
         /// <summary>Per-frame presentation. PlayerRoot calls this, in its frame order.</summary>
         internal void LateTick()
         {

@@ -59,6 +59,7 @@ namespace Hotshot.Player
         private Vector3 _thirdPersonFocus;
         private float _thirdPersonDistance;
         private Rigidbody _thirdPersonIgnore;
+        private Transform _thirdPersonIgnoreRoot;
 
         // View blend: from the camera pose at the moment of switching, toward the live target pose
         private float _blendProgress = 1f;   // 0 = just switched, 1 = done
@@ -139,14 +140,19 @@ namespace Hotshot.Player
         /// Third person: the camera goes behind the focus point along your aim, pulled in if something is in
         /// the way. Call every frame (before LateTick) while it should be active (PlayerRiding does, for third-person
         /// seats). The speed effects are added on top while driving.
+        /// cut: switch instantly instead of blending (the blend starts from a fixed spot, which looks wrong when the
+        /// focus is flying away, e.g. a knockdown). ignoreRoot: colliders under it don't pull the camera in either
+        /// (e.g. the ragdoll's physics skeleton, which isn't under the player).
         /// </summary>
-        public void SetThirdPerson(Vector3 focus, float distance, Rigidbody ignore = null)
+        public void SetThirdPerson(Vector3 focus, float distance, Rigidbody ignore = null, bool cut = false,
+                                   Transform ignoreRoot = null)
         {
             if (!_ready) return;
 
             if (!_thirdPerson)
             {
-                BeginViewBlend();
+                if (cut) _blendProgress = 1f;
+                else BeginViewBlend();
                 _thirdPerson = true;
             }
 
@@ -154,6 +160,7 @@ namespace Hotshot.Player
             _thirdPersonFocus = focus;
             _thirdPersonDistance = distance;
             _thirdPersonIgnore = ignore;
+            _thirdPersonIgnoreRoot = ignoreRoot;
         }
 
         /// <summary>Third person: behind the focus along the aim, pulled in if something's in the way.</summary>
@@ -172,6 +179,7 @@ namespace Hotshot.Player
                 if (h.distance <= 0f) continue;                                          // overlapping at start (inside the vehicle)
                 if (_thirdPersonIgnore != null && h.rigidbody == _thirdPersonIgnore) continue;   // not our own vehicle
                 if (h.collider.transform.IsChildOf(transform)) continue;                  // or ourselves
+                if (_thirdPersonIgnoreRoot != null && h.collider.transform.IsChildOf(_thirdPersonIgnoreRoot)) continue;
                 if (h.distance < dist) dist = h.distance;
             }
             dist = Mathf.Max(0.5f, dist - 0.1f);
@@ -180,11 +188,12 @@ namespace Hotshot.Player
             rotation = Quaternion.LookRotation(dir, Vector3.up) * _driveTilt;
         }
 
-        /// <summary>Back to first person (blends).</summary>
-        public void ClearThirdPerson()
+        /// <summary>Back to first person: blends, or switches instantly with cut.</summary>
+        public void ClearThirdPerson(bool cut = false)
         {
             if (!_thirdPerson || !_ready) return;
-            BeginViewBlend();
+            if (cut) _blendProgress = 1f;
+            else BeginViewBlend();
             _thirdPerson = false;
         }
 

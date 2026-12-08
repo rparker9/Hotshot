@@ -91,6 +91,9 @@ namespace Hotshot.Player
         /// <summary>False while seated (PlayerRiding turns the motor off).</summary>
         public bool IsActive => _motor != null && _motor.enabled;
 
+        /// <summary>OWNER: the moving body we're standing on (a truck bed), or null.</summary>
+        public Rigidbody Platform => _platform;
+
         private void Awake()
         {
             _motor = GetComponent<KinematicCharacterMotor>();
