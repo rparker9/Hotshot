@@ -9,12 +9,13 @@ using Hotshot.Combat;
 using Hotshot.Interaction;
 using Hotshot.Player;
 using Unity.Netcode;
+using Hotshot.Characters;
 
 namespace Hotshot.UI
 {
     /// <summary>
-    /// Displays prompts and ammo for the local player. Reads state directly from the local PlayerInteraction /
-    /// PlayerShooting each frame. Finds them through LocalPlayer when the local player spawns.
+    /// Displays prompts and ammo for the local player. Reads state directly from the local CharacterInteraction /
+    /// CharacterShooting each frame. Finds them through LocalPlayer when the local player spawns.
     ///
     /// Two kinds of prompt, shown separately:
     ///   Target prompt - what you're looking at ("Pick up", "Board"). Shown while you look at it.
@@ -80,8 +81,8 @@ namespace Hotshot.UI
         [SerializeField] private TMP_Text ammoText;
         [SerializeField] private KeyIconSet keyIcons;
 
-        private PlayerInteraction _interactor;
-        private PlayerShooting _weapon;
+        private CharacterInteraction _interactor;
+        private CharacterShooting _weapon;
         private PlayerInputRouter _input;
         private Camera _camera;          // the local player's main camera, for projecting the target
         private Canvas _canvas;
@@ -120,8 +121,8 @@ namespace Hotshot.UI
 
         private void OnLocalPlayerSpawned(NetworkObject player)
         {
-            _interactor = player.GetComponent<PlayerInteraction>();
-            _weapon = player.GetComponent<PlayerShooting>();
+            _interactor = player.GetComponent<CharacterInteraction>();
+            _weapon = player.GetComponent<CharacterShooting>();
             _input = player.GetComponent<PlayerInputRouter>();
             _camera = player.TryGetComponent(out PlayerCamera cam) ? cam.Camera : null;
             _keysResolved = false;
@@ -327,7 +328,7 @@ namespace Hotshot.UI
         // ============================================================
 
         /// <summary>
-        /// Once the player's input exists (PlayerInputRouter creates it when PlayerRoot switches it on, which
+        /// Once the player's input exists (PlayerInputRouter creates it when CharacterRoot switches it on, which
         /// can happen after LocalPlayer fires), look up which key each action is bound to.
         /// </summary>
         private void ResolveKeys()

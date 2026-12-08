@@ -4,13 +4,14 @@ using UnityEngine.InputSystem;
 using Hotshot.Combat;
 using Hotshot.Core;
 using Hotshot.Player;
+using Hotshot.Characters;
 
 namespace Hotshot.UI
 {
     /// <summary>
     /// PLACEHOLDER UI (drawn with OnGUI, like the F3 overlay): the gun locker menu. Opens when this machine's player
     /// uses a GunLocker (GunLocker.Opened), and lists the rack, what you carry, and the ammo, with buttons that send
-    /// your requests (PlayerLoadout). The server does the moving; this only shows the synced result.
+    /// your requests (CharacterLoadout). The server does the moving; this only shows the synced result.
     ///
     /// While open, MenuFocus is set: gameplay input stops and the cursor is free. Closes on E, Esc (handled by
     /// PlayerInputRouter through MenuFocus), the Close button, or walking out of reach.
@@ -21,8 +22,8 @@ namespace Hotshot.UI
         private const float Width = 460f;
 
         private GunLocker _locker;
-        private PlayerLoadout _loadout;
-        private PlayerShooting _weapon;
+        private CharacterLoadout _loadout;
+        private CharacterShooting _weapon;
         private int _openedFrame;
 
         private void Awake()
@@ -42,11 +43,11 @@ namespace Hotshot.UI
             NetworkObject player = LocalPlayer.Object;
             if (player == null) return;
 
-            _loadout = player.GetComponent<PlayerLoadout>();
-            _weapon = player.GetComponent<PlayerShooting>();
+            _loadout = player.GetComponent<CharacterLoadout>();
+            _weapon = player.GetComponent<CharacterShooting>();
             if (_loadout == null)
             {
-                Debug.LogError("[GunLockerMenu] The local player has no PlayerLoadout.", this);
+                Debug.LogError("[GunLockerMenu] The local player has no CharacterLoadout.", this);
                 return;
             }
 

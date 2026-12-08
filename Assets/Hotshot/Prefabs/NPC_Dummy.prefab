@@ -1,0 +1,91 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1001 &876833468648614641
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 754087115129105432, guid: 4119e415e0b09b243903ae4a90ab7804, type: 3}
+      propertyPath: m_Name
+      value: NPC_Dummy
+      objectReference: {fileID: 0}
+    - target: {fileID: 4644417573710800290, guid: 4119e415e0b09b243903ae4a90ab7804, type: 3}
+      propertyPath: GlobalObjectIdHash
+      value: 503059789
+      objectReference: {fileID: 0}
+    - target: {fileID: 7066926710435745881, guid: 4119e415e0b09b243903ae4a90ab7804, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7066926710435745881, guid: 4119e415e0b09b243903ae4a90ab7804, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7066926710435745881, guid: 4119e415e0b09b243903ae4a90ab7804, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7066926710435745881, guid: 4119e415e0b09b243903ae4a90ab7804, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7066926710435745881, guid: 4119e415e0b09b243903ae4a90ab7804, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7066926710435745881, guid: 4119e415e0b09b243903ae4a90ab7804, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7066926710435745881, guid: 4119e415e0b09b243903ae4a90ab7804, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7066926710435745881, guid: 4119e415e0b09b243903ae4a90ab7804, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7066926710435745881, guid: 4119e415e0b09b243903ae4a90ab7804, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7066926710435745881, guid: 4119e415e0b09b243903ae4a90ab7804, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 754087115129105432, guid: 4119e415e0b09b243903ae4a90ab7804, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 8746156973983321424}
+  m_SourcePrefab: {fileID: 100100000, guid: 4119e415e0b09b243903ae4a90ab7804, type: 3}
+--- !u!1 &458291120263218921 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 754087115129105432, guid: 4119e415e0b09b243903ae4a90ab7804, type: 3}
+  m_PrefabInstance: {fileID: 876833468648614641}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &8746156973983321424
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 458291120263218921}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8c560c7b8bb4445b91062c4c449439ea, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.Npc::Hotshot.Npc.DummyNpcBrain
+  engageRange: 1
+  retargetInterval: 0.5
+  keepDistance: 6
+  turnSpeed: 240
+  aimTolerance: 6
+  burstTime: 0.8
+  burstPause: 1.5
+  tapsPerSecond: 6

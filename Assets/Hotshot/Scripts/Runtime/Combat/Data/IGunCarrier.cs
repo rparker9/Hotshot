@@ -1,7 +1,7 @@
 namespace Hotshot.Combat
 {
     /// <summary>
-    /// Someone who carries guns and ammo (the Player's PlayerLoadout). Lets the gun locker move guns and rounds
+    /// Someone who carries guns and ammo (the Player's CharacterLoadout). Lets the gun locker move guns and rounds
     /// to and from a player without the Combat code knowing about players. SERVER methods only change things on
     /// the server; the carrier syncs them.
     /// </summary>

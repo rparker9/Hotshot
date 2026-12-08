@@ -2,6 +2,7 @@
     "name": "Hotshot.Player",
     "rootNamespace": "Hotshot.Player",
     "references": [
+        "Hotshot.Characters",
         "Hotshot.Core",
         "Hotshot.Audio",
         "Hotshot.World",

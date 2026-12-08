@@ -1,30 +1,23 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
-using Hotshot.Combat;
 using Hotshot.Core;
+using Hotshot.Characters;
 
 namespace Hotshot.Player
 {
     /// <summary>
-    /// YOUR PLAYER ONLY (IOwnerOnly: PlayerRoot switches it on): the single source of input for your player.
-    /// Each frame it reads one PlayerInputFrame, turns your aim (PlayerAim), then hands the input to the current
-    /// PlayerMode (on foot, driver, passenger), which decides what each key does.
+    /// YOUR PLAYER ONLY (ILocalPlayerOnly: CharacterRoot switches it on): the player's brain (ICharacterBrain). It owns
+    /// your controls, pausing and the cursor, and each frame turns the keys and mouse into a CharacterIntent.
+    /// It decides nothing about what the keys do: CharacterControl applies the intent by mode (on foot, driver,
+    /// passenger, knocked down), the same way for players and NPCs.
+    ///
+    /// Paused, or a menu open: an empty intent (nothing pressed, no look), so the trigger lets go, the motor
+    /// keeps applying gravity and a vehicle gets "no throttle".
     /// </summary>
-    [RequireComponent(typeof(PlayerMovement))]
-    public sealed class PlayerInputRouter : MonoBehaviour, IOwnerOnly
+    [RequireComponent(typeof(CharacterMovement))]
+    public sealed class PlayerInputRouter : MonoBehaviour, ILocalPlayerOnly, ICharacterBrain
     {
         private PlayerControls _controls;
-        private PlayerMovement _motor;
-        private PlayerRagdoll _ragdoll;
-        private PlayerAim _aim;
-        private PlayerInteraction _interactor;
-        private PlayerRiding _seat;
-        private PlayerShooting _weapon;
-        private PlayerLoadout _loadout;
-
-        /// <summary>One scroll swaps once: a trackpad sends many small scrolls in a row.</summary>
-        private const float ScrollSwitchCooldown = 0.25f;
-        private float _nextScrollSwitch;
 
         /// <summary>The live actions, so the HUD can show what they're bound to. Null until switched on.</summary>
         public InputAction InteractAction => _controls?.Gameplay.Interact;
@@ -33,17 +26,6 @@ namespace Hotshot.Player
         // ============================================================
         // LIFECYCLE
         // ============================================================
-
-        private void Awake()
-        {
-            _motor = GetComponent<PlayerMovement>();
-            _ragdoll = GetComponent<PlayerRagdoll>();
-            _aim = GetComponent<PlayerAim>();
-            _interactor = GetComponent<PlayerInteraction>();
-            _seat = GetComponent<PlayerRiding>();
-            _weapon = GetComponent<PlayerShooting>();
-            _loadout = GetComponent<PlayerLoadout>();
-        }
 
         private void OnEnable()
         {
@@ -74,114 +56,36 @@ namespace Hotshot.Player
         }
 
         // ============================================================
-        // PER-FRAME
+        // THE BRAIN
         // ============================================================
 
-        private void Update()
+        public bool IsPlayerControlled => true;
+
+        /// <summary>This frame's keys and mouse, as an intent. Empty while paused or while a menu is open.</summary>
+        public CharacterIntent Think(float deltaTime)
         {
-            if (_controls == null) return;
+            if (_controls == null || GamePause.IsPaused || MenuFocus.IsOpen) return default;
 
-            // Read input once. Paused, or a menu open = no input at all, but every mode still runs, so the motor
-            // keeps applying gravity and deceleration, the trigger lets go, and the vehicle gets "no throttle".
-            bool blocked = GamePause.IsPaused || MenuFocus.IsOpen;
-            PlayerInputFrame input = blocked ? default : PlayerInputFrame.Read(_controls.Gameplay);
-
-            // Camera first so the interaction raycast uses this frame's view.
-            if (!blocked && _aim != null)
-                _aim.ApplyLook(input.Look, Time.deltaTime);
-
-            // Knocked down (ragdoll): look around, nothing else. The trigger lets go.
-            if (_ragdoll != null && _ragdoll.IsDown)
+            PlayerInputFrame input = PlayerInputFrame.Read(_controls.Gameplay);
+            return new CharacterIntent
             {
-                UpdateWeapon(default, allowed: false);
-                return;
-            }
-
-            switch (_seat != null ? _seat.Mode : PlayerMode.OnFoot)
-            {
-                case PlayerMode.OnFoot: UpdateOnFoot(input); break;
-                case PlayerMode.Driver: UpdateDriver(input); break;
-                case PlayerMode.Passenger: UpdatePassenger(input); break;
-            }
+                Move = input.Move,
+                Look = LookMode.Delta,
+                LookDelta = input.Look,
+                Jump = input.Jump,
+                Run = input.Run,
+                Crouch = input.Crouch,
+                Fire = input.Fire,
+                Aim = input.Aim,
+                Interact = input.Interact,
+                Throw = input.Throw,
+                Reload = input.Reload,
+                Headlights = input.Headlights,
+                Sidearm = input.Sidearm,
+                LongGun = input.LongGun,
+                SwitchWeapon = input.SwitchWeapon,
+            };
         }
-
-        // ============================================================
-        // MODES
-        // ============================================================
-
-        /// <summary>Walk, use and carry things, shoot (not while carrying or sprinting).</summary>
-        private void UpdateOnFoot(in PlayerInputFrame input)
-        {
-            if (_interactor != null)
-            {
-                if (input.Interact) _interactor.RequestPrimaryAction();
-                if (input.Throw) _interactor.RequestThrow();
-            }
-
-            bool carrying = _interactor != null && _interactor.CanThrow;
-            UpdateWeaponChoice(input);
-            UpdateWeapon(input, allowed: !carrying && !_motor.IsSprinting);
-
-            // Shift: run; held while moving forward, becomes sprint
-            _motor.Move(input.Move, Yaw, Pitch, input.Jump, input.Run, input.Crouch, Time.deltaTime);
-        }
-
-        /// <summary>WASD drives, Space brakes (double-tap parks), Shift drifts, right mouse is free look, H toggles the headlights. E gets out. No shooting.</summary>
-        private void UpdateDriver(in PlayerInputFrame input)
-        {
-            if (input.Interact) _seat.RequestExit();
-            if (input.Headlights) _seat.RequestToggleHeadlights();
-            _seat.SetDriverInput(input.Move.y, input.Move.x, input.Jump, freeLook: input.Aim, drift: input.Run);
-            UpdateWeapon(input, allowed: false);
-            StandStill();
-        }
-
-        /// <summary>Look around from the seat. No shooting for now (the gun is put away). E gets out.</summary>
-        private void UpdatePassenger(in PlayerInputFrame input)
-        {
-            if (input.Interact) _seat.RequestExit();
-            UpdateWeapon(input, allowed: false);   // no shooting as a passenger (for now): PlayerMode.CanShoot
-            StandStill();
-        }
-
-        // ============================================================
-        // HELPERS
-        // ============================================================
-
-        /// <summary>
-        /// Called in every mode, so the trigger and aim always let go when shooting stops being allowed.
-        /// </summary>
-        private void UpdateWeapon(in PlayerInputFrame input, bool allowed)
-        {
-            if (_weapon == null) return;
-            _weapon.SetTrigger(allowed && input.Fire);
-            if (allowed && input.Reload) _weapon.Reload();
-            _weapon.SetAiming(allowed && input.Aim);
-        }
-
-        /// <summary>
-        /// 1: sidearm, 2: long gun (the same key again holsters it), scroll: swap. On foot only.
-        /// Ignored while the gun can't be changed (mid-reload).
-        /// </summary>
-        private void UpdateWeaponChoice(in PlayerInputFrame input)
-        {
-            if (_loadout == null || (_weapon != null && !_weapon.CanSwitch)) return;
-
-            if (input.Sidearm) _loadout.Select(WeaponDefinition.Slot.Sidearm);
-            else if (input.LongGun) _loadout.Select(WeaponDefinition.Slot.LongGun);
-            else if (input.SwitchWeapon && Time.unscaledTime >= _nextScrollSwitch)
-            {
-                _nextScrollSwitch = Time.unscaledTime + ScrollSwitchCooldown;
-                _loadout.Cycle();
-            }
-        }
-
-        /// <summary>Seated: no movement, but the motor still runs so it keeps publishing aim.</summary>
-        private void StandStill() =>
-            _motor.Move(Vector2.zero, Yaw, Pitch, false, false, false, Time.deltaTime);
-
-        private float Yaw => _aim != null ? _aim.WorldYaw : transform.eulerAngles.y;
-        private float Pitch => _aim != null ? _aim.PitchDegrees : 0f;
 
         // ============================================================
         // PAUSE

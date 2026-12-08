@@ -11,7 +11,7 @@ namespace Hotshot.Vehicles
     /// put you in its seat.
     ///
     /// The server decides who sits where and writes it to the occupant (ISeatOccupant, the Player's
-    /// PlayerRoot); every machine then places seated players locally (the Player's PlayerRiding).
+    /// CharacterRoot); every machine then places seated players locally (the Player's CharacterRiding).
     ///
     /// While a driver is seated, this is the vehicle's control source: it hands the
     /// vehicle the driver's latest input. No driver = the vehicle parks.
@@ -103,7 +103,7 @@ namespace Hotshot.Vehicles
             occupant.ServerClearSeat();
         }
 
-        /// <summary>Driver input from the driver's machine (the Player's PlayerRiding). Ignored unless that client is in a driver seat.</summary>
+        /// <summary>Driver input from the driver's machine (the Player's CharacterRiding). Ignored unless that client is in a driver seat.</summary>
         public void ServerDriverInput(ulong clientId, float throttle, float steer, bool brake, float handbrake, bool drift)
         {
             if (!RequireServer()) return;

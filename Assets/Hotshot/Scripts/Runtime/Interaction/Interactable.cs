@@ -7,7 +7,7 @@ namespace Hotshot.Interaction
 {
     /// <summary>
     /// Base class for anything a player can use with E: pickups, buttons, doors, vehicle seats...
-    /// An IInteractor (PlayerInteraction, on players) finds the Interactable you're looking toward (your eye
+    /// An IInteractor (CharacterInteraction, on players) finds the Interactable you're looking toward (your eye
     /// within Interact Range of its PromptPoint, and the point within Prompt Angle of your view), shows its
     /// Verb, and asks the server to run it. It doesn't need a
     /// collider under the crosshair; every enabled Interactable is listed in All.

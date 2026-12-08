@@ -12,7 +12,7 @@ namespace Hotshot.Combat
     /// - The ammo stock: rounds per calibre, in the WeaponCatalog's order.
     ///
     /// Using it (E) opens the locker menu for that player only (Opened, on their machine). The menu's actions go
-    /// through the player's own carrier (PlayerLoadout), which checks they're still in reach and calls the SERVER
+    /// through the player's own carrier (CharacterLoadout), which checks they're still in reach and calls the SERVER
     /// methods here. Put it on its own child of a NetworkObject (it can be a vehicle), at the spot you use it from.
     /// </summary>
     public sealed class GunLocker : Interactable

@@ -5,7 +5,7 @@ namespace Hotshot.Core
     /// <summary>
     /// Where something's eyes are, on every machine. Shots, reach and line-of-sight checks start here.
     /// By default that's this transform. Something whose eyes move on their own (the Player's head) calls Follow
-    /// every frame instead: on the Player, PlayerSightline does, so shots and reach start where you actually see
+    /// every frame instead: on the Player, CharacterSightline does, so shots and reach start where you actually see
     /// from (crouching, leaning, seated).
     /// </summary>
     [DisallowMultipleComponent]

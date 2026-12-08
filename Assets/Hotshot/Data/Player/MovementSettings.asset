@@ -23,6 +23,6 @@ MonoBehaviour:
   airAccel: 18
   airDecel: 6
   gravity: -18
-  jumpSpeed: 10
+  jumpSpeed: 4
   pitchMin: -80
   pitchMax: 80
