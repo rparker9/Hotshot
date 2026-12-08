@@ -544,9 +544,65 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 366496364641269681, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
+      propertyPath: m_AdditionalLightsShadowResolutionTier
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 891457186568222962, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
+      propertyPath: m_Range
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 891457186568222962, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
+      propertyPath: m_Intensity
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 891457186568222962, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
+      propertyPath: m_Shadows.m_Type
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 891457186568222962, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
+      propertyPath: m_ColorTemperature
+      value: 5000
+      objectReference: {fileID: 0}
+    - target: {fileID: 891457186568222962, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
+      propertyPath: m_UseColorTemperature
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 1887829889590338816, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
+      propertyPath: m_AdditionalLightsShadowResolutionTier
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2640771398481048637, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
+      propertyPath: m_AdditionalLightsShadowResolutionTier
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 3430703773991628202, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
       propertyPath: m_Name
       value: Vehicle
+      objectReference: {fileID: 0}
+    - target: {fileID: 4048807163079147561, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
+      propertyPath: m_Range
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4048807163079147561, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
+      propertyPath: m_Intensity
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 4048807163079147561, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
+      propertyPath: m_Shadows.m_Type
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4048807163079147561, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
+      propertyPath: m_ColorTemperature
+      value: 5000
+      objectReference: {fileID: 0}
+    - target: {fileID: 4048807163079147561, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
+      propertyPath: m_UseColorTemperature
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4573966571428362314, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
+      propertyPath: m_AdditionalLightsShadowResolutionTier
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 4843782345793961611, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
       propertyPath: m_InScenePlaced
@@ -555,6 +611,22 @@ PrefabInstance:
     - target: {fileID: 4843782345793961611, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
       propertyPath: GlobalObjectIdHash
       value: 3307522159
+      objectReference: {fileID: 0}
+    - target: {fileID: 5260667689127028425, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
+      propertyPath: m_AdditionalLightsShadowResolutionTier
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 6768197528712851931, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
+      propertyPath: m_AdditionalLightsShadowResolutionTier
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 7474560325060378761, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
+      propertyPath: m_AdditionalLightsShadowResolutionTier
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8175707769142602439, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
+      propertyPath: m_AdditionalLightsShadowResolutionTier
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 8621051122680501763, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
       propertyPath: m_LocalPosition.x

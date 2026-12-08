@@ -1,4 +1,4 @@
-using KinematicCharacterController;
+using Unity.Netcode;
 using UnityEngine;
 using Hotshot.Core;
 using Hotshot.Vehicles;
@@ -6,13 +6,16 @@ using Hotshot.Vehicles;
 namespace Hotshot.Player
 {
     /// <summary>
-    /// What knocks the player down. The owner checks every physics step while up:
-    ///   - hit by a vehicle moving faster than Vehicle Hit Speed toward us (its speed comes from its synced
-    ///     state, so every machine agrees how hard it was): launched with most of its velocity, pushed away and up;
-    ///   - thrown from a deck: the truck we're riding loses Throw Speed Drop within Throw Window (a hard crash):
-    ///     we keep the speed it had, feet held back;
-    ///   - a landing faster than Fall Speed.
-    /// Each ends in OwnerKnockDown(launch, impact point, push). Anything else can call it too (explosions, later).
+    /// What knocks the player down. The SERVER decides (it simulates the vehicles and the ragdoll), checking
+    /// every physics step while the player is up:
+    ///   - hit by a vehicle moving faster than Vehicle Hit Speed toward them: launched with most of its velocity,
+    ///     pushed away and up;
+    ///   - thrown from a deck: the truck they're riding loses Throw Speed Drop within Throw Window (a hard crash):
+    ///     they keep the speed it had, feet held back;
+    ///   - a landing faster than Fall Speed: only the owner's controller knows, so the owner reports it
+    ///     (RequestFallRpc) and the server knocks them down.
+    /// The server checks against the real vehicle and the player as it shows them, so the hit happens where the
+    /// host sees it. Each ends in ServerKnockDown(launch, impact point, push).
     /// </summary>
     public sealed partial class PlayerRagdoll
     {
@@ -41,9 +44,14 @@ namespace Hotshot.Player
         [Tooltip("Landing faster than this (m/s) knocks you down. 14 m/s is a fall of about 10 m.")]
         [Unit("m/s")][SerializeField, Min(0f)] private float fallSpeed = 14f;
 
-        private bool _pendingFall;         // a hard landing, knocked down on the next physics step
+        private bool _pendingFall;         // owner, host only: a hard landing, knocked down on the next physics step
         private Vector3 _pendingLaunch;
         private int _vehicleMask;          // the Vehicle layer (0 = missing: no vehicle hits, and an error)
+
+        // Server: the player's velocity as we see it (the owner's controller isn't running here)
+        private Vector3 _lastRootPos;
+        private Vector3 _rootVelocity;
+        private bool _hasRootPos;
 
         /// <summary>Awake: the layers the triggers need.</summary>
         private void InitTriggers()
@@ -53,44 +61,71 @@ namespace Hotshot.Player
                 Debug.LogError($"[PlayerRagdoll] {name}: there's no 'Vehicle' layer, so vehicles can't knock you down.", this);
         }
 
-        /// <summary>OWNER, every physics step while up.</summary>
-        private void CheckTriggers()
+        /// <summary>SERVER, every physics step while up.</summary>
+        private void ServerCheckTriggers(float dt)
         {
+            TrackVelocity(dt);
+
             if (_pendingFall)
             {
                 _pendingFall = false;
-                OwnerKnockDown(_pendingLaunch, transform.position, Vector3.zero);   // feet first, no push
+                ServerKnockDown(_pendingLaunch, transform.position, Vector3.zero);   // feet first, no push
                 return;
             }
-            if (_player.Movement == null || !_player.Movement.IsActive || _player.IsSeated) return;
+            if (_player.IsSeated) return;
+            if (IsOwner && (_player.Movement == null || !_player.Movement.IsActive)) return;
             CheckVehicleHit();
             if (_phase == Phase.Up) CheckThrownFromDeck();
         }
+
+        /// <summary>
+        /// The player's velocity: the controller's on the host's own player, else from how the root moved (smoothed;
+        /// it's only used to tell a truck hitting us from us walking into it, and to add our own speed when thrown).
+        /// </summary>
+        private void TrackVelocity(float dt)
+        {
+            if (IsOwner && _player.Motor != null)
+            {
+                _rootVelocity = _player.Motor.BaseVelocity;
+                return;
+            }
+            Vector3 pos = transform.position;
+            if (_hasRootPos && dt > 0f)
+                _rootVelocity = Vector3.Lerp(_rootVelocity, (pos - _lastRootPos) / dt, 0.5f);
+            _lastRootPos = pos;
+            _hasRootPos = true;
+        }
+
+        /// <summary>Where the player's feet are: the controller's own position on the host's player, else the root.</summary>
+        private Vector3 FeetPosition => IsOwner && _player.Motor != null ? _player.Motor.TransientPosition : transform.position;
+
+        /// <summary>The vehicle the player stands on: the controller's platform on the host's player, else the synced deck.</summary>
+        private Rigidbody StandingOn => IsOwner ? _player.Movement.Platform : _player.Movement.SyncedDeck;
 
         private static readonly Collider[] Overlaps = new Collider[16];
 
         /// <summary>A vehicle (not the one we stand on) touching us, moving fast toward us.</summary>
         private void CheckVehicleHit()
         {
-            KinematicCharacterMotor motor = _player.Motor;
-            if (motor == null || motor.Capsule == null) return;
+            CapsuleCollider capsule = _player.Motor != null ? _player.Motor.Capsule : null;
+            if (capsule == null || _vehicleMask == 0) return;
 
             Vector3 up = Vector3.up;
-            Vector3 pos = motor.TransientPosition;
-            float radius = motor.Capsule.radius + hitReach;
-            Vector3 bottom = pos + up * motor.Capsule.radius;
-            Vector3 top = pos + up * Mathf.Max(motor.Capsule.radius, motor.Capsule.height - motor.Capsule.radius);
-            if (_vehicleMask == 0) return;
+            Vector3 pos = FeetPosition;
+            float radius = capsule.radius + hitReach;
+            Vector3 bottom = pos + up * capsule.radius;
+            Vector3 top = pos + up * Mathf.Max(capsule.radius, capsule.height - capsule.radius);
+            Rigidbody standingOn = StandingOn;
 
             int count = Physics.OverlapCapsuleNonAlloc(bottom, top, radius, Overlaps, _vehicleMask, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
             {
                 Rigidbody body = Overlaps[i].attachedRigidbody;
-                if (body == null || body == _player.Movement.Platform) continue;
-                Vehicle vehicle = body.GetComponent<Vehicle>();
-                if (vehicle == null) continue;
+                if (body == null || body == standingOn) continue;
+                if (body.GetComponent<Vehicle>() == null) continue;
 
-                Vector3 vehicleVel = VehicleVelocityAt(vehicle, pos);
+                // The real vehicle (simulated here): its velocity where it touches us, spin included.
+                Vector3 vehicleVel = body.GetPointVelocity(pos + up * capsule.height * 0.5f);
                 float speed = vehicleVel.magnitude;
                 if (speed < vehicleHitSpeed) continue;
 
@@ -101,16 +136,16 @@ namespace Hotshot.Player
                 away.Normalize();
 
                 // Only if it's coming at us (not us walking into a fast truck's side as it passes away).
-                if (Vector3.Dot(vehicleVel - motor.BaseVelocity, away) < vehicleHitSpeed * 0.5f) continue;
+                if (Vector3.Dot(vehicleVel - _rootVelocity, away) < vehicleHitSpeed * 0.5f) continue;
 
                 Vector3 launch = vehicleVel * hitCarry + away * hitPushAway + up * (hitLift + speed * hitLiftPerSpeed);
                 // Pushed where the vehicle touches us, the way it's going.
-                OwnerKnockDown(launch, Overlaps[i].ClosestPoint(pos + up * motor.Capsule.height * 0.5f), vehicleVel);
+                ServerKnockDown(launch, Overlaps[i].ClosestPoint(pos + up * capsule.height * 0.5f), vehicleVel);
                 return;
             }
         }
 
-        // Thrown from a deck: the platform's speed, from its synced state, and its recent peak
+        // Thrown from a deck: the platform's velocity and its recent peak
         private Vector3 _deckPeakVelocity;
         private float _deckPeakTime;
         private Rigidbody _deckWatched;
@@ -118,15 +153,14 @@ namespace Hotshot.Player
         /// <summary>The truck we're riding lost Throw Speed Drop within Throw Window: keep the speed it had.</summary>
         private void CheckThrownFromDeck()
         {
-            Rigidbody platform = _player.Movement.Platform;
-            Vehicle vehicle = platform != null ? platform.GetComponent<Vehicle>() : null;
-            if (vehicle == null)
+            Rigidbody platform = StandingOn;
+            if (platform == null || platform.GetComponent<Vehicle>() == null)
             {
                 _deckWatched = null;
                 return;
             }
 
-            Vector3 velocity = vehicle.transform.forward * vehicle.State.ForwardSpeed;
+            Vector3 velocity = platform.linearVelocity;   // the real vehicle, simulated here
             float now = Time.time;
             if (platform != _deckWatched || velocity.magnitude >= _deckPeakVelocity.magnitude || now - _deckPeakTime > throwWindow)
             {
@@ -138,30 +172,36 @@ namespace Hotshot.Player
 
             if (_deckPeakVelocity.magnitude - velocity.magnitude >= throwSpeedDrop)
                 // The truck stopped under our feet: they're held back, the rest carries on (pitches forward).
-                OwnerKnockDown(_deckPeakVelocity + _player.Motor.BaseVelocity + Vector3.up * throwLift,
-                               transform.position, velocity - _deckPeakVelocity);
+                ServerKnockDown(_deckPeakVelocity + Vector3.up * throwLift, FeetPosition, velocity - _deckPeakVelocity);
         }
 
-        /// <summary>From PlayerMovement: we landed falling this fast (m/s).</summary>
+        // ---- Hard landings (only the owner's controller knows) ----
+
+        /// <summary>OWNER, from PlayerMovement: we landed falling this fast (m/s).</summary>
         private void OnLanded(float speed)
         {
-            // This arrives in the middle of the controller's own update: switching it off there isn't safe.
-            if (_phase == Phase.Up && speed >= fallSpeed && !_player.IsSeated)
+            if (_phase != Phase.Up || speed < fallSpeed || _player.IsSeated) return;
+            Vector3 launch = _player.Motor.BaseVelocity;
+            if (IsServer)
             {
+                // The host's own player. This arrives in the middle of the controller's own update: switching it
+                // off there isn't safe, so on the next physics step.
                 _pendingFall = true;
-                _pendingLaunch = _player.Motor.BaseVelocity;
+                _pendingLaunch = launch;
+            }
+            else
+            {
+                RequestFallRpc(launch);
             }
         }
 
-        /// <summary>A vehicle's velocity at a point, from its synced speed and turn rate (the same on every machine).</summary>
-        private static Vector3 VehicleVelocityAt(Vehicle vehicle, Vector3 point)
+        /// <summary>SERVER: the owner landed hard.</summary>
+        [Rpc(SendTo.Server)]
+        private void RequestFallRpc(Vector3 launch, RpcParams rpcParams = default)
         {
-            VehicleNetState state = vehicle.State;
-            Transform t = vehicle.transform;
-            Vector3 spin = Vector3.up * (state.YawRate * Mathf.Deg2Rad);
-            Vector3 offset = point - t.position;
-            offset.y = 0f;
-            return t.forward * state.ForwardSpeed + Vector3.Cross(spin, offset);
+            if (rpcParams.Receive.SenderClientId != OwnerClientId) return;
+            if (!(launch.sqrMagnitude < 10000f)) return;   // over 100 m/s, or NaN: not a real landing
+            ServerKnockDown(launch, transform.position, Vector3.zero);
         }
     }
 }

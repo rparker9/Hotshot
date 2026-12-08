@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Rendering;
 using Hotshot.Core;
 
 namespace Hotshot.Vehicles
@@ -85,6 +86,12 @@ namespace Hotshot.Vehicles
         private Light[] _all;
         private uint _brokenShown;
 
+        // Every machine: what follows each light (index as in _all), looked up once at bind time, not every frame.
+        private Light[][] _childLights;
+        private float[][] _childFull;            // each child light's intensity as set in the prefab = its "full on"
+        private LensFlareComponentSRP[] _flares;
+        private float[] _flareFull;              // each flare's intensity as set in the prefab = its "full on"
+
         // Server: health left per light (index as in _all), and which are broken
         private float[] _lightHealth;
         private uint _broken;
@@ -122,6 +129,37 @@ namespace Hotshot.Vehicles
             if (_all.Length > 32)
                 Debug.LogError($"[VehicleLights] {Vehicle.name}: {_all.Length} lights, but only 32 can break separately. " +
                                "The rest never break.", this);
+
+            // Child lights and lens flares follow their light. Found once here: looking them up in Present allocated
+            // a new array for every light, every frame, on every vehicle.
+            _childLights = new Light[_all.Length][];
+            _childFull = new float[_all.Length][];
+            _flares = new LensFlareComponentSRP[_all.Length];
+            _flareFull = new float[_all.Length];
+            for (int i = 0; i < _all.Length; i++)
+            {
+                Light light = _all[i];
+                if (light == null)
+                {
+                    _childLights[i] = new Light[0];
+                    _childFull[i] = new float[0];
+                    continue;
+                }
+
+                var children = new System.Collections.Generic.List<Light>();
+                foreach (Light child in light.GetComponentsInChildren<Light>(true))
+                    if (child != light) children.Add(child);
+                
+                _childLights[i] = children.ToArray();
+                _childFull[i] = new float[children.Count];
+                
+                for (int c = 0; c < children.Count; c++) 
+                    _childFull[i][c] = children[c].intensity;
+                
+                _flares[i] = light.GetComponent<LensFlareComponentSRP>();
+                    if (_flares[i] != null) 
+                    _flareFull[i] = _flares[i].intensity;
+            }
             _lightHealth = new float[_all.Length];
             for (int i = 0; i < _lightHealth.Length; i++) _lightHealth[i] = lightStrength;
             _broken = 0;
@@ -202,7 +240,7 @@ namespace Hotshot.Vehicles
         /// <summary>SERVER: flip the headlights.</summary>
         public void ServerToggleHeadlights()
         {
-            if (Vehicle.IsServer) 
+            if (Vehicle.IsServer)
                 _headlightsOn = !_headlightsOn;
         }
 
@@ -250,6 +288,7 @@ namespace Hotshot.Vehicles
 
             // Smashed lights stay dark whatever the switches say. BrokenLights is synced, so every machine agrees.
             _brokenShown = state.BrokenLights;
+            if (_all == null) return;   // not bound yet
             Fade(brakeLights, _brakeFull, state.BrakeLights, 0, step);
             Fade(headlights, _headFull, state.Headlights, brakeLights.Length, step);
             Fade(tailLights, _tailFull, state.Headlights, brakeLights.Length + headlights.Length, step);
@@ -257,7 +296,8 @@ namespace Hotshot.Vehicles
 
         /// <summary>
         /// Moves each light toward full or off (off if it's broken); a light at zero is disabled (no cost, no shadows).
-        /// firstBit = where this array starts in the BrokenLights bits.
+        /// Its child lights (each up to its own prefab intensity) and lens flare (found at bind time) follow it. firstBit = where this array starts in the
+        /// BrokenLights bits, which is also its index in _all.
         /// </summary>
         private void Fade(Light[] lights, float[] full, bool on, int firstBit, float step)
         {
@@ -270,6 +310,27 @@ namespace Hotshot.Vehicles
                 bool broken = bit < 32 && (_brokenShown & (1u << bit)) != 0;
                 light.intensity = Mathf.MoveTowards(light.intensity, on && !broken ? full[i] : 0f, full[i] * step);
                 light.enabled = light.intensity > 0f;
+
+                // Child lights fade with it, each between off and its own prefab intensity (lights made of several
+                // Light components, e.g. a bright spot and a dim glow).
+                float level = full[i] > 0f ? light.intensity / full[i] : 0f;   // 0 = off, 1 = full on
+                Light[] children = _childLights[bit];
+                float[] childFull = _childFull[bit];
+                for (int c = 0; c < children.Length; c++)
+                {
+                    Light child = children[c];
+                    if (child == null) continue;
+                    child.intensity = childFull[c] * level;
+                    child.enabled = light.enabled;
+                }
+
+                // Its lens flare, if it has one, fades the same way: between off and its own prefab intensity.
+                LensFlareComponentSRP lensFlare = _flares[bit];
+                if (lensFlare != null)
+                {
+                    lensFlare.intensity = _flareFull[bit] * level;
+                    lensFlare.enabled = light.enabled;
+                }
             }
         }
 

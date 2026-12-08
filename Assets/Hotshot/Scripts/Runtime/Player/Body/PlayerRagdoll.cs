@@ -8,22 +8,26 @@ namespace Hotshot.Player
     ///
     /// Phases (PlayerRagdoll.Phases.cs, the only place that switches them):
     ///   Up        - normal: the Animator drives the body; the physics skeleton is off.
-    ///   Down      - limp: the owner simulates the physics skeleton and the visible bones copy it; other machines
-    ///               play back the owner's pose. No input but looking; your camera orbits the body.
+    ///   Down      - limp: the server simulates the physics skeleton and its visible bones copy it; every other
+    ///               machine (the owner too) plays back the server's pose. The owner: no input but looking, and
+    ///               the camera orbits the body.
     ///   GettingUp - the controller is back and the bones blend from where they fell into the animation.
     ///
-    /// Only the owner decides and simulates. The files:
+    /// The SERVER decides and simulates every knockdown: it simulates the vehicles, so it checks hits against the
+    /// real truck and the ragdoll touches the real truck, and every machine sees the truck and the body with the
+    /// same delay. The owner only reports hard landings (its controller is the only one that knows). The files:
     ///   PlayerRagdoll.cs           tunables for the fall and get-up, setup, the per-step and per-frame drivers
     ///   PlayerRagdoll.Triggers.cs  what knocks you down (vehicle hits, thrown from a deck, hard landings)
     ///   PlayerRagdoll.Phases.cs    switching phases, and the invariants checked every frame
     ///   PlayerRagdoll.Skeleton.cs  the separate physics skeleton built from the Ragdoll Wizard's setup
-    ///   PlayerRagdoll.Safety.cs    ground queries, room to stand, out of the world, seated while down
-    ///   PlayerRagdoll.Net.cs       the synced phase, catching up to it, and what the server checks
+    ///   PlayerRagdoll.Safety.cs    ground queries, room to stand, last safe place, out of the world
+    ///   PlayerRagdoll.Net.cs       the synced phase (server-written), catching up to it, what the server checks
     ///   PlayerRagdoll.Pose.cs      the pose stream while down, and its playback on other machines
     ///   PlayerRagdoll.Debug.cs     the F3 readout line
     ///
-    /// While down, the owner moves the player's root along the ground under the physics pelvis every physics step,
-    /// so the root, the NetworkTransform, the hitbox and the eyes stay with the body.
+    /// While down, the owner moves the player's root along the ground under the body it's shown (the server's
+    /// pose) every physics step, so the root, the NetworkTransform, the hitbox and the eyes stay with the body.
+    /// On the host's own player, owner and server are the same machine, and it follows its own physics.
     ///
     /// Setup: run the Ragdoll Wizard on the body's bones (Pelvis = Hips); add a "Ragdoll" physics layer that
     /// collides with the world and vehicles but not with Player or Hitbox.
@@ -73,10 +77,11 @@ namespace Hotshot.Player
 
         private Phase _phase = Phase.Up;
         private float _downTime, _stillTime;
-        private Vector3 _launch;           // owner: the velocity the next knockdown starts with...
+        private Vector3 _launch;           // server: the velocity the next knockdown starts with...
         private Vector3 _impactPoint;      // ...where it was pushed (world)...
         private Vector3 _push;             // ...and which way, how hard (m/s), at that point
-        private Vector3 _getUpPos;         // owner: where the next get-up puts the root
+        private Vector3 _getUpPos;         // server: where the next get-up puts the root...
+        private bool _getUpTeleported;     // ...and whether that's a teleport (somewhere else entirely)
 
         // Getting up: the fallen pose, blended out
         private Quaternion[] _fallenRot = new Quaternion[0];
@@ -130,9 +135,8 @@ namespace Hotshot.Player
         {
             if (!_ready) return;
             if (IsOwner && _player.Movement != null) _player.Movement.Landed += OnLanded;
-            if (IsOwner) _lastSafePos = transform.position;
-            if (!IsOwner) _knockdowns = _state.Value.Knockdowns;   // knockdowns before we joined aren't "missed"
-            if (IsServer) _state.OnValueChanged += ServerOnStateChanged;
+            if (IsServer) _lastSafePos = transform.position;
+            else _knockdowns = _state.Value.Knockdowns;   // knockdowns before we joined aren't "missed"
             // A late joiner whose player is already down catches up in the first LateTick (RemoteReconcile).
         }
 
@@ -140,7 +144,6 @@ namespace Hotshot.Player
         {
             if (!_ready) return;
             if (IsOwner && _player.Movement != null) _player.Movement.Landed -= OnLanded;
-            if (IsServer) _state.OnValueChanged -= ServerOnStateChanged;
             ResetToUp();   // leaving while down: nothing left tumbling, and a clean body if it's ever reused
         }
 
@@ -151,44 +154,48 @@ namespace Hotshot.Player
         }
 
         // ============================================================
-        // EVERY PHYSICS STEP (owner only)
+        // EVERY PHYSICS STEP
         // ============================================================
 
         private void FixedUpdate()
         {
             if (!_ready || !IsSpawned) return;
-            if (!IsOwner) return;   // other machines don't simulate the ragdoll: they play back the owner's pose
             float dt = Time.fixedDeltaTime;
 
-            switch (_phase)
+            if (IsServer)
             {
-                case Phase.Up:
-                    RememberSafePlace();   // PlayerRagdoll.Safety.cs
-                    CheckTriggers();       // PlayerRagdoll.Triggers.cs
-                    break;
+                switch (_phase)
+                {
+                    case Phase.Up:
+                        RememberSafePlace();      // PlayerRagdoll.Safety.cs
+                        ServerCheckTriggers(dt);  // PlayerRagdoll.Triggers.cs
+                        break;
 
-                case Phase.Down:
-                    if (ForcedUp()) break;   // seated, or out of the world (PlayerRagdoll.Safety.cs)
-                    FollowBody();
-                    _downTime += dt;
-                    _stillTime = PhysPelvis.linearVelocity.magnitude < settleSpeed ? _stillTime + dt : 0f;
-                    if (_downTime >= minDownTime && (_stillTime >= settleTime || _downTime >= maxDownTime))
-                        OwnerGetUp();
-                    break;
+                    case Phase.Down:
+                        if (OutOfWorld()) break;  // PlayerRagdoll.Safety.cs
+                        _downTime += dt;
+                        _stillTime = PhysPelvis.linearVelocity.magnitude < settleSpeed ? _stillTime + dt : 0f;
+                        if (_downTime >= minDownTime && (_stillTime >= settleTime || _downTime >= maxDownTime))
+                            ServerGetUp();
+                        break;
+                }
             }
+
+            // The owner moves the root (its NetworkTransform) with the body, wherever the body is simulated.
+            if (IsOwner && _phase == Phase.Down) FollowBody();
         }
 
         // ============================================================
-        // DOWN AND UP (owner)
+        // DOWN AND UP (server)
         // ============================================================
 
         /// <summary>
-        /// OWNER: go limp now, launched at this velocity, pushed at this point (world) by this velocity change
+        /// SERVER: go limp now, launched at this velocity, pushed at this point (world) by this velocity change
         /// (which sets the tumble). Ignored while already down or seated.
         /// </summary>
-        public void OwnerKnockDown(Vector3 launch, Vector3 impactPoint, Vector3 push)
+        public void ServerKnockDown(Vector3 launch, Vector3 impactPoint, Vector3 push)
         {
-            if (!_ready || !IsOwner || _phase != Phase.Up || _player.IsSeated) return;
+            if (!_ready || !IsServer || _phase != Phase.Up || _player.IsSeated) return;
 
             _launch = launch;
             _impactPoint = impactPoint;
@@ -198,11 +205,10 @@ namespace Hotshot.Player
         }
 
         /// <summary>
-        /// OWNER: put the controller back at the pelvis, on the ground, where it has room to stand (pushed out of
-        /// walls and vehicles, or a free spot nearby), and start blending back. No room anywhere near: the last
-        /// place we stood safely.
+        /// SERVER: up again at the pelvis, on the ground, where there's room to stand (pushed out of walls and
+        /// vehicles, or a free spot nearby). No room anywhere near: the last place they stood safely (a teleport).
         /// </summary>
-        private void OwnerGetUp()
+        private void ServerGetUp()
         {
             Vector3 spot = GroundUnder(PhysPelvis.position);
             if (FindStandingSpot(spot, out Vector3 free))
@@ -214,14 +220,16 @@ namespace Hotshot.Player
                 Debug.LogWarning($"[PlayerRagdoll] {name}: no room to stand up near {spot}. Up at the last safe " +
                                  $"place, {_lastSafePos}.", this);
                 _getUpPos = _lastSafePos;
-                _snapGetUp = true;
+                _getUpTeleported = true;
             }
             SetPhase(Phase.GettingUp);
         }
 
-        /// <summary>OWNER, every physics step while down: the root goes to the ground under the pelvis.</summary>
-        private void FollowBody() => transform.position = GroundUnder(PhysPelvis.position);
-
+        /// <summary>
+        /// OWNER, every physics step while down: the root goes to the ground under the body as this machine shows
+        /// it (its own physics on the host, the server's pose played back on a client).
+        /// </summary>
+        private void FollowBody() => transform.position = GroundUnder(IsServer ? PhysPelvis.position : pelvis.position);
 
         // ============================================================
         // EVERY FRAME (PlayerRoot calls this, in its frame order)
@@ -231,15 +239,15 @@ namespace Hotshot.Player
         internal void LateTick()
         {
             if (!_ready) return;
-            if (!IsOwner) RemoteReconcile();   // match the owner's phase (PlayerRagdoll.Net.cs)
+            if (!IsServer) RemoteReconcile();   // match the server's phase (PlayerRagdoll.Net.cs)
 
             switch (_phase)
             {
                 case Phase.Down:
-                    if (IsOwner)
+                    if (IsServer)
                     {
                         CopyPhysicsToBones();   // the visible body shows the physics one
-                        OwnerSendPose();   // once per network tick (PlayerRagdoll.Pose.cs)
+                        ServerSendPose();       // once per network tick (PlayerRagdoll.Pose.cs)
                     }
                     else
                     {

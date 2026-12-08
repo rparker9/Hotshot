@@ -8,11 +8,11 @@ namespace Hotshot.Player
     /// <summary>
     /// The pose stream while down, separate from the phase (which stays a small reliable NetworkVariable).
     ///
-    /// Owner: once per network tick, an unreliable message to everyone else: the time it was taken (the owner's
-    /// own clock), which knockdown it belongs to, the pelvis in the world, and every other bone's local rotation
+    /// Server: once per network tick, an unreliable message to every client (the owner too): the time it was taken
+    /// (the server's own clock), which knockdown it belongs to, the pelvis in the world, and every other bone's local rotation
     /// packed into 4 bytes (smallest three). About 70 bytes a tick, against the ~200 a frame this used to send.
     ///
-    /// Other machines: snapshots go into a short buffer and are played back Pose Delay behind the newest one,
+    /// Clients: snapshots go into a short buffer and are played back Pose Delay behind the newest one,
     /// interpolating between the two around the playback time, the way NetworkTransform does it. The playback
     /// clock runs on our own frame time and is only nudged toward "newest minus delay", so it never needs the two
     /// machines' clocks to agree, and a late or lost message just means holding the last pose a moment longer.
@@ -20,13 +20,13 @@ namespace Hotshot.Player
     public sealed partial class PlayerRagdoll
     {
         [Header("Other players: pose playback")]
-        [Tooltip("How far (s) behind the owner's newest pose other machines show it. Enough to always have a pose " +
+        [Tooltip("How far (s) behind the server's newest pose clients show it. Enough to always have a pose " +
                  "on each side to interpolate between: about 3 network ticks.")]
         [Unit("s")][SerializeField, Min(0f)] private float poseDelay = 0.1f;
 
         public struct PoseSnapshot : INetworkSerializable
         {
-            public double Time;          // the owner's clock when taken
+            public double Time;          // the server's clock when taken
             public ushort Knockdowns;    // which knockdown it belongs to (older ones are ignored)
             public Vector3 PelvisPos;    // world
             public uint PelvisRot;       // packed
@@ -46,14 +46,14 @@ namespace Hotshot.Player
         }
 
         // ============================================================
-        // OWNER: SEND
+        // SERVER: SEND
         // ============================================================
 
         private int _lastSentTick = -1;
         private uint[] _sendBones;   // reused: the message is written out as soon as it's sent
 
-        /// <summary>Owner, every frame while down: send the pose as drawn, once per network tick (or now, if forced).</summary>
-        private void OwnerSendPose(bool force = false)
+        /// <summary>Server, every frame while down: send the pose as drawn, once per network tick (or now, if forced).</summary>
+        private void ServerSendPose(bool force = false)
         {
             int tick = NetworkManager.LocalTime.Tick;
             if (!force && tick == _lastSentTick) return;
@@ -71,15 +71,11 @@ namespace Hotshot.Player
             });
         }
 
-        [Rpc(SendTo.NotOwner, Delivery = RpcDelivery.Unreliable)]
-        private void PoseRpc(PoseSnapshot snapshot, RpcParams rpcParams = default)
-        {
-            if (IsServer && rpcParams.Receive.SenderClientId != OwnerClientId) return;   // only the owner's pose
-            ReceivePose(snapshot);
-        }
+        [Rpc(SendTo.NotServer, Delivery = RpcDelivery.Unreliable)]
+        private void PoseRpc(PoseSnapshot snapshot) => ReceivePose(snapshot);
 
         // ============================================================
-        // OTHER MACHINES: BUFFER AND PLAY BACK
+        // CLIENTS: BUFFER AND PLAY BACK
         // ============================================================
 
         private const int MaxBuffered = 16;
@@ -95,7 +91,7 @@ namespace Hotshot.Player
                 if (!_warnedBoneCount)
                 {
                     _warnedBoneCount = true;
-                    Debug.LogError($"[PlayerRagdoll] {name}: the owner's ragdoll has {snapshot.Bones?.Length ?? 0} bones, " +
+                    Debug.LogError($"[PlayerRagdoll] {name}: the server's ragdoll has {snapshot.Bones?.Length ?? 0} bones, " +
                                    $"this copy has {_bones.Length}. Same prefab on every machine? Pose ignored.", this);
                 }
                 return;
@@ -120,7 +116,7 @@ namespace Hotshot.Player
         /// <summary>Knockdown counters wrap; a is newer than b if it's at most half the range ahead.</summary>
         private static bool IsNewer(ushort a, ushort b) => (short)(a - b) > 0;
 
-        /// <summary>Other machines, on going down: show this knockdown's poses from the start.</summary>
+        /// <summary>Clients, on going down: show this knockdown's poses from the start.</summary>
         private void RemoteStartPose()
         {
             // Poses from an earlier knockdown are stale; this one's may already be here (they can beat the phase).
@@ -129,7 +125,7 @@ namespace Hotshot.Player
             RemoteFollowPose(0f);
         }
 
-        /// <summary>Other machines, every frame while down: show the buffered pose at the playback time.</summary>
+        /// <summary>Clients, every frame while down: show the buffered pose at the playback time.</summary>
         private void RemoteFollowPose(float dt)
         {
             if (_poses.Count == 0) return;   // nothing yet (late joiner, or the first message lost): hold

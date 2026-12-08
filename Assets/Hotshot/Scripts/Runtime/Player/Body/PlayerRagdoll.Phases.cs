@@ -8,7 +8,7 @@ namespace Hotshot.Player
     ///
     ///   Up ──knockdown──▶ Down ──settled──▶ GettingUp ──blend done──▶ Up
     ///                       ▲                    │
-    ///                       └──── knocked down again (other machines only: they can lag a whole get-up)
+    ///                       └──── knocked down again (not the server: others can lag a whole get-up)
     ///
     /// SetPhase runs the old phase's Exit, then the new phase's Enter. Everything a phase turns on or off (the
     /// motor, the Animator, the physics skeleton, the camera, the eyes) is in those two, never elsewhere, so a
@@ -30,7 +30,7 @@ namespace Hotshot.Player
             if (!IsAllowed(_phase, next))
             {
                 Debug.LogError($"[PlayerRagdoll] {name}: refused to go from {_phase} to {next} " +
-                               $"({(IsOwner ? "owner" : "other machine")}). That switch shouldn't happen.", this);
+                               $"({Role}). That switch shouldn't happen.", this);
                 return;
             }
 
@@ -47,7 +47,7 @@ namespace Hotshot.Player
             (Phase.Up, Phase.Down) => true,
             (Phase.Down, Phase.GettingUp) => true,
             (Phase.GettingUp, Phase.Up) => true,
-            (Phase.GettingUp, Phase.Down) => !IsOwner,   // the owner only goes down from Up
+            (Phase.GettingUp, Phase.Down) => !IsServer,   // the server only knocks down from Up
             _ => false,
         };
 
@@ -79,8 +79,9 @@ namespace Hotshot.Player
         }
 
         /// <summary>
-        /// The animation stops. Owner: the physics skeleton takes over from the pose the body has now, launched.
-        /// Others: the bones take the owner's pose (no physics here).
+        /// The animation stops. Server: the physics skeleton takes over from the pose the body has now, launched,
+        /// and the player drops what they carry. Others: the bones play back the server's pose. Owner: the
+        /// controller stops (the body moves the root now).
         /// </summary>
         private void EnterDown()
         {
@@ -88,13 +89,17 @@ namespace Hotshot.Player
 
             if (IsOwner)
             {
-                _player.Movement.ForgetPlatform();   // our own launch velocity replaces the deck's momentum
+                _player.Movement.ForgetPlatform();   // the knockdown's launch replaces the deck's momentum
                 _player.Motor.BaseVelocity = Vector3.zero;
                 _player.Motor.enabled = false;
+            }
 
+            if (IsServer)
+            {
                 PhysicsOnAt(_launch, _impactPoint, _push);
                 _downTime = _stillTime = 0f;
-                OwnerSetDown();
+                ServerSetDown();
+                if (_player.Interaction != null) _player.Interaction.ServerDrop();   // the load spills
             }
             else
             {
@@ -108,33 +113,40 @@ namespace Hotshot.Player
         /// </summary>
         private void EnterGettingUp()
         {
-            if (IsOwner) CopyPhysicsToBones();   // the very last physics pose
+            if (IsServer) CopyPhysicsToBones();   // the very last physics pose
             for (int i = 0; i < _bones.Length; i++) _fallenRot[i] = _bones[i].localRotation;
             _fallenPelvisPos = pelvis.position;
             _fallenPelvisRot = pelvis.rotation;
             PhysicsOff();
 
-            if (IsOwner)
+            // Where: the server decided; everyone else reads it from the synced phase.
+            Vector3 spot;
+            bool teleported;
+            if (IsServer)
             {
-                // Seated (the seat won the race): riding owns the motor and the position; leave them to it.
-                if (!_player.IsSeated)
-                {
-                    _player.Motor.enabled = true;
-                    _player.Motor.SetPosition(_getUpPos);   // usually a short step: the root followed the body
-                    _player.Motor.BaseVelocity = Vector3.zero;
-                    if (_snapGetUp) OwnerTeleportRoot(_getUpPos);   // far: others snap, not slide across the map
-                }
-                OwnerSetUp(_snapGetUp);
+                spot = _getUpPos;
+                teleported = _getUpTeleported;
+                _getUpTeleported = false;
+                ServerSetUp(spot, teleported);
+            }
+            else
+            {
+                spot = _state.Value.GetUpPos;
+                teleported = _state.Value.Teleported;
+            }
+
+            if (IsOwner && !_player.IsSeated)
+            {
+                _player.Motor.enabled = true;
+                _player.Motor.SetPosition(spot);   // usually a short step: the root followed the body
+                _player.Motor.BaseVelocity = Vector3.zero;
+                if (teleported) OwnerTeleportRoot(spot);   // far: others snap, not slide across the map
             }
 
             // The eyes are smoothed relative to the root; start them on the head, not easing in from it.
             if (_player.Sightline != null) _player.Sightline.SnapEyes();
             if (_animator != null) _animator.enabled = true;
-
-            // A teleport (owner: decided here; others: told by the synced phase) has nothing to blend from.
-            bool teleported = IsOwner ? _snapGetUp : _state.Value.Teleported;
-            _blend = teleported ? 1f : 0f;
-            _snapGetUp = false;
+            _blend = teleported ? 1f : 0f;   // a teleport has nothing to blend from
         }
 
         /// <summary>Back to normal. Nothing to switch: GettingUp already did it all.</summary>
@@ -150,7 +162,7 @@ namespace Hotshot.Player
             if (_animator != null) _animator.enabled = true;
             if (_phase == Phase.Down && IsOwner && _player.Camera != null) _player.Camera.ClearThirdPerson(cut: true);
             _phase = Phase.Up;
-            _snapGetUp = false;
+            _getUpTeleported = false;
             _poses.Clear();
         }
 
@@ -173,17 +185,20 @@ namespace Hotshot.Player
 
                 case Phase.Down:
                     Expect(!animatorOn, "the Animator off");
-                    // (Seated while down can briefly happen: a seat request that won the race. ForcedUp handles it.)
-                    if (owner)
+                    Expect(!_player.IsSeated, "not seated (the server refuses seats while down)");
+                    if (IsServer)
                     {
                         Expect(PhysicsOn, "the physics skeleton on");
                         Expect(AllPhysics(simulated: true), "every physics bone simulated, with its collider on");
-                        Expect(_player.Motor == null || !_player.Motor.enabled, "the character motor off");
-                        Expect(RootGap() < MaxRootGap, $"the root within {MaxRootGap} m of the body (it follows it)");
                     }
                     else
                     {
-                        Expect(!PhysicsOn, "the physics skeleton off (only the owner simulates)");
+                        Expect(!PhysicsOn, "the physics skeleton off (only the server simulates)");
+                    }
+                    if (owner)
+                    {
+                        Expect(_player.Motor == null || !_player.Motor.enabled, "the character motor off");
+                        Expect(RootGap() < MaxRootGap, $"the root within {MaxRootGap} m of the body (it follows it)");
                     }
                     break;
 
@@ -200,7 +215,7 @@ namespace Hotshot.Player
         {
             if (ok || !_reported.Add(rule)) return;
             _invariantErrors++;
-            Debug.LogError($"[PlayerRagdoll] {name} ({(IsOwner ? "owner" : "other machine")}): in {_phase} " +
+            Debug.LogError($"[PlayerRagdoll] {name} ({Role}): in {_phase} " +
                            $"(for {Time.time - _phaseStartTime:0.00}s) expected {rule}, and it isn't.", this);
         }
 

@@ -12,9 +12,9 @@ namespace Hotshot.Player
     /// the body, or the network moving it, can't disturb them. It's the usual structure for animated ragdolls,
     /// and the base for active (euphoria-style) ragdolls later, where the physics skeleton chases the animation.
     ///
-    /// Up: the physics skeleton is switched off (costs nothing). Down (owner only): it's put exactly on the
-    /// visible pose, switched on and launched; every frame the visible bones copy it. Other machines never switch
-    /// it on: they pose the visible bones from the network.
+    /// Up: the physics skeleton is switched off (costs nothing). Down (server only): it's put exactly on the
+    /// visible pose, switched on and launched; every frame the visible bones copy it. Clients never switch it on:
+    /// they pose the visible bones from the network.
     /// </summary>
     public sealed partial class PlayerRagdoll
     {
@@ -166,7 +166,7 @@ namespace Hotshot.Player
         }
 
         // ============================================================
-        // ON AND OFF (owner)
+        // ON AND OFF (server)
         // ============================================================
 
         /// <summary>
@@ -227,7 +227,7 @@ namespace Hotshot.Player
             if (_physRoot != null) _physRoot.gameObject.SetActive(false);
         }
 
-        /// <summary>Owner, every frame while down: the visible bones take the physics pose (pelvis placed, the rest turned).</summary>
+        /// <summary>Server, every frame while down: the visible bones take the physics pose (pelvis placed, the rest turned).</summary>
         private void CopyPhysicsToBones()
         {
             _bones[0].SetPositionAndRotation(_phys[0].transform.position, _phys[0].transform.rotation);

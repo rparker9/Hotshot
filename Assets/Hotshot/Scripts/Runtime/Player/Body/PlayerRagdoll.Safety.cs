@@ -4,13 +4,11 @@ using Hotshot.Core;
 namespace Hotshot.Player
 {
     /// <summary>
-    /// Ground queries, and keeping the ragdoll out of trouble:
+    /// Ground queries, and keeping the ragdoll out of trouble (all decided on the server, which simulates it):
     ///   - getting up only where the standing capsule fits (pushed out of walls and vehicles, or a nearby free
-    ///     spot, or failing that the last place you stood safely);
-    ///   - falling out of the world (below Kill Height): an error, and up at the last safe place at once;
-    ///   - seated while down (the server seated us before it heard about the knockdown): up at once, the seat
-    ///     wins;
-    ///   - the server drops what you're carrying when you're knocked down.
+    ///     spot, or failing that the last place they stood safely, as a teleport);
+    ///   - falling out of the world (below Kill Height): an error, and up at the last safe place at once.
+    /// Being seated while down can't happen: the server refuses seats (every request) while a player is down.
     /// </summary>
     public sealed partial class PlayerRagdoll
     {
@@ -21,44 +19,39 @@ namespace Hotshot.Player
         [Tooltip("How far (m) to look around for room to stand when the get-up spot is blocked.")]
         [Unit("m")][SerializeField, Min(0.1f)] private float standSearchRadius = 1.5f;
 
-        private Vector3 _lastSafePos;        // owner: last place we stood on solid, unmoving ground
-        private bool _snapGetUp;             // owner: the next get-up skips the blend (a teleport)
+        private Vector3 _lastSafePos;        // server: last place they stood on solid, unmoving ground
 
         // ============================================================
-        // OWNER: CHECKS
+        // SERVER: CHECKS
         // ============================================================
 
-        /// <summary>OWNER, every physics step while up: remember where we last stood safely.</summary>
+        /// <summary>SERVER, every physics step while up: remember where they last stood safely.</summary>
         private void RememberSafePlace()
         {
-            var motor = _player.Motor;
-            if (motor == null || !_player.Movement.IsActive || _player.Movement.Platform != null) return;
-            if (motor.GroundingStatus.IsStableOnGround) _lastSafePos = transform.position;
+            if (_player.IsSeated || StandingOn != null) return;   // a moving vehicle isn't a safe place
+            if (IsOwner)
+            {
+                var motor = _player.Motor;   // the host's own player: the controller knows
+                if (motor != null && _player.Movement.IsActive && motor.GroundingStatus.IsStableOnGround)
+                    _lastSafePos = transform.position;
+                return;
+            }
+            // Someone else's player: their feet are on the ground if there's ground right under them.
+            Vector3 feet = transform.position;
+            if (TryGroundUnder(feet + Vector3.up * 0.3f, out Vector3 ground) && feet.y - ground.y < 0.15f)
+                _lastSafePos = feet;
         }
 
-        /// <summary>OWNER, every physics step while down: true if something forced us up (and did it).</summary>
-        private bool ForcedUp()
+        /// <summary>SERVER, every physics step while down: true if the body fell out of the world (and got them up).</summary>
+        private bool OutOfWorld()
         {
-            if (_player.IsSeated)
-            {
-                Debug.LogWarning($"[PlayerRagdoll] {name}: seated while down (the server seated us before it heard " +
-                                 "about the knockdown). Up at once; the seat wins.", this);
-                _getUpPos = transform.position;
-                _snapGetUp = true;
-                SetPhase(Phase.GettingUp);
-                return true;
-            }
-
-            if (PhysPelvis.position.y < killHeight || float.IsNaN(PhysPelvis.position.y))
-            {
-                Debug.LogError($"[PlayerRagdoll] {name}: the body fell out of the world (below {killHeight} m). " +
-                               $"Up at the last safe place, {_lastSafePos}.", this);
-                _getUpPos = _lastSafePos;
-                _snapGetUp = true;
-                SetPhase(Phase.GettingUp);
-                return true;
-            }
-            return false;
+            if (!(PhysPelvis.position.y < killHeight) && !float.IsNaN(PhysPelvis.position.y)) return false;
+            Debug.LogError($"[PlayerRagdoll] {name}: the body fell out of the world (below {killHeight} m). " +
+                           $"Up at the last safe place, {_lastSafePos}.", this);
+            _getUpPos = _lastSafePos;
+            _getUpTeleported = true;
+            SetPhase(Phase.GettingUp);
+            return true;
         }
 
         // ============================================================
@@ -75,14 +68,14 @@ namespace Hotshot.Player
 
         private static readonly RaycastHit[] GroundHits = new RaycastHit[8];
 
-        /// <summary>The ground under a point (what we could stand on, not us), or a standing hip height below it.</summary>
-        private Vector3 GroundUnder(Vector3 point)
+        /// <summary>The ground under a point (what we could stand on, not us), within 3 m.</summary>
+        private bool TryGroundUnder(Vector3 point, out Vector3 ground)
         {
             const float above = 0.5f, reach = 3f;
             int count = Physics.RaycastNonAlloc(point + Vector3.up * above, Vector3.down, GroundHits, above + reach,
                                                 StandableLayers, QueryTriggerInteraction.Ignore);
             float best = float.MaxValue;
-            Vector3 ground = point + Vector3.down * _hipHeight;
+            ground = point;
             for (int i = 0; i < count; i++)
             {
                 if (IsOurs(GroundHits[i].collider)) continue;
@@ -92,11 +85,15 @@ namespace Hotshot.Player
                     ground = GroundHits[i].point;
                 }
             }
-            return ground;
+            return best < float.MaxValue;
         }
 
+        /// <summary>The ground under a point, or a standing hip height below it if there's none.</summary>
+        private Vector3 GroundUnder(Vector3 point) =>
+            TryGroundUnder(point, out Vector3 ground) ? ground : point + Vector3.down * _hipHeight;
+
         // ============================================================
-        // OWNER: ROOM TO STAND
+        // SERVER: ROOM TO STAND
         // ============================================================
 
         private static readonly Collider[] StandOverlaps = new Collider[16];
