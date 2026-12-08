@@ -110,6 +110,7 @@ namespace Hotshot.Player
         {
             locker = null;
             if (rpcParams.Receive.SenderClientId != OwnerClientId) return false;
+            if (TryGetComponent(out PlayerRoot player) && player.ServerRefuseWhileDown("the gun locker")) return false;
             if (!lockerRef.TryGet(out locker) || locker == null) return false;
             return locker.InReach(transform.position);
         }

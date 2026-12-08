@@ -19,6 +19,7 @@ namespace Hotshot.Player
         [Rpc(SendTo.Server)]
         private void PrimaryActionServerRpc(NetworkBehaviourReference targetRef)
         {
+            if (_player.ServerRefuseWhileDown("using something")) return;
             if (targetRef.TryGet(out Interactable target))
             {
                 string refused = !IsUsable(target) ? "not usable (hands full?)" : ServerWhyCantReach(target);
@@ -38,6 +39,7 @@ namespace Hotshot.Player
         [Rpc(SendTo.Server)]
         private void ThrowServerRpc()
         {
+            if (_player.ServerRefuseWhileDown("a throw")) return;
             if (!ServerTryGetHeld(out Pickup held)) return;
 
             held.ServerThrow(OwnerClientId, _player.AimDirection.normalized * throwImpulse);

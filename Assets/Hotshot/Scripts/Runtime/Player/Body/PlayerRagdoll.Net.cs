@@ -1,5 +1,6 @@
 using System;
 using Unity.Netcode;
+using Unity.Netcode.Components;
 using UnityEngine;
 
 namespace Hotshot.Player
@@ -85,6 +86,29 @@ namespace Hotshot.Player
 
         /// <summary>Owner: up again.</summary>
         private void OwnerSetUp() => _state.Value = new RagdollState { Down = false, Knockdowns = _knockdowns };
+
+        /// <summary>Owner: the root jumped far (getting up somewhere else): others snap there instead of sliding.</summary>
+        private void OwnerTeleportRoot(Vector3 position)
+        {
+            if (TryGetComponent(out NetworkTransform netTransform) && netTransform.IsSpawned)
+                netTransform.Teleport(position, transform.rotation, transform.localScale);
+            else
+                Debug.LogError($"[PlayerRagdoll] {name}: no spawned NetworkTransform to teleport; others will see the " +
+                               "player slide to the get-up spot.", this);
+        }
+
+        // ---- Server ----
+
+        /// <summary>The owner's latest word: knocked down. What the server checks requests against.</summary>
+        public bool IsDownSynced => _ready && _state.Value.Down;
+
+        /// <summary>SERVER: a new knockdown drops whatever the player is carrying.</summary>
+        private void ServerOnStateChanged(RagdollState previous, RagdollState current)
+        {
+            // By the counter, so a knockdown and get-up arriving together still count.
+            if (current.Knockdowns == previous.Knockdowns) return;
+            if (_player.Interaction != null) _player.Interaction.ServerDrop();
+        }
 
         // ---- Other machines ----
 

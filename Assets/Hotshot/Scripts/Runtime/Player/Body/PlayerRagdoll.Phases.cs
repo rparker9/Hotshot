@@ -117,16 +117,22 @@ namespace Hotshot.Player
 
             if (IsOwner)
             {
-                _player.Motor.enabled = true;
-                _player.Motor.SetPosition(_getUpPos);   // a short step: the root has been following the body
-                _player.Motor.BaseVelocity = Vector3.zero;
+                // Seated (the seat won the race): riding owns the motor and the position; leave them to it.
+                if (!_player.IsSeated)
+                {
+                    _player.Motor.enabled = true;
+                    _player.Motor.SetPosition(_getUpPos);   // usually a short step: the root followed the body
+                    _player.Motor.BaseVelocity = Vector3.zero;
+                    if (_snapGetUp) OwnerTeleportRoot(_getUpPos);   // far: others snap, not slide across the map
+                }
                 OwnerSetUp();
             }
 
             // The eyes are smoothed relative to the root; start them on the head, not easing in from it.
             if (_player.Sightline != null) _player.Sightline.SnapEyes();
             if (_animator != null) _animator.enabled = true;
-            _blend = 0f;
+            _blend = _snapGetUp ? 1f : 0f;   // a teleport has nothing to blend from
+            _snapGetUp = false;
         }
 
         /// <summary>Back to normal. Nothing to switch: GettingUp already did it all.</summary>
@@ -169,7 +175,8 @@ namespace Hotshot.Player
                 case Phase.GettingUp:
                     Expect(animatorOn, "the Animator on");
                     Expect(!PhysicsOn, "the physics skeleton off");
-                    if (owner) Expect(_player.Motor == null || _player.Motor.enabled, "the character motor on");
+                    if (owner && !_player.IsSeated)
+                        Expect(_player.Motor == null || _player.Motor.enabled, "the character motor on");
                     break;
             }
         }

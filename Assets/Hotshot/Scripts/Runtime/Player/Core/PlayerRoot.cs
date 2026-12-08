@@ -220,6 +220,22 @@ namespace Hotshot.Player
         }
 
         // ============================================================
+        // KNOCKED DOWN (the owner decides; the server refuses requests while it lasts)
+        // ============================================================
+
+        /// <summary>
+        /// SERVER: true, with a warning, if this player is knocked down (ragdoll), so a request from them should
+        /// be refused. The owner's input is already blocked while down; this catches requests sent just before
+        /// (still in flight) and anything that slips past.
+        /// </summary>
+        public bool ServerRefuseWhileDown(string request)
+        {
+            if (Ragdoll == null || !Ragdoll.IsDownSynced) return false;
+            Debug.LogWarning($"[PlayerRoot] SERVER refused {request} from {name} (client {OwnerClientId}): knocked down.", this);
+            return true;
+        }
+
+        // ============================================================
         // SEAT (server writes; every machine reads)
         // ============================================================
 

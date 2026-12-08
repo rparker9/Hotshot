@@ -166,7 +166,9 @@ namespace Hotshot.Player
         {
             if (!_ready) return;
             if (IsOwner && _player.Movement != null) _player.Movement.Landed += OnLanded;
+            if (IsOwner) _lastSafePos = transform.position;
             if (!IsOwner) _knockdowns = _state.Value.Knockdowns;   // knockdowns before we joined aren't "missed"
+            if (IsServer) _state.OnValueChanged += ServerOnStateChanged;
             // A late joiner whose player is already down catches up in the first LateTick (RemoteReconcile).
         }
 
@@ -174,6 +176,7 @@ namespace Hotshot.Player
         {
             if (!_ready) return;
             if (IsOwner && _player.Movement != null) _player.Movement.Landed -= OnLanded;
+            if (IsServer) _state.OnValueChanged -= ServerOnStateChanged;
             PhysicsOff();   // leaving while down: no physics body left tumbling in the world
         }
 
@@ -205,12 +208,14 @@ namespace Hotshot.Player
                     }
                     if (_player.Movement != null && _player.Movement.IsActive && !_player.IsSeated)
                     {
+                        RememberSafePlace();
                         CheckVehicleHit();
                         CheckThrownFromDeck();
                     }
                     break;
 
                 case Phase.Down:
+                    if (ForcedUp()) break;   // seated, or out of the world (PlayerRagdoll.Safety.cs)
                     FollowBody();
                     _downTime += dt;
                     _stillTime = PhysPelvis.linearVelocity.magnitude < settleSpeed ? _stillTime + dt : 0f;
@@ -337,10 +342,25 @@ namespace Hotshot.Player
             SetPhase(Phase.Down);
         }
 
-        /// <summary>OWNER: put the controller back at the pelvis, on the ground, and start blending back.</summary>
+        /// <summary>
+        /// OWNER: put the controller back at the pelvis, on the ground, where it has room to stand (pushed out of
+        /// walls and vehicles, or a free spot nearby), and start blending back. No room anywhere near: the last
+        /// place we stood safely.
+        /// </summary>
         private void OwnerGetUp()
         {
-            _getUpPos = GroundUnder(PhysPelvis.position);
+            Vector3 spot = GroundUnder(PhysPelvis.position);
+            if (FindStandingSpot(spot, out Vector3 free))
+            {
+                _getUpPos = free;
+            }
+            else
+            {
+                Debug.LogWarning($"[PlayerRagdoll] {name}: no room to stand up near {spot}. Up at the last safe " +
+                                 $"place, {_lastSafePos}.", this);
+                _getUpPos = _lastSafePos;
+                _snapGetUp = true;
+            }
             SetPhase(Phase.GettingUp);
         }
 
