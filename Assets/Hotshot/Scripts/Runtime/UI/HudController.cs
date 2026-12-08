@@ -9,6 +9,7 @@ using Hotshot.Combat;
 using Hotshot.Interaction;
 using Hotshot.Player;
 using Unity.Netcode;
+using Hotshot.Characters;
 
 namespace Hotshot.UI
 {
@@ -327,7 +328,7 @@ namespace Hotshot.UI
         // ============================================================
 
         /// <summary>
-        /// Once the player's input exists (PlayerInputRouter creates it when PlayerRoot switches it on, which
+        /// Once the player's input exists (PlayerInputRouter creates it when CharacterRoot switches it on, which
         /// can happen after LocalPlayer fires), look up which key each action is bound to.
         /// </summary>
         private void ResolveKeys()

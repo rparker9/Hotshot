@@ -1,0 +1,29 @@
+{
+    "name": "Hotshot.Characters",
+    "rootNamespace": "Hotshot.Characters",
+    "references": [
+        "Hotshot.Core",
+        "Hotshot.Audio",
+        "Hotshot.World",
+        "Hotshot.Interaction",
+        "Hotshot.Combat",
+        "Hotshot.Vehicles",
+        "Hotshot.Input",
+        "KinematicCharacterController",
+        "Unity.Netcode.Runtime",
+        "Unity.Collections",
+        "Unity.InputSystem",
+        "Unity.Animation.Rigging",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -4,6 +4,7 @@ using UnityEngine.InputSystem;
 using Hotshot.Combat;
 using Hotshot.Core;
 using Hotshot.Player;
+using Hotshot.Characters;
 
 namespace Hotshot.UI
 {
