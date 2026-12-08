@@ -870,23 +870,30 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Hotshot.Player::Hotshot.Player.PlayerRagdoll
   ShowTopMostFoldoutHeaderGroup: 1
-  poseFollow: 20
-  arriveDistance: 0.3
-  maxHoldWait: 1
-  pelvis: {fileID: 749512405199051608}
-  ragdollLayer: Ragdoll
+  debugKnockdownKey: 97
+  debugLaunchSpeed: 5
+  debugLift: 3
+  poseDelay: 0.1
+  killHeight: -100
+  standSearchRadius: 1.5
   vehicleHitSpeed: 6
   hitCarry: 0.9
   hitPushAway: 3
   hitLift: 2
   hitLiftPerSpeed: 0.15
   hitReach: 0.3
-  throwSpeedDrop: 6
+  throwSpeedDrop: 2
   throwWindow: 0.3
   throwLift: 1.5
   fallSpeed: 14
-  minDownTime: 1
-  maxDownTime: 4
+  pelvis: {fileID: 749512405199051608}
+  ragdollLayer: Ragdoll
+  tumblePerSpeed: 0.35
+  maxTumble: 12
+  flailPerSpeed: 0.2
+  flailSpin: 6
+  minDownTime: 2
+  maxDownTime: 5
   settleSpeed: 0.4
   settleTime: 0.5
   blendTime: 0.3

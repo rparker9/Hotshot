@@ -1,0 +1,22 @@
+{
+    "name": "Hotshot.Npc",
+    "rootNamespace": "Hotshot.Npc",
+    "references": [
+        "Hotshot.Characters",
+        "Hotshot.Core",
+        "Hotshot.Combat",
+        "Hotshot.Vehicles",
+        "KinematicCharacterController",
+        "Unity.Netcode.Runtime",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -15,14 +15,14 @@ RenderSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 10
   m_Fog: 1
-  m_FogColor: {r: 0.4916678, g: 0.528339, b: 0.60000825, a: 1}
+  m_FogColor: {r: 0.4899983, g: 0.5449958, b: 0.629995, a: 1}
   m_FogMode: 3
-  m_FogDensity: 0.0025507247
+  m_FogDensity: 0.002547452
   m_LinearFogStart: 0
   m_LinearFogEnd: 300
-  m_AmbientSkyColor: {r: 0.3783363, g: 0.42333972, b: 0.5200082, a: 1}
-  m_AmbientEquatorColor: {r: 0.32333425, g: 0.3283377, b: 0.3566726, a: 1}
-  m_AmbientGroundColor: {r: 0.10333425, g: 0.090834595, b: 0.07333425, a: 1}
+  m_AmbientSkyColor: {r: 0.36666107, g: 0.42332548, b: 0.5233238, a: 1}
+  m_AmbientEquatorColor: {r: 0.3149975, g: 0.32999498, b: 0.3633272, a: 1}
+  m_AmbientGroundColor: {r: 0.101665266, g: 0.09166527, b: 0.07416569, a: 1}
   m_AmbientIntensity: 1
   m_AmbientMode: 1
   m_SubtractiveShadowColor: {r: 0.42, g: 0.478, b: 0.627, a: 1}
@@ -94,7 +94,7 @@ LightmapSettings:
     m_TrainingDataDestination: TrainingData
     m_LightProbeSampleCountMultiplier: 4
   m_LightingDataAsset: {fileID: 20201, guid: 0000000000000000f000000000000000, type: 0}
-  m_LightingSettings: {fileID: 0}
+  m_LightingSettings: {fileID: 4890085278179872738, guid: fd5bce86d354f1d46a4641f450922224, type: 2}
 --- !u!196 &4
 NavMeshSettings:
   serializedVersion: 2
@@ -2043,8 +2043,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 1
-  m_Color: {r: 1, g: 0.9283388, b: 0.8388703, a: 1}
-  m_Intensity: 1.7431699
+  m_Color: {r: 1, g: 0.9371002, b: 0.85420036, a: 1}
+  m_Intensity: 1.74317
   m_Range: 10
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -2106,7 +2106,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 987138978}
   serializedVersion: 2
-  m_LocalRotation: {x: -0.4304594, y: 0.27059802, z: -0.6532815, w: -0.5609855}
+  m_LocalRotation: {x: -0.27059805, y: 0.43045932, z: -0.56098557, w: -0.6532815}
   m_LocalPosition: {x: 0, y: 3, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -2258,7 +2258,7 @@ MonoBehaviour:
   m_IsGlobal: 1
   priority: 0
   blendDistance: 0
-  weight: 0
+  weight: 1
   sharedProfile: {fileID: 11400000, guid: ab09877e2e707104187f6f83e2f62510, type: 2}
 --- !u!4 &1423914383
 Transform:
@@ -3279,15 +3279,15 @@ MonoBehaviour:
   profile: {fileID: 11400000, guid: 88cddf7313c174843b2b4280dd01d815, type: 2}
   skyLight: {fileID: 987138979}
   skybox: {fileID: 10304, guid: 0000000000000000f000000000000000, type: 0}
-  nightVolume: {fileID: 1423914382}
-  startHour: 13
+  nightVolume: {fileID: 0}
+  startHour: 11
   dayLength: 30
   paused: 1
   sunrise: 90
   pathTilt: 30
   moonDelay: 6
   hideBeyond: 0
-  previewHour: 13
+  previewHour: 11
 --- !u!1001 &2130945465
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -3307,6 +3307,10 @@ PrefabInstance:
     - target: {fileID: 4843782345793961611, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
       propertyPath: GlobalObjectIdHash
       value: 76147973
+      objectReference: {fileID: 0}
+    - target: {fileID: 6404603682553508203, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
+      propertyPath: m_Intensity
+      value: 10
       objectReference: {fileID: 0}
     - target: {fileID: 8621051122680501763, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
       propertyPath: m_LocalPosition.x
@@ -3347,6 +3351,10 @@ PrefabInstance:
     - target: {fileID: 8621051122680501763, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9150974617943321780, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
+      propertyPath: m_Intensity
+      value: 10
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
