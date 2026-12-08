@@ -34,8 +34,7 @@ namespace Hotshot.Player
                 return;
             }
 
-            Phase previous = _phase;
-            Exit(previous, next);
+            Exit(_phase);
             _phase = next;
             _phaseFrame = Time.frameCount;
             _phaseStartTime = Time.time;
@@ -56,7 +55,7 @@ namespace Hotshot.Player
         // EXIT
         // ============================================================
 
-        private void Exit(Phase phase, Phase next)
+        private void Exit(Phase phase)
         {
             if (phase == Phase.Down)
             {
@@ -125,25 +124,41 @@ namespace Hotshot.Player
                     _player.Motor.BaseVelocity = Vector3.zero;
                     if (_snapGetUp) OwnerTeleportRoot(_getUpPos);   // far: others snap, not slide across the map
                 }
-                OwnerSetUp();
+                OwnerSetUp(_snapGetUp);
             }
 
             // The eyes are smoothed relative to the root; start them on the head, not easing in from it.
             if (_player.Sightline != null) _player.Sightline.SnapEyes();
             if (_animator != null) _animator.enabled = true;
-            _blend = _snapGetUp ? 1f : 0f;   // a teleport has nothing to blend from
+
+            // A teleport (owner: decided here; others: told by the synced phase) has nothing to blend from.
+            bool teleported = IsOwner ? _snapGetUp : _state.Value.Teleported;
+            _blend = teleported ? 1f : 0f;
             _snapGetUp = false;
         }
 
         /// <summary>Back to normal. Nothing to switch: GettingUp already did it all.</summary>
         private void EnterUp() { }
 
+        /// <summary>
+        /// Straight to Up from anything, skipping the rules: for leaving the network (despawn), so nothing is left
+        /// tumbling and the body is whole if the object is ever reused. Not a get-up: no blend, nothing synced.
+        /// </summary>
+        private void ResetToUp()
+        {
+            PhysicsOff();
+            if (_animator != null) _animator.enabled = true;
+            if (_phase == Phase.Down && IsOwner && _player.Camera != null) _player.Camera.ClearThirdPerson(cut: true);
+            _phase = Phase.Up;
+            _snapGetUp = false;
+            _poses.Clear();
+        }
+
         // ============================================================
         // INVARIANTS (editor and development builds)
         // ============================================================
 
         /// <summary>Every frame: is the body really in the state its phase says? Logs each broken rule once per phase.</summary>
-        [System.Diagnostics.Conditional("UNITY_EDITOR"), System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
         private void CheckInvariants()
         {
             bool animatorOn = _animator == null || _animator.enabled;
@@ -158,7 +173,7 @@ namespace Hotshot.Player
 
                 case Phase.Down:
                     Expect(!animatorOn, "the Animator off");
-                    Expect(!_player.IsSeated, "not seated");
+                    // (Seated while down can briefly happen: a seat request that won the race. ForcedUp handles it.)
                     if (owner)
                     {
                         Expect(PhysicsOn, "the physics skeleton on");

@@ -50,6 +50,7 @@ namespace Hotshot.Player
         // ============================================================
 
         private int _lastSentTick = -1;
+        private uint[] _sendBones;   // reused: the message is written out as soon as it's sent
 
         /// <summary>Owner, every frame while down: send the pose as drawn, once per network tick (or now, if forced).</summary>
         private void OwnerSendPose(bool force = false)
@@ -58,15 +59,15 @@ namespace Hotshot.Player
             if (!force && tick == _lastSentTick) return;
             _lastSentTick = tick;
 
-            var bones = new uint[_bones.Length];
-            for (int i = 1; i < _bones.Length; i++) bones[i] = PackRotation(_bones[i].localRotation);
+            _sendBones ??= new uint[_bones.Length];
+            for (int i = 1; i < _bones.Length; i++) _sendBones[i] = PackRotation(_bones[i].localRotation);
             PoseRpc(new PoseSnapshot
             {
                 Time = NetworkManager.LocalTime.Time,
                 Knockdowns = _knockdowns,
                 PelvisPos = pelvis.position,
                 PelvisRot = PackRotation(pelvis.rotation),
-                Bones = bones,
+                Bones = _sendBones,
             });
         }
 
@@ -85,8 +86,6 @@ namespace Hotshot.Player
         private readonly List<PoseSnapshot> _poses = new();
         private double _playTime;
         private bool _playing;
-        private Vector3 _shownPelvisPos;               // what we show, in the world: kept here, because the root
-        private Quaternion _shownPelvisRot = Quaternion.identity;   // (and so the bone) moves under it every frame
 
         private void ReceivePose(in PoseSnapshot snapshot)
         {
@@ -102,9 +101,10 @@ namespace Hotshot.Player
                 return;
             }
 
-            // A new knockdown: the old one's poses are no use.
+            // From an older knockdown (a late straggler): no use. From a newer one: the old poses are no use.
             if (_poses.Count > 0 && _poses[^1].Knockdowns != snapshot.Knockdowns)
             {
+                if (!IsNewer(snapshot.Knockdowns, _poses[^1].Knockdowns)) return;
                 _poses.Clear();
                 _playing = false;
             }
@@ -117,11 +117,12 @@ namespace Hotshot.Player
             if (_poses.Count > MaxBuffered) _poses.RemoveAt(0);
         }
 
-        /// <summary>Other machines, on going down: start from the pose the body has now.</summary>
+        /// <summary>Knockdown counters wrap; a is newer than b if it's at most half the range ahead.</summary>
+        private static bool IsNewer(ushort a, ushort b) => (short)(a - b) > 0;
+
+        /// <summary>Other machines, on going down: show this knockdown's poses from the start.</summary>
         private void RemoteStartPose()
         {
-            _shownPelvisPos = pelvis.position;
-            _shownPelvisRot = pelvis.rotation;
             // Poses from an earlier knockdown are stale; this one's may already be here (they can beat the phase).
             _poses.RemoveAll(p => p.Knockdowns != _state.Value.Knockdowns);
             _playing = false;
@@ -163,9 +164,9 @@ namespace Hotshot.Player
         {
             for (int i = 1; i < _bones.Length; i++)   // 0 is the pelvis, placed below
                 _bones[i].localRotation = Quaternion.Slerp(UnpackRotation(from.Bones[i]), UnpackRotation(to.Bones[i]), t);
-            _shownPelvisPos = Vector3.Lerp(from.PelvisPos, to.PelvisPos, t);
-            _shownPelvisRot = Quaternion.Slerp(UnpackRotation(from.PelvisRot), UnpackRotation(to.PelvisRot), t);
-            pelvis.SetPositionAndRotation(_shownPelvisPos, _shownPelvisRot);
+            // Set in the world every frame: the root (and so the bone's parent) moves under it with the network.
+            pelvis.SetPositionAndRotation(Vector3.Lerp(from.PelvisPos, to.PelvisPos, t),
+                                          Quaternion.Slerp(UnpackRotation(from.PelvisRot), UnpackRotation(to.PelvisRot), t));
         }
 
         /// <summary>For the readout: snapshots waiting, and how far behind the newest we're showing (s).</summary>

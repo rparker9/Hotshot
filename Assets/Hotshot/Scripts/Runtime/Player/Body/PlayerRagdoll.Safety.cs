@@ -4,7 +4,7 @@ using Hotshot.Core;
 namespace Hotshot.Player
 {
     /// <summary>
-    /// Keeping the ragdoll out of trouble:
+    /// Ground queries, and keeping the ragdoll out of trouble:
     ///   - getting up only where the standing capsule fits (pushed out of walls and vehicles, or a nearby free
     ///     spot, or failing that the last place you stood safely);
     ///   - falling out of the world (below Kill Height): an error, and up at the last safe place at once;
@@ -59,6 +59,40 @@ namespace Hotshot.Player
                 return true;
             }
             return false;
+        }
+
+        // ============================================================
+        // GROUND
+        // ============================================================
+
+        /// <summary>What the character can stand on and bump into (the controller's own layers).</summary>
+        private LayerMask StandableLayers =>
+            _player.Motor != null ? _player.Motor.CollidableLayers : (LayerMask)Physics.DefaultRaycastLayers;
+
+        /// <summary>Our own colliders: the player's, and the physics skeleton's.</summary>
+        private bool IsOurs(Collider c) =>
+            c.transform.IsChildOf(transform) || (_physRoot != null && c.transform.IsChildOf(_physRoot));
+
+        private static readonly RaycastHit[] GroundHits = new RaycastHit[8];
+
+        /// <summary>The ground under a point (what we could stand on, not us), or a standing hip height below it.</summary>
+        private Vector3 GroundUnder(Vector3 point)
+        {
+            const float above = 0.5f, reach = 3f;
+            int count = Physics.RaycastNonAlloc(point + Vector3.up * above, Vector3.down, GroundHits, above + reach,
+                                                StandableLayers, QueryTriggerInteraction.Ignore);
+            float best = float.MaxValue;
+            Vector3 ground = point + Vector3.down * _hipHeight;
+            for (int i = 0; i < count; i++)
+            {
+                if (IsOurs(GroundHits[i].collider)) continue;
+                if (GroundHits[i].distance < best)
+                {
+                    best = GroundHits[i].distance;
+                    ground = GroundHits[i].point;
+                }
+            }
+            return ground;
         }
 
         // ============================================================
@@ -130,14 +164,10 @@ namespace Hotshot.Player
             Vector3 delta = to - from;
             float distance = delta.magnitude;
             if (distance < 0.01f) return true;
-            int count = Physics.RaycastNonAlloc(from + lift, delta / distance, GroundHits, distance, motor.CollidableLayers,
+            int count = Physics.RaycastNonAlloc(from + lift, delta / distance, GroundHits, distance, StandableLayers,
                                                 QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
-            {
-                Transform t = GroundHits[i].collider.transform;
-                if (t.IsChildOf(transform) || (_physRoot != null && t.IsChildOf(_physRoot))) continue;   // us
-                return false;
-            }
+                if (!IsOurs(GroundHits[i].collider)) return false;
             return true;
         }
 
@@ -152,15 +182,11 @@ namespace Hotshot.Player
             float radius = capsule.radius * 0.95f;
             Vector3 bottom = spot + Vector3.up * (capsule.radius + 0.05f);
             Vector3 top = spot + Vector3.up * Mathf.Max(capsule.radius + 0.05f, capsule.height - capsule.radius);
-            int count = Physics.OverlapCapsuleNonAlloc(bottom, top, radius, StandOverlaps, motor.CollidableLayers,
+            int count = Physics.OverlapCapsuleNonAlloc(bottom, top, radius, StandOverlaps, StandableLayers,
                                                        QueryTriggerInteraction.Ignore);
             int kept = 0;
             for (int i = 0; i < count; i++)
-            {
-                Transform t = StandOverlaps[i].transform;
-                if (t.IsChildOf(transform) || (_physRoot != null && t.IsChildOf(_physRoot))) continue;   // us
-                StandOverlaps[kept++] = StandOverlaps[i];
-            }
+                if (!IsOurs(StandOverlaps[i])) StandOverlaps[kept++] = StandOverlaps[i];
             return kept;
         }
     }

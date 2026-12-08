@@ -25,16 +25,18 @@ namespace Hotshot.Player
         {
             public bool Down;
             public ushort Knockdowns;        // how many times the owner has gone down (wraps; only compared)
+            public bool Teleported;          // up again somewhere else (no room, out of the world): don't blend
 
             public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
             {
                 serializer.SerializeValue(ref Down);
                 serializer.SerializeValue(ref Knockdowns);
+                serializer.SerializeValue(ref Teleported);
             }
 
-            public bool Equals(RagdollState o) => Down == o.Down && Knockdowns == o.Knockdowns;
+            public bool Equals(RagdollState o) => Down == o.Down && Knockdowns == o.Knockdowns && Teleported == o.Teleported;
             public override bool Equals(object obj) => obj is RagdollState o && Equals(o);
-            public override int GetHashCode() => HashCode.Combine(Down, Knockdowns);
+            public override int GetHashCode() => HashCode.Combine(Down, Knockdowns, Teleported);
         }
 
         private readonly NetworkVariable<RagdollState> _state =
@@ -56,8 +58,9 @@ namespace Hotshot.Player
             OwnerSendPose(force: true);
         }
 
-        /// <summary>Owner: up again.</summary>
-        private void OwnerSetUp() => _state.Value = new RagdollState { Down = false, Knockdowns = _knockdowns };
+        /// <summary>Owner: up again (teleported: somewhere else, so others snap instead of blending).</summary>
+        private void OwnerSetUp(bool teleported) =>
+            _state.Value = new RagdollState { Down = false, Knockdowns = _knockdowns, Teleported = teleported };
 
         /// <summary>Owner: the root jumped far (getting up somewhere else): others snap there instead of sliding.</summary>
         private void OwnerTeleportRoot(Vector3 position)

@@ -1,42 +1,32 @@
-using KinematicCharacterController;
 using UnityEngine;
 using Hotshot.Core;
-using Hotshot.Vehicles;
 
 namespace Hotshot.Player
 {
     /// <summary>
-    /// Knocks the player down as a ragdoll, then stands them back up. EXPERIMENTAL (proto/ragdoll).
+    /// Knocks the player down as a ragdoll, then stands them back up.
     ///
-    /// Up (normally): the bone rigidbodies made by Unity's Ragdoll Wizard are kinematic with their colliders off, so
-    /// they cost nearly nothing and touch nothing. The animation drives the body as usual.
+    /// Phases (PlayerRagdoll.Phases.cs, the only place that switches them):
+    ///   Up        - normal: the Animator drives the body; the physics skeleton is off.
+    ///   Down      - limp: the owner simulates the physics skeleton and the visible bones copy it; other machines
+    ///               play back the owner's pose. No input but looking; your camera orbits the body.
+    ///   GettingUp - the controller is back and the bones blend from where they fell into the animation.
     ///
-    /// Knocked down (the owner decides, from three triggers checked every physics step):
-    ///   - hit by a vehicle moving faster than Vehicle Hit Speed (its speed comes from its synced state, so every
-    ///     machine agrees how hard it was): launched with the vehicle's velocity, pushed away and up;
-    ///   - thrown from a deck: the truck you're riding loses Throw Speed Drop within Throw Window (a hard crash):
-    ///     you keep the speed it had;
-    ///   - a fall landing faster than Fall Speed.
-    /// The character controller and Animator stop, the bones go limp with the launch velocity, and your camera
-    /// orbits the body. Only the owner simulates it: other machines show the owner's bone pose (synced each network
-    /// tick, only while down), so everyone sees the same fall. See PlayerRagdoll.Net.cs.
+    /// Only the owner decides and simulates. The files:
+    ///   PlayerRagdoll.cs           tunables for the fall and get-up, setup, the per-step and per-frame drivers
+    ///   PlayerRagdoll.Triggers.cs  what knocks you down (vehicle hits, thrown from a deck, hard landings)
+    ///   PlayerRagdoll.Phases.cs    switching phases, and the invariants checked every frame
+    ///   PlayerRagdoll.Skeleton.cs  the separate physics skeleton built from the Ragdoll Wizard's setup
+    ///   PlayerRagdoll.Safety.cs    ground queries, room to stand, out of the world, seated while down
+    ///   PlayerRagdoll.Net.cs       the synced phase, catching up to it, and what the server checks
+    ///   PlayerRagdoll.Pose.cs      the pose stream while down, and its playback on other machines
+    ///   PlayerRagdoll.Debug.cs     the F3 readout line
     ///
-    /// The physics bodies live in a separate, invisible skeleton outside the player (PlayerRagdoll.Skeleton.cs);
-    /// while down, the visible bones copy it. The player's root follows the body along the ground under the pelvis
-    /// every physics step, so the root, the NetworkTransform, the hitbox and the eyes are always where the body
-    /// is, and moving the root can never disturb the physics.
+    /// While down, the owner moves the player's root along the ground under the physics pelvis every physics step,
+    /// so the root, the NetworkTransform, the hitbox and the eyes stay with the body.
     ///
-    /// Getting up: once the body has been down Min Down Time and has settled (or after Max Down Time), the
-    /// physics skeleton switches off, the controller starts again (the root is already there), and the bones
-    /// blend from where they fell back into the animation over Blend Time.
-    ///
-    /// While down: no input except looking. The upright hitbox stays on the root, so it's where the body is.
-    /// Bone colliders are only on while the owner's body is limp (other machines never turn them on).
-    /// Setup: run the Ragdoll Wizard on the body; add a "Ragdoll" physics layer (see the branch notes).
-    ///
-    /// Every switch between Up, Down and GettingUp goes through SetPhase (PlayerRagdoll.Phases.cs), which does all
-    /// the toggling in one place and checks the result. PlayerRagdoll.Net.cs syncs it; PlayerRagdoll.Debug.cs
-    /// feeds the F3 readout.
+    /// Setup: run the Ragdoll Wizard on the body's bones (Pelvis = Hips); add a "Ragdoll" physics layer that
+    /// collides with the world and vehicles but not with Player or Hitbox.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed partial class PlayerRagdoll : NetBehaviour
@@ -46,31 +36,6 @@ namespace Hotshot.Player
         [SerializeField] private Transform pelvis;
         [Tooltip("Physics layer for the bone colliders. Must collide with the world and vehicles, not with Player.")]
         [SerializeField] private string ragdollLayer = "Ragdoll";
-
-        [Header("Knocked down: hit by a vehicle")]
-        [Tooltip("A vehicle moving at least this fast (m/s) where it touches you knocks you down.")]
-        [Unit("m/s")][SerializeField, Min(0f)] private float vehicleHitSpeed = 6f;
-        [Tooltip("Share of the vehicle's velocity you're launched with.")]
-        [SerializeField, Range(0f, 2f)] private float hitCarry = 0.9f;
-        [Tooltip("Extra push away from the vehicle (m/s).")]
-        [Unit("m/s")][SerializeField, Min(0f)] private float hitPushAway = 3f;
-        [Tooltip("Upward pop (m/s), plus Hit Lift Per Speed for every m/s of the vehicle.")]
-        [Unit("m/s")][SerializeField, Min(0f)] private float hitLift = 2f;
-        [SerializeField, Min(0f)] private float hitLiftPerSpeed = 0.15f;
-        [Tooltip("How far (m) outside your capsule a vehicle counts as touching you.")]
-        [Unit("m")][SerializeField, Min(0f)] private float hitReach = 0.3f;
-
-        [Header("Knocked down: thrown from a deck")]
-        [Tooltip("The truck you're riding losing this much speed (m/s)...")]
-        [Unit("m/s")][SerializeField, Min(0.1f)] private float throwSpeedDrop = 6f;
-        [Tooltip("...within this many seconds throws you off.")]
-        [Unit("s")][SerializeField, Min(0.02f)] private float throwWindow = 0.3f;
-        [Tooltip("Upward pop (m/s) when thrown.")]
-        [Unit("m/s")][SerializeField, Min(0f)] private float throwLift = 1.5f;
-
-        [Header("Knocked down: falls")]
-        [Tooltip("Landing faster than this (m/s) knocks you down. 14 m/s is a fall of about 10 m.")]
-        [Unit("m/s")][SerializeField, Min(0f)] private float fallSpeed = 14f;
 
         [Header("Knocked down: how the body flies")]
         [Tooltip("Spin (rad/s) per m/s of the push, when the push lands off the body's middle (a bumper at the " +
@@ -105,8 +70,6 @@ namespace Hotshot.Player
         private Animator _animator;
         private float _hipHeight;          // hips above the root when standing (bind pose)
         private bool _ready;
-        private bool _pendingFall;         // a hard landing, knocked down on the next physics step
-        private Vector3 _pendingLaunch;
 
         private Phase _phase = Phase.Up;
         private float _downTime, _stillTime;
@@ -156,6 +119,7 @@ namespace Hotshot.Player
                 Debug.LogError($"[PlayerRagdoll] {name}: there's no '{ragdollLayer}' layer. Add it in Tags and Layers; the " +
                                "physics bones stay on Default until then.", this);
 
+            InitTriggers();
             if (!BuildPhysicsSkeleton(authored, layer)) return;
             _fallenRot = new Quaternion[_bones.Length];
             _hipHeight = Mathf.Max(0f, pelvis.position.y - transform.position.y);
@@ -177,7 +141,7 @@ namespace Hotshot.Player
             if (!_ready) return;
             if (IsOwner && _player.Movement != null) _player.Movement.Landed -= OnLanded;
             if (IsServer) _state.OnValueChanged -= ServerOnStateChanged;
-            PhysicsOff();   // leaving while down: no physics body left tumbling in the world
+            ResetToUp();   // leaving while down: nothing left tumbling, and a clean body if it's ever reused
         }
 
         public override void OnDestroy()
@@ -187,31 +151,20 @@ namespace Hotshot.Player
         }
 
         // ============================================================
-        // OWNER: TRIGGERS
+        // EVERY PHYSICS STEP (owner only)
         // ============================================================
 
         private void FixedUpdate()
         {
             if (!_ready || !IsSpawned) return;
+            if (!IsOwner) return;   // other machines don't simulate the ragdoll: they play back the owner's pose
             float dt = Time.fixedDeltaTime;
-
-            if (!IsOwner) return;   // other machines don't simulate the ragdoll: they show the owner's pose
 
             switch (_phase)
             {
                 case Phase.Up:
-                    if (_pendingFall)
-                    {
-                        _pendingFall = false;
-                        OwnerKnockDown(_pendingLaunch, transform.position, Vector3.zero);   // feet first, no push
-                        break;
-                    }
-                    if (_player.Movement != null && _player.Movement.IsActive && !_player.IsSeated)
-                    {
-                        RememberSafePlace();
-                        CheckVehicleHit();
-                        CheckThrownFromDeck();
-                    }
+                    RememberSafePlace();   // PlayerRagdoll.Safety.cs
+                    CheckTriggers();       // PlayerRagdoll.Triggers.cs
                     break;
 
                 case Phase.Down:
@@ -225,106 +178,8 @@ namespace Hotshot.Player
             }
         }
 
-        private static readonly Collider[] Overlaps = new Collider[16];
-
-        /// <summary>A vehicle (not the one we stand on) touching us, moving fast toward us.</summary>
-        private void CheckVehicleHit()
-        {
-            KinematicCharacterMotor motor = _player.Motor;
-            if (motor == null || motor.Capsule == null) return;
-
-            Vector3 up = Vector3.up;
-            Vector3 pos = motor.TransientPosition;
-            float radius = motor.Capsule.radius + hitReach;
-            Vector3 bottom = pos + up * motor.Capsule.radius;
-            Vector3 top = pos + up * Mathf.Max(motor.Capsule.radius, motor.Capsule.height - motor.Capsule.radius);
-            int vehicleMask = LayerMask.GetMask("Vehicle");
-            if (vehicleMask == 0) return;
-
-            int count = Physics.OverlapCapsuleNonAlloc(bottom, top, radius, Overlaps, vehicleMask, QueryTriggerInteraction.Ignore);
-            for (int i = 0; i < count; i++)
-            {
-                Rigidbody body = Overlaps[i].attachedRigidbody;
-                if (body == null || body == _player.Movement.Platform) continue;
-                Vehicle vehicle = body.GetComponent<Vehicle>();
-                if (vehicle == null) continue;
-
-                Vector3 vehicleVel = VehicleVelocityAt(vehicle, pos);
-                float speed = vehicleVel.magnitude;
-                if (speed < vehicleHitSpeed) continue;
-
-                // Away from the vehicle, flat; inside it, the way it's going.
-                Vector3 away = pos - Overlaps[i].ClosestPoint(pos);
-                away.y = 0f;
-                if (away.sqrMagnitude < 1e-4f) away = Vector3.ProjectOnPlane(vehicleVel, up);
-                away.Normalize();
-
-                // Only if it's coming at us (not us walking into a fast truck's side as it passes away).
-                if (Vector3.Dot(vehicleVel - motor.BaseVelocity, away) < vehicleHitSpeed * 0.5f) continue;
-
-                Vector3 launch = vehicleVel * hitCarry + away * hitPushAway + up * (hitLift + speed * hitLiftPerSpeed);
-                // Pushed where the vehicle touches us, the way it's going.
-                OwnerKnockDown(launch, Overlaps[i].ClosestPoint(pos + up * motor.Capsule.height * 0.5f), vehicleVel);
-                return;
-            }
-        }
-
-        // Thrown from a deck: the platform's speed, from its synced state, and its recent peak
-        private Vector3 _deckPeakVelocity;
-        private float _deckPeakTime;
-        private Rigidbody _deckWatched;
-
-        /// <summary>The truck we're riding lost Throw Speed Drop within Throw Window: keep the speed it had.</summary>
-        private void CheckThrownFromDeck()
-        {
-            Rigidbody platform = _player.Movement.Platform;
-            Vehicle vehicle = platform != null ? platform.GetComponent<Vehicle>() : null;
-            if (vehicle == null)
-            {
-                _deckWatched = null;
-                return;
-            }
-
-            Vector3 velocity = vehicle.transform.forward * vehicle.State.ForwardSpeed;
-            float now = Time.time;
-            if (platform != _deckWatched || velocity.magnitude >= _deckPeakVelocity.magnitude || now - _deckPeakTime > throwWindow)
-            {
-                _deckWatched = platform;
-                _deckPeakVelocity = velocity;
-                _deckPeakTime = now;
-                return;
-            }
-
-            if (_deckPeakVelocity.magnitude - velocity.magnitude >= throwSpeedDrop)
-                // The truck stopped under our feet: they're held back, the rest carries on (pitches forward).
-                OwnerKnockDown(_deckPeakVelocity + _player.Motor.BaseVelocity + Vector3.up * throwLift,
-                               transform.position, velocity - _deckPeakVelocity);
-        }
-
-        /// <summary>From PlayerMovement: we landed falling this fast (m/s).</summary>
-        private void OnLanded(float speed)
-        {
-            // This arrives in the middle of the controller's own update: switching it off there isn't safe.
-            if (_phase == Phase.Up && speed >= fallSpeed && !_player.IsSeated)
-            {
-                _pendingFall = true;
-                _pendingLaunch = _player.Motor.BaseVelocity;
-            }
-        }
-
-        /// <summary>A vehicle's velocity at a point, from its synced speed and turn rate (the same on every machine).</summary>
-        private static Vector3 VehicleVelocityAt(Vehicle vehicle, Vector3 point)
-        {
-            VehicleNetState state = vehicle.State;
-            Transform t = vehicle.transform;
-            Vector3 spin = Vector3.up * (state.YawRate * Mathf.Deg2Rad);
-            Vector3 offset = point - t.position;
-            offset.y = 0f;
-            return t.forward * state.ForwardSpeed + Vector3.Cross(spin, offset);
-        }
-
         // ============================================================
-        // DOWN AND UP
+        // DOWN AND UP (owner)
         // ============================================================
 
         /// <summary>
@@ -367,28 +222,6 @@ namespace Hotshot.Player
         /// <summary>OWNER, every physics step while down: the root goes to the ground under the pelvis.</summary>
         private void FollowBody() => transform.position = GroundUnder(PhysPelvis.position);
 
-        private static readonly RaycastHit[] GroundHits = new RaycastHit[8];
-
-        /// <summary>The ground under a point (skipping our own colliders), or a standing hip height below it.</summary>
-        private Vector3 GroundUnder(Vector3 point)
-        {
-            const float above = 0.5f, reach = 3f;
-            int count = Physics.RaycastNonAlloc(point + Vector3.up * above, Vector3.down, GroundHits, above + reach,
-                                                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-            float best = float.MaxValue;
-            Vector3 ground = point + Vector3.down * _hipHeight;
-            for (int i = 0; i < count; i++)
-            {
-                Transform hit = GroundHits[i].collider.transform;
-                if (hit.IsChildOf(transform) || (_physRoot != null && hit.IsChildOf(_physRoot))) continue;   // us
-                if (GroundHits[i].distance < best)
-                {
-                    best = GroundHits[i].distance;
-                    ground = GroundHits[i].point;
-                }
-            }
-            return ground;
-        }
 
         // ============================================================
         // EVERY FRAME (PlayerRoot calls this, in its frame order)
