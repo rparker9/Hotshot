@@ -4,7 +4,6 @@ using UnityEngine;
 using Random = UnityEngine.Random;
 using Hotshot.Combat;
 using Hotshot.Core;
-using Hotshot.Player;
 
 namespace Hotshot.Characters
 {
@@ -64,7 +63,7 @@ namespace Hotshot.Characters
         private PlayerRiding _riding;
         private PlayerWeaponFx _fx;   // optional: without it, shots work but show no flash/tracer/impact
         private PlayerAim _aim;          // owner: recoil kicks it
-        private PlayerCamera _camera;    // owner: shots aim at what's under its crosshair
+        private ICharacterView _camera;  // a person's: shots aim at what's under its crosshair (null for an NPC)
 
         // ---- Owner (predicted) ----
         private readonly int[] _ammo = new int[PlayerLoadout.SlotCount];   // per slot
@@ -164,7 +163,7 @@ namespace Hotshot.Characters
             if (_fx == null)
                 Debug.LogWarning($"{name}: no PlayerWeaponFx; shots will have no flash, tracers or impacts.", this);
             _aim = GetComponent<PlayerAim>();
-            _camera = GetComponent<PlayerCamera>();
+            _camera = GetComponent<ICharacterView>();
             if (eye == null)
                 Debug.LogError($"{name}: PlayerShooting has no EyePoint assigned.", this);
         }
@@ -341,8 +340,8 @@ namespace Hotshot.Characters
         /// </summary>
         private Vector3 GetAimPoint()
         {
-            Transform view = _camera != null && _camera.Camera != null
-                ? _camera.Camera.transform
+            Transform view = _camera != null && _camera.ViewTransform != null
+                ? _camera.ViewTransform
                 : eye != null ? eye.transform : transform;
             Vector3 forward = view.forward;
 

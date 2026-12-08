@@ -1,9 +1,8 @@
 using System;
 using Unity.Netcode;
 using UnityEngine;
-using Hotshot.Characters;
 
-namespace Hotshot.Player
+namespace Hotshot.Characters
 {
     /// <summary>
     /// The player object this machine owns, once it has spawned. Lets UI and other local-only systems

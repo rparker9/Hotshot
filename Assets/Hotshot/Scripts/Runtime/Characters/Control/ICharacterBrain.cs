@@ -1,4 +1,3 @@
-using Hotshot.Player;
 namespace Hotshot.Characters
 {
     /// <summary>

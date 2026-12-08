@@ -3,7 +3,6 @@ using KinematicCharacterController;
 using Unity.Netcode;
 using UnityEngine;
 using Hotshot.Core;
-using Hotshot.Player;
 
 namespace Hotshot.Characters
 {

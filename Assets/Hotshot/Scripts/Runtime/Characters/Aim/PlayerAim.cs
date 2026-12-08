@@ -1,7 +1,6 @@
 using UnityEngine;
-using Hotshot.Characters;
 
-namespace Hotshot.Player
+namespace Hotshot.Characters
 {
     /// <summary>
     /// THE CONTROLLING MACHINE ONLY (IOwnerOnly: CharacterRoot switches it on for the owner): the character's aim.

@@ -6,6 +6,7 @@
         "Hotshot.World",
         "Hotshot.Level",
         "Hotshot.Characters",
+        "Hotshot.Player",
         "Unity.Netcode.Runtime",
         "KinematicCharacterController",
         "Hotshot.Vehicles"

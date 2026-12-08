@@ -1,6 +1,5 @@
 using UnityEngine;
 using Hotshot.Core;
-using Hotshot.Player;
 
 namespace Hotshot.Characters
 {

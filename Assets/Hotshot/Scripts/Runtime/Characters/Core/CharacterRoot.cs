@@ -6,7 +6,6 @@ using UnityEngine;
 using Hotshot.Combat;
 using Hotshot.Core;
 using Hotshot.Vehicles;
-using Hotshot.Player;
 
 namespace Hotshot.Characters
 {
@@ -63,9 +62,7 @@ namespace Hotshot.Characters
 
         // Found on first use, so they work from any component's Awake, whatever order Unity runs them in.
         private PlayerMovement _movement;
-        private PlayerInputRouter _input;
         private PlayerAim _aim;
-        private PlayerCamera _camera;
         private PlayerSightline _sightline;
         private PlayerLocomotionAnimation _locomotion;
         private PlayerUpperBodyAnimation _upperBody;
@@ -81,9 +78,7 @@ namespace Hotshot.Characters
         private KinematicCharacterMotor _motor;
 
         public PlayerMovement Movement => Part(ref _movement);
-        public PlayerInputRouter InputRouter => Part(ref _input);
         public PlayerAim Aim => Part(ref _aim);
-        public PlayerCamera Camera => Part(ref _camera);
         public PlayerSightline Sightline => Part(ref _sightline);
         public PlayerLocomotionAnimation Locomotion => Part(ref _locomotion);
         public PlayerUpperBodyAnimation UpperBody => Part(ref _upperBody);
@@ -103,6 +98,14 @@ namespace Hotshot.Characters
             if (field == null) field = GetComponent<T>();
             return field;
         }
+
+        private ICharacterView _view;
+
+        /// <summary>
+        /// The view of a person playing this character (their camera), or null: an NPC has none, and on other
+        /// machines it's switched off. The camera lives in the Player assembly; shared code only sees this.
+        /// </summary>
+        public ICharacterView View => _view ??= GetComponent<ICharacterView>();
 
         // ============================================================
         // BRAIN (decides) AND CONTROL (applies)
@@ -165,7 +168,7 @@ namespace Hotshot.Characters
             if (On(Sightline)) Sightline.LateTick();
 
             // 5. Your camera at the eyes (with bob and speed effects), then the gun and hands.
-            if (On(Camera)) Camera.LateTick();
+            if (View is Behaviour view && view.isActiveAndEnabled) View.LateTick();
             if (On(WeaponPose))
             {
                 if (limp) WeaponPose.LimpTick();   // the gun rides on the hand while the body is physics

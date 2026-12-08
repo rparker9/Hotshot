@@ -60,7 +60,7 @@ namespace Hotshot.Characters
             if (phase == Phase.Down)
             {
                 // Straight back into your eyes on the ground: they rise with the body as it blends up.
-                if (_player.IsLocal && _player.Camera != null) _player.Camera.ClearThirdPerson(cut: true);
+                if (_player.IsLocal && _player.View != null) _player.View.ClearThirdPerson(cut: true);
             }
         }
 
@@ -160,7 +160,7 @@ namespace Hotshot.Characters
         {
             PhysicsOff();
             if (_animator != null) _animator.enabled = true;
-            if (_phase == Phase.Down && _player.IsLocal && _player.Camera != null) _player.Camera.ClearThirdPerson(cut: true);
+            if (_phase == Phase.Down && _player.IsLocal && _player.View != null) _player.View.ClearThirdPerson(cut: true);
             _phase = Phase.Up;
             _getUpTeleported = false;
             _poses.Clear();

@@ -8,7 +8,6 @@
         "Hotshot.Interaction",
         "Hotshot.Combat",
         "Hotshot.Vehicles",
-        "Hotshot.Input",
         "KinematicCharacterController",
         "Unity.Netcode.Runtime",
         "Unity.Collections",

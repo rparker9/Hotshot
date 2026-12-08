@@ -254,8 +254,8 @@ namespace Hotshot.Characters
                         RemoteFollowPose(Time.deltaTime);
                     }
 
-                    if (_player.IsLocal && _player.Camera != null)
-                        _player.Camera.SetThirdPerson(pelvis.position + Vector3.up * orbitHeight, orbitDistance, cut: true,
+                    if (_player.IsLocal && _player.View != null)
+                        _player.View.SetThirdPerson(pelvis.position + Vector3.up * orbitHeight, orbitDistance, cut: true,
                                                       ignoreRoot: _physRoot);   // not our own limbs
                     break;
 

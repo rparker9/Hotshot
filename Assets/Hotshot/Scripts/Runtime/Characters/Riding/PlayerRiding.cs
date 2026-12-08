@@ -3,7 +3,6 @@ using Unity.Netcode;
 using UnityEngine;
 using Hotshot.Vehicles;
 using Hotshot.Core;
-using Hotshot.Player;
 
 namespace Hotshot.Characters
 {
@@ -28,7 +27,7 @@ namespace Hotshot.Characters
         private PlayerMovement _movement;
         private Collider _capsule;
         private PlayerAim _aim;          // owner: aim relative to the seat
-        private PlayerCamera _camera;    // owner: the third-person seat camera
+        private ICharacterView _camera;  // a person's: the seat camera (null for an NPC)
 
         private VehicleSeating _vehicle;
         private Rigidbody _vehicleBody;
@@ -67,7 +66,7 @@ namespace Hotshot.Characters
             _movement = GetComponent<PlayerMovement>();
             _capsule = GetComponent<CapsuleCollider>();
             _aim = GetComponent<PlayerAim>();
-            _camera = GetComponent<PlayerCamera>();
+            _camera = GetComponent<ICharacterView>();
         }
 
         // ============================================================

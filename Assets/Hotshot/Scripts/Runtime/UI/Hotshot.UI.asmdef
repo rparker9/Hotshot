@@ -7,6 +7,7 @@
         "Hotshot.Combat",
         "Hotshot.Vehicles",
         "Hotshot.Characters",
+        "Hotshot.Player",
         "Unity.Netcode.Runtime",
         "Unity.TextMeshPro",
         "Unity.InputSystem",

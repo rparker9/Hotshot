@@ -3,7 +3,6 @@ using Unity.Netcode;
 using UnityEngine;
 using Hotshot.Core;
 using Hotshot.Interaction;
-using Hotshot.Player;
 
 namespace Hotshot.Characters
 {
@@ -70,7 +69,7 @@ namespace Hotshot.Characters
 
         // ---- All machines ----
         private CharacterRoot _player;
-        private PlayerCamera _camera;   // owner: what you're looking at
+        private ICharacterView _camera; // a person's: what you're looking at (null for an NPC)
         private Pickup _held;                 // what we're holding (from CharacterRoot.Held)
         private Pickup _ignoringCollisionWith;
 
@@ -81,7 +80,7 @@ namespace Hotshot.Characters
         private void Awake()
         {
             _player = GetComponent<CharacterRoot>();
-            _camera = GetComponent<PlayerCamera>();
+            _camera = GetComponent<ICharacterView>();
             if (eye == null)
                 Debug.LogError($"{name}: PlayerInteraction has no EyePoint assigned.", this);
         }
@@ -101,7 +100,7 @@ namespace Hotshot.Characters
         private void Update()
         {
             // Looking at things to use them is a person's: the prompt is camera-based. (NPCs don't interact yet.)
-            if (!_player.IsLocal || _camera == null || _camera.Camera == null) return;
+            if (!_player.IsLocal || _camera == null || _camera.ViewTransform == null) return;
 
             _lookedAt = _player.IsSeated ? null : FindLookedAt();
             UpdateModeActions();
@@ -143,7 +142,7 @@ namespace Hotshot.Characters
         /// </summary>
         private Interactable FindLookedAt()
         {
-            Transform cam = _camera.Camera.transform;
+            Transform cam = _camera.ViewTransform;
             Vector3 origin = cam.position;
             Vector3 forward = cam.forward;
             Vector3 eyePos = eye.Position;   // range is measured from here, same as the server
@@ -242,7 +241,7 @@ namespace Hotshot.Characters
 
         private Vector3 ComputeCarryTarget()
         {
-            Transform cam = _camera.Camera.transform;
+            Transform cam = _camera.ViewTransform;
             float dist = carryDistance;
 
             if (clampToObstacles)

@@ -21,7 +21,7 @@ namespace Hotshot.Player
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(PlayerAim))]
-    public sealed partial class PlayerCamera : MonoBehaviour, ILocalPlayerOnly
+    public sealed partial class PlayerCamera : MonoBehaviour, ILocalPlayerOnly, ICharacterView
     {
         [Tooltip("Your camera: a child of the look rig's Pitch Pivot")]
         [SerializeField] private Camera playerCamera;
@@ -70,6 +70,10 @@ namespace Hotshot.Player
 
         /// <summary>Your camera. On other players it exists but is switched off.</summary>
         public Camera Camera => playerCamera;
+
+        // ---- ICharacterView (how shared character code reaches your camera) ----
+        public Transform ViewTransform => _ready && playerCamera != null ? playerCamera.transform : null;
+        void ICharacterView.LateTick() => LateTick();
 
         /// <summary>Third person, or still blending between views.</summary>
         public bool IsThirdPersonView => _thirdPerson || _blendProgress < 1f;
