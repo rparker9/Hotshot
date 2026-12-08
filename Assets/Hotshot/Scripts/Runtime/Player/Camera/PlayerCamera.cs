@@ -139,14 +139,17 @@ namespace Hotshot.Player
         /// Third person: the camera goes behind the focus point along your aim, pulled in if something is in
         /// the way. Call every frame (before LateTick) while it should be active (PlayerRiding does, for third-person
         /// seats). The speed effects are added on top while driving.
+        /// cut: switch instantly instead of blending (the blend starts from a fixed spot, which looks wrong when the
+        /// focus is flying away, e.g. a knockdown).
         /// </summary>
-        public void SetThirdPerson(Vector3 focus, float distance, Rigidbody ignore = null)
+        public void SetThirdPerson(Vector3 focus, float distance, Rigidbody ignore = null, bool cut = false)
         {
             if (!_ready) return;
 
             if (!_thirdPerson)
             {
-                BeginViewBlend();
+                if (cut) _blendProgress = 1f;
+                else BeginViewBlend();
                 _thirdPerson = true;
             }
 

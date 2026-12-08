@@ -19,10 +19,17 @@ namespace Hotshot.Player
         [Rpc(SendTo.Server)]
         private void PrimaryActionServerRpc(NetworkBehaviourReference targetRef)
         {
-            if (targetRef.TryGet(out Interactable target) && IsUsable(target) && ServerCanReach(target))
+            if (targetRef.TryGet(out Interactable target))
             {
-                target.ServerInteract(this, OwnerClientId);
-                return;
+                string refused = !IsUsable(target) ? "not usable (hands full?)" : ServerWhyCantReach(target);
+                if (refused == null)
+                {
+                    target.ServerInteract(this, OwnerClientId);
+                    return;
+                }
+                // The owner saw a target and the server said no: a desync worth knowing about.
+                Debug.LogWarning($"[PlayerInteraction] SERVER refused {name} (client {OwnerClientId}) using " +
+                                 $"{target.name}: {refused}", this);
             }
 
             ServerDrop(); // nothing usable in view: E lets go
@@ -87,16 +94,23 @@ namespace Hotshot.Player
             return false;
         }
 
-        /// <summary>SERVER: our eye is within the target's Interact Range (+ slack) of its PromptPoint, with line of sight.</summary>
-        private bool ServerCanReach(Interactable target)
+        /// <summary>
+        /// SERVER: null if our eye is within the target's Interact Range (+ slack) of its PromptPoint with line of
+        /// sight; otherwise why not.
+        /// </summary>
+        private string ServerWhyCantReach(Interactable target)
         {
-            if (target == null) return false;
+            if (target == null) return "no target";
 
             Vector3 eyePos = ServerEyePosition();
             float range = target.InteractRange + serverRangeSlack;
-            if ((target.PromptPoint - eyePos).sqrMagnitude > range * range) return false;
+            float distance = Vector3.Distance(target.PromptPoint, eyePos);
+            if (distance > range)
+                return $"out of range ({distance:0.00} m > {range:0.00} m; server eye {eyePos}, root {transform.position})";
 
-            return CanSee(eyePos, target);
+            return CanSee(eyePos, target, out Collider blocker)
+                ? null
+                : $"no line of sight (blocked by {(blocker != null ? $"{blocker.name}, layer {LayerMask.LayerToName(blocker.gameObject.layer)}" : "?")})";
         }
 
         private Vector3 ServerEyePosition() => eye.Position;

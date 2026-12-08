@@ -182,8 +182,11 @@ namespace Hotshot.Player
         /// Nothing between origin and the target's PromptPoint, skipping us and what we hold. The first thing
         /// hit may be the target itself. Used by the prompt (owner) and by the server.
         /// </summary>
-        private bool CanSee(Vector3 origin, Interactable target)
+        private bool CanSee(Vector3 origin, Interactable target) => CanSee(origin, target, out _);
+
+        private bool CanSee(Vector3 origin, Interactable target, out Collider blocker)
         {
+            blocker = null;
             Vector3 toPoint = target.PromptPoint - origin;
             float distance = toPoint.magnitude;
             if (distance < 0.001f) return true;
@@ -197,7 +200,9 @@ namespace Hotshot.Player
                 Transform t = hit.collider.transform;
                 if (t.IsChildOf(transform)) continue;
                 if (_held != null && t.IsChildOf(_held.transform)) continue;
-                return hit.collider.GetComponentInParent<NetworkObject>() == target.NetworkObject;
+                if (hit.collider.GetComponentInParent<NetworkObject>() == target.NetworkObject) return true;
+                blocker = hit.collider;
+                return false;
             }
             return true;
         }
