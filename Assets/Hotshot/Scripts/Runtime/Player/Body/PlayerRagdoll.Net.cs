@@ -14,6 +14,10 @@ namespace Hotshot.Player
     /// Getting up, the owner teleports (not interpolates) its NetworkTransform to the get-up point and sends it;
     /// other machines put the root there before blending into the animation, and hold it until the blend is done,
     /// so the body doesn't snap back to where it fell and then slide across.
+    ///
+    /// Other machines don't react to changes: every frame they compare their phase with the synced one and catch
+    /// up (RemoteReconcile). A missed change, two changes in one tick, or joining late all end in the right phase.
+    /// Knockdowns counts every knockdown, so a new one is never mistaken for the last.
     /// </summary>
     public sealed partial class PlayerRagdoll
     {
@@ -25,6 +29,7 @@ namespace Hotshot.Player
         public struct RagdollState : INetworkSerializable, IEquatable<RagdollState>
         {
             public bool Down;
+            public ushort Knockdowns;        // how many times the owner has gone down (wraps; only compared)
             public Vector3 PelvisPos;        // while down: world
             public Quaternion PelvisRot;
             public Quaternion[] BoneRots;    // while down: each ragdoll bone's local rotation (same order on every machine)
@@ -33,6 +38,7 @@ namespace Hotshot.Player
             public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
             {
                 serializer.SerializeValue(ref Down);
+                serializer.SerializeValue(ref Knockdowns);
                 if (!Down)
                 {
                     serializer.SerializeValue(ref GetUpPos);
@@ -49,7 +55,7 @@ namespace Hotshot.Player
 
             public bool Equals(RagdollState o)
             {
-                if (Down != o.Down) return false;
+                if (Down != o.Down || Knockdowns != o.Knockdowns) return false;
                 if (!Down) return GetUpPos == o.GetUpPos;
                 if (PelvisPos != o.PelvisPos || PelvisRot != o.PelvisRot) return false;
                 int n = BoneRots?.Length ?? 0;
@@ -70,22 +76,24 @@ namespace Hotshot.Player
         [Tooltip("Other machines: after the get-up blend, keep holding the root at most this long (s) for the network to catch up.")]
         [SerializeField] private float maxHoldWait = 1f;
 
+        // Every machine: the knockdown we're showing (owner: the latest one)
+        private ushort _knockdowns;
+
         // Other machines
         private Vector3 _heldRoot;
         private bool _holdingRoot;
         private float _holdTime;
         private bool _warnedBoneCount;
+        private int _missedKnockdowns;
 
         // ---- Owner ----
-
-        private void OwnerSetDown() => OwnerSyncPose(force: true);
 
         /// <summary>Owner, every frame while down: send the pose as it's drawn.</summary>
         private void OwnerSyncPose(bool force = false)
         {
             var rots = new Quaternion[_bodies.Length];
             for (int i = 0; i < _bodies.Length; i++) rots[i] = _bodies[i].transform.localRotation;
-            var next = new RagdollState { Down = true, PelvisPos = pelvis.position, PelvisRot = pelvis.rotation, BoneRots = rots };
+            var next = new RagdollState { Down = true, Knockdowns = _knockdowns, PelvisPos = pelvis.position, PelvisRot = pelvis.rotation, BoneRots = rots };
             if (force || !next.Equals(_state.Value)) _state.Value = next;
         }
 
@@ -94,28 +102,33 @@ namespace Hotshot.Player
         {
             if (TryGetComponent(out NetworkTransform netTransform) && netTransform.IsSpawned)
                 netTransform.Teleport(getUpPos, transform.rotation, transform.localScale);
-            _state.Value = new RagdollState { Down = false, GetUpPos = getUpPos };
+            _state.Value = new RagdollState { Down = false, Knockdowns = _knockdowns, GetUpPos = getUpPos };
         }
 
         // ---- Other machines ----
 
-        private void OnStateChanged(RagdollState previous, RagdollState current)
+        /// <summary>
+        /// Other machines, every frame: move to the owner's phase if we aren't in it. Down there: be down (a new
+        /// knockdown while we still show the last one just carries on). Up there: if we're still down, get up.
+        /// </summary>
+        private void RemoteReconcile()
         {
-            if (IsOwner) return;
-            if (current.Down && _phase != Phase.Down) RemoteGoDown(current);
-            else if (!current.Down && previous.Down && _phase == Phase.Down)
+            RagdollState net = _state.Value;
+            if (net.Down)
             {
-                Vector3 getUp = current.GetUpPos;
-                BeginGetUp(() => HoldRoot(getUp));
+                if (_phase != Phase.Down) SetPhase(Phase.Down);
             }
-        }
-
-        /// <summary>Other machines: the animation stops and the bones take the owner's pose (no physics here).</summary>
-        private void RemoteGoDown(RagdollState state)
-        {
-            if (_animator != null) _animator.enabled = false;
-            _phase = Phase.Down;
-            ApplyPose(state, 1f);   // start exactly on the owner's pose
+            else if (_phase == Phase.Down)
+            {
+                SetPhase(Phase.GettingUp);
+            }
+            else if (_phase == Phase.Up && net.Knockdowns != _knockdowns)
+            {
+                // The owner went down and came back up between two of our frames' worth of updates: we never
+                // showed it. Harmless (the NetworkTransform has the new spot), but worth seeing in the readout.
+                _missedKnockdowns++;
+            }
+            _knockdowns = net.Knockdowns;
         }
 
         /// <summary>Other machines, every frame while down: move toward the owner's latest pose.</summary>

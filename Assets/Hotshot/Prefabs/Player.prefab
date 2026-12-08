@@ -870,7 +870,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Hotshot.Player::Hotshot.Player.PlayerRagdoll
   ShowTopMostFoldoutHeaderGroup: 1
-  pelvisFollow: 15
+  poseFollow: 20
+  arriveDistance: 0.3
+  maxHoldWait: 1
   pelvis: {fileID: 749512405199051608}
   ragdollLayer: Ragdoll
   vehicleHitSpeed: 6

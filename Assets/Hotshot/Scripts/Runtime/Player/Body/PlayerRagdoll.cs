@@ -29,6 +29,10 @@ namespace Hotshot.Player
     /// While down: no input except looking, no damage, and the upright hitbox capsule follows the pelvis.
     /// Bone colliders are only on while the owner's body is limp (other machines never turn them on).
     /// Setup: run the Ragdoll Wizard on the body; add a "Ragdoll" physics layer (see the branch notes).
+    ///
+    /// Every switch between Up, Down and GettingUp goes through SetPhase (PlayerRagdoll.Phases.cs), which does all
+    /// the toggling in one place and checks the result. PlayerRagdoll.Net.cs syncs it; PlayerRagdoll.Debug.cs
+    /// feeds the F3 readout.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed partial class PlayerRagdoll : NetBehaviour
@@ -96,6 +100,8 @@ namespace Hotshot.Player
 
         private Phase _phase = Phase.Up;
         private float _downTime, _stillTime;
+        private Vector3 _launch;           // owner: the velocity the next knockdown starts with
+        private Vector3 _getUpPos;         // owner: where the next get-up puts the root
 
         // Getting up: the fallen pose, blended out
         private Quaternion[] _fallenRot = new Quaternion[0];
@@ -167,18 +173,18 @@ namespace Hotshot.Player
         public override void OnNetworkSpawn()
         {
             if (!_ready) return;
-            _state.OnValueChanged += OnStateChanged;
             if (IsOwner && _player.Movement != null) _player.Movement.Landed += OnLanded;
-            if (!IsOwner) UnityEngine.Rendering.RenderPipelineManager.beginContextRendering += OnBeforeRender;
-
-            // Joined while this player was already down.
-            if (!IsOwner && _state.Value.Down) RemoteGoDown(_state.Value);
+            if (!IsOwner)
+            {
+                UnityEngine.Rendering.RenderPipelineManager.beginContextRendering += OnBeforeRender;
+                _knockdowns = _state.Value.Knockdowns;   // knockdowns before we joined aren't "missed"
+            }
+            // A late joiner whose player is already down catches up in the first LateTick (RemoteReconcile).
         }
 
         public override void OnNetworkDespawn()
         {
             if (!_ready) return;
-            _state.OnValueChanged -= OnStateChanged;
             if (IsOwner && _player.Movement != null) _player.Movement.Landed -= OnLanded;
             UnityEngine.Rendering.RenderPipelineManager.beginContextRendering -= OnBeforeRender;
         }
@@ -323,27 +329,9 @@ namespace Hotshot.Player
         {
             if (!_ready || !IsOwner || _phase != Phase.Up || _player.IsSeated) return;
 
-            _player.Movement.ForgetPlatform();       // our own launch velocity replaces the deck's momentum
-            _player.Motor.BaseVelocity = Vector3.zero;
-            _player.Motor.enabled = false;
-
-            GoLimp(launch);
-            OwnerSetDown();
-        }
-
-        /// <summary>OWNER: the bones take over from the animation, launched.</summary>
-        private void GoLimp(Vector3 launch)
-        {
-            if (_animator != null) _animator.enabled = false;
-            foreach (Collider c in _colliders) c.enabled = true;
-            foreach (Rigidbody body in _bodies)
-            {
-                body.isKinematic = false;
-                body.linearVelocity = launch;
-                body.angularVelocity = Vector3.zero;
-            }
-            _phase = Phase.Down;
-            _downTime = _stillTime = 0f;
+            _launch = launch;
+            _knockdowns++;                 // a new knockdown: other machines can tell it from the last one
+            SetPhase(Phase.Down);
         }
 
         /// <summary>OWNER: put the controller back at the pelvis, on the ground, and start blending back.</summary>
@@ -351,37 +339,12 @@ namespace Hotshot.Player
         {
             Vector3 hips = pelvis.position;
             int ignore = (1 << gameObject.layer) | (_colliders.Length > 0 ? 1 << _colliders[0].gameObject.layer : 0);
-            Vector3 ground = Physics.Raycast(hips + Vector3.up * 0.5f, Vector3.down, out RaycastHit hit, 3f, ~ignore,
-                                             QueryTriggerInteraction.Ignore)
+            _getUpPos = Physics.Raycast(hips + Vector3.up * 0.5f, Vector3.down, out RaycastHit hit, 3f, ~ignore,
+                                        QueryTriggerInteraction.Ignore)
                 ? hit.point
                 : hips + Vector3.down * 0.9f;
 
-            BeginGetUp(() =>
-            {
-                _player.Motor.enabled = true;
-                _player.Motor.SetPosition(ground);
-                _player.Motor.BaseVelocity = Vector3.zero;
-            });
-            OwnerSetUp(ground);
-        }
-
-        /// <summary>Every machine: freeze the fallen pose, hand the body back to the animation, blend out.</summary>
-        private void BeginGetUp(System.Action moveRoot)
-        {
-            for (int i = 0; i < _bodies.Length; i++) _fallenRot[i] = _bodies[i].transform.localRotation;
-            _fallenPelvisPos = pelvis.position;
-            _fallenPelvisRot = pelvis.rotation;
-
-            foreach (Rigidbody body in _bodies) body.isKinematic = true;
-            foreach (Collider c in _colliders) c.enabled = false;
-
-            moveRoot?.Invoke();
-            // The root just jumped to the body; without this the eyes (and your view, and reach on the server)
-            // would ease across the gap from where the root was.
-            if (_player.Sightline != null) _player.Sightline.SnapEyes();
-            if (_animator != null) _animator.enabled = true;
-            _phase = Phase.GettingUp;
-            _blend = 0f;
+            SetPhase(Phase.GettingUp);
         }
 
         // ============================================================
@@ -392,7 +355,11 @@ namespace Hotshot.Player
         internal void LateTick()
         {
             if (!_ready) return;
-            if (!IsOwner) RemoteHoldRoot();
+            if (!IsOwner)
+            {
+                RemoteReconcile();   // match the owner's phase (PlayerRagdoll.Net.cs)
+                RemoteHoldRoot();
+            }
 
             switch (_phase)
             {
@@ -409,11 +376,11 @@ namespace Hotshot.Player
                     break;
 
                 case Phase.GettingUp:
-                    // Straight back into your eyes on the ground: they rise with the body as it blends up.
-                    if (_blend == 0f && IsOwner && _player.Camera != null) _player.Camera.ClearThirdPerson(cut: true);
-
-                    // The animation has posed the body this frame; pull it from the fallen pose toward that.
-                    _blend = Mathf.Min(1f, _blend + Time.deltaTime / blendTime);
+                    // Pull the body from the fallen pose toward what the animation posed this frame. On the frame
+                    // the phase started the animation may not have run yet (other machines switch here, in
+                    // LateTick), so that frame shows the fallen pose exactly.
+                    if (Time.frameCount != _phaseFrame)
+                        _blend = Mathf.Min(1f, _blend + Time.deltaTime / blendTime);
                     float t = _blend * _blend * (3f - 2f * _blend);
                     for (int i = 0; i < _bodies.Length; i++)
                     {
@@ -424,13 +391,11 @@ namespace Hotshot.Player
                     pelvis.SetPositionAndRotation(Vector3.Lerp(_fallenPelvisPos, pelvis.position, t),
                                                   Quaternion.Slerp(_fallenPelvisRot, pelvis.rotation, t));
 
-                    if (_blend >= 1f)
-                    {
-                        _phase = Phase.Up;
-                        if (_hitbox != null) _hitbox.SetLocalPositionAndRotation(_hitboxLocalPos, _hitboxLocalRot);
-                    }
+                    if (_blend >= 1f) SetPhase(Phase.Up);
                     break;
             }
+
+            CheckInvariants();
         }
     }
 }
