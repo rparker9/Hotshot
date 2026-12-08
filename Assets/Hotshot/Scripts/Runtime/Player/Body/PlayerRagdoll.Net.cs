@@ -6,9 +6,9 @@ using UnityEngine;
 namespace Hotshot.Player
 {
     /// <summary>
-    /// The ragdoll over the network. Only the owner simulates it. While down, the owner sends the pose of the
-    /// ragdoll's bones (the pelvis in the world, every other bone relative to its parent) each network tick, and
-    /// other machines just place their copy's bones there, smoothed. So everyone sees the same fall, and nothing
+    /// The ragdoll over the network. Only the owner simulates it. The phase (down or up, and which knockdown) is
+    /// a small reliable NetworkVariable, here. While down, the owner streams the pose separately, once per network
+    /// tick, and other machines play it back (PlayerRagdoll.Pose.cs). So everyone sees the same fall, and nothing
     /// on another machine can drag or push the body (or the truck).
     ///
     /// The root itself needs nothing special: the owner keeps it under the body while down (PlayerRagdoll.cs), so
@@ -21,46 +21,20 @@ namespace Hotshot.Player
     /// </summary>
     public sealed partial class PlayerRagdoll
     {
-        [Header("Other players")]
-        [Tooltip("How quickly other machines' copies follow the owner's pose (per second). Higher = tighter, but " +
-                 "shows the network's 30 Hz steps.")]
-        [SerializeField, Min(1f)] private float poseFollow = 20f;
-
         public struct RagdollState : INetworkSerializable, IEquatable<RagdollState>
         {
             public bool Down;
             public ushort Knockdowns;        // how many times the owner has gone down (wraps; only compared)
-            public Vector3 PelvisPos;        // while down: world
-            public Quaternion PelvisRot;
-            public Quaternion[] BoneRots;    // while down: each ragdoll bone's local rotation (same order on every machine)
 
             public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
             {
                 serializer.SerializeValue(ref Down);
                 serializer.SerializeValue(ref Knockdowns);
-                if (!Down) return;
-                serializer.SerializeValue(ref PelvisPos);
-                serializer.SerializeValue(ref PelvisRot);
-
-                int count = BoneRots?.Length ?? 0;
-                serializer.SerializeValue(ref count);
-                if (serializer.IsReader) BoneRots = new Quaternion[count];
-                for (int i = 0; i < count; i++) serializer.SerializeValue(ref BoneRots[i]);
             }
 
-            public bool Equals(RagdollState o)
-            {
-                if (Down != o.Down || Knockdowns != o.Knockdowns) return false;
-                if (!Down) return true;
-                if (PelvisPos != o.PelvisPos || PelvisRot != o.PelvisRot) return false;
-                int n = BoneRots?.Length ?? 0;
-                if (n != (o.BoneRots?.Length ?? 0)) return false;
-                for (int i = 0; i < n; i++) if (BoneRots[i] != o.BoneRots[i]) return false;
-                return true;
-            }
-
+            public bool Equals(RagdollState o) => Down == o.Down && Knockdowns == o.Knockdowns;
             public override bool Equals(object obj) => obj is RagdollState o && Equals(o);
-            public override int GetHashCode() => Down ? HashCode.Combine(Knockdowns, PelvisPos, PelvisRot) : Knockdowns.GetHashCode();
+            public override int GetHashCode() => HashCode.Combine(Down, Knockdowns);
         }
 
         private readonly NetworkVariable<RagdollState> _state =
@@ -75,13 +49,11 @@ namespace Hotshot.Player
 
         // ---- Owner ----
 
-        /// <summary>Owner, every frame while down: send the pose as it's drawn.</summary>
-        private void OwnerSyncPose(bool force = false)
+        /// <summary>Owner: down (this knockdown), and the first pose right away.</summary>
+        private void OwnerSetDown()
         {
-            var rots = new Quaternion[_bones.Length];
-            for (int i = 0; i < _bones.Length; i++) rots[i] = _bones[i].localRotation;
-            var next = new RagdollState { Down = true, Knockdowns = _knockdowns, PelvisPos = pelvis.position, PelvisRot = pelvis.rotation, BoneRots = rots };
-            if (force || !next.Equals(_state.Value)) _state.Value = next;
+            _state.Value = new RagdollState { Down = true, Knockdowns = _knockdowns };
+            OwnerSendPose(force: true);
         }
 
         /// <summary>Owner: up again.</summary>
@@ -134,44 +106,6 @@ namespace Hotshot.Player
                 _missedKnockdowns++;
             }
             _knockdowns = net.Knockdowns;
-        }
-
-        // Other machines: the pelvis pose we're showing, in the world. Kept here, not read back from the bone,
-        // because the root (and so the bone) moves under it with the network every frame.
-        private Vector3 _shownPelvisPos;
-        private Quaternion _shownPelvisRot = Quaternion.identity;
-
-        /// <summary>Other machines, on going down: start from the pose the body has now.</summary>
-        private void RemoteStartPose()
-        {
-            _shownPelvisPos = pelvis.position;
-            _shownPelvisRot = pelvis.rotation;
-            ApplyPose(_state.Value, 1f);   // then straight onto the owner's pose
-        }
-
-        /// <summary>Other machines, every frame while down: move toward the owner's latest pose.</summary>
-        private void RemoteFollowPose(float dt) => ApplyPose(_state.Value, 1f - Mathf.Exp(-poseFollow * dt));
-
-        private void ApplyPose(in RagdollState state, float t)
-        {
-            if (!state.Down || state.BoneRots == null) return;
-            if (state.BoneRots.Length != _bones.Length)
-            {
-                if (!_warnedBoneCount)
-                {
-                    _warnedBoneCount = true;
-                    Debug.LogError($"[PlayerRagdoll] {name}: the owner's ragdoll has {state.BoneRots.Length} bones, this copy " +
-                                   $"has {_bones.Length}. Same prefab on every machine? Only the pelvis follows.", this);
-                }
-            }
-            else
-            {
-                for (int i = 1; i < _bones.Length; i++)   // 0 is the pelvis, placed below
-                    _bones[i].localRotation = Quaternion.Slerp(_bones[i].localRotation, state.BoneRots[i], t);
-            }
-            _shownPelvisPos = Vector3.Lerp(_shownPelvisPos, state.PelvisPos, t);
-            _shownPelvisRot = Quaternion.Slerp(_shownPelvisRot, state.PelvisRot, t);
-            pelvis.SetPositionAndRotation(_shownPelvisPos, _shownPelvisRot);
         }
     }
 }

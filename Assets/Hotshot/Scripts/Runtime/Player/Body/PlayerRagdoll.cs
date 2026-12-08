@@ -406,7 +406,7 @@ namespace Hotshot.Player
                     if (IsOwner)
                     {
                         CopyPhysicsToBones();   // the visible body shows the physics one
-                        OwnerSyncPose();
+                        OwnerSendPose();   // once per network tick (PlayerRagdoll.Pose.cs)
                     }
                     else
                     {

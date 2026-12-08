@@ -24,10 +24,16 @@ namespace Hotshot.Player
             string gapText = gap > MaxRootGap ? $"<color=#ff6060>{gap:0.00} m</color>" : $"{gap:0.00} m";
             string body = PhysicsOn ? "   physics on" : "";
             string missed = _missedKnockdowns > 0 ? $"   missed {_missedKnockdowns}" : "";
+            string poses = "";
+            if (!IsOwner && _phase == Phase.Down)
+            {
+                (int count, float behind) = PoseBuffer();
+                poses = count == 0 ? "   <color=#ff6060>no poses yet</color>" : $"   poses {count}, {behind * 1000f:0} ms behind";
+            }
             string errors = _invariantErrors > 0 ? $"   <color=#ff6060><b>{_invariantErrors} invariant errors</b></color>" : "";
 
             return $"{phase} for {Time.time - _phaseStartTime:0.0}s   net {netPhase} {knock}{missed}\n" +
-                   $"   root→pelvis {gapText}{body}{errors}";
+                   $"   root→pelvis {gapText}{body}{poses}{errors}";
         }
     }
 }

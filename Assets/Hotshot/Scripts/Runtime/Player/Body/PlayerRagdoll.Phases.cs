@@ -95,7 +95,7 @@ namespace Hotshot.Player
 
                 PhysicsOnAt(_launch, _impactPoint, _push);
                 _downTime = _stillTime = 0f;
-                OwnerSyncPose(force: true);
+                OwnerSetDown();
             }
             else
             {
