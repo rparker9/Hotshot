@@ -11,8 +11,8 @@ namespace Hotshot.Player
     ///                       └──── knocked down again (other machines only: they can lag a whole get-up)
     ///
     /// SetPhase runs the old phase's Exit, then the new phase's Enter. Everything a phase turns on or off (the
-    /// motor, the Animator, bone physics and colliders, the camera, the root, the eyes, the hitbox) is in those
-    /// two, never elsewhere, so a switch can't half-happen. Any other switch is a bug and is refused loudly.
+    /// motor, the Animator, the physics skeleton, the camera, the eyes) is in those two, never elsewhere, so a
+    /// switch can't half-happen. Any other switch is a bug and is refused loudly.
     ///
     /// CheckInvariants (editor and development builds) checks every frame that the body really is in the state
     /// its phase says, and logs an error once per broken rule per phase.
@@ -79,7 +79,10 @@ namespace Hotshot.Player
             }
         }
 
-        /// <summary>The animation stops. Owner: the bones go limp with the launch. Others: they take the owner's pose.</summary>
+        /// <summary>
+        /// The animation stops. Owner: the physics skeleton takes over from the pose the body has now, launched.
+        /// Others: the bones take the owner's pose (no physics here).
+        /// </summary>
         private void EnterDown()
         {
             if (_animator != null) _animator.enabled = false;
@@ -90,61 +93,44 @@ namespace Hotshot.Player
                 _player.Motor.BaseVelocity = Vector3.zero;
                 _player.Motor.enabled = false;
 
-                foreach (Collider c in _colliders) c.enabled = true;
-                foreach (Rigidbody body in _bodies)
-                {
-                    body.isKinematic = false;
-                    body.linearVelocity = _launch;
-                    body.angularVelocity = Vector3.zero;
-                }
+                PhysicsOnAt(_launch, _impactPoint, _push);
                 _downTime = _stillTime = 0f;
                 OwnerSyncPose(force: true);
             }
             else
             {
-                // Knocked down again before a get-up's hold let go: the network has the root again.
-                _holdingRoot = false;
-                ApplyPose(_state.Value, 1f);   // start exactly on the owner's pose (no physics here)
+                RemoteStartPose();
             }
         }
 
         /// <summary>
-        /// Freeze the fallen pose, put the root at the get-up spot, hand the body back to the animation. LateTick
-        /// then blends from the fallen pose into it.
+        /// Freeze the fallen pose, switch the physics off, start the controller (the root followed the body, so
+        /// it's right there), hand the body back to the animation. LateTick then blends from the fallen pose.
         /// </summary>
         private void EnterGettingUp()
         {
-            for (int i = 0; i < _bodies.Length; i++) _fallenRot[i] = _bodies[i].transform.localRotation;
+            if (IsOwner) CopyPhysicsToBones();   // the very last physics pose
+            for (int i = 0; i < _bones.Length; i++) _fallenRot[i] = _bones[i].localRotation;
             _fallenPelvisPos = pelvis.position;
             _fallenPelvisRot = pelvis.rotation;
-
-            foreach (Rigidbody body in _bodies) body.isKinematic = true;
-            foreach (Collider c in _colliders) c.enabled = false;
+            PhysicsOff();
 
             if (IsOwner)
             {
                 _player.Motor.enabled = true;
-                _player.Motor.SetPosition(_getUpPos);
+                _player.Motor.SetPosition(_getUpPos);   // a short step: the root has been following the body
                 _player.Motor.BaseVelocity = Vector3.zero;
-                OwnerSetUp(_getUpPos);
-            }
-            else
-            {
-                HoldRoot(_state.Value.GetUpPos);
+                OwnerSetUp();
             }
 
-            // The root just jumped to the body; without this the eyes (and your view, and reach on the server)
-            // would ease across the gap from where the root was.
+            // The eyes are smoothed relative to the root; start them on the head, not easing in from it.
             if (_player.Sightline != null) _player.Sightline.SnapEyes();
             if (_animator != null) _animator.enabled = true;
             _blend = 0f;
         }
 
-        /// <summary>Back to normal: the hitbox goes back to its place on the body.</summary>
-        private void EnterUp()
-        {
-            if (_hitbox != null) _hitbox.SetLocalPositionAndRotation(_hitboxLocalPos, _hitboxLocalRot);
-        }
+        /// <summary>Back to normal. Nothing to switch: GettingUp already did it all.</summary>
+        private void EnterUp() { }
 
         // ============================================================
         // INVARIANTS (editor and development builds)
@@ -161,9 +147,7 @@ namespace Hotshot.Player
             {
                 case Phase.Up:
                     Expect(animatorOn, "the Animator on");
-                    Expect(AllBodies(kinematic: true), "every bone kinematic");
-                    Expect(AllColliders(on: false), "every bone collider off");
-                    Expect(!_holdingRoot || !owner, "the owner never holding its own root");
+                    Expect(!PhysicsOn, "the physics skeleton off");
                     break;
 
                 case Phase.Down:
@@ -171,24 +155,21 @@ namespace Hotshot.Player
                     Expect(!_player.IsSeated, "not seated");
                     if (owner)
                     {
-                        Expect(AllBodies(kinematic: false), "every bone simulated (not kinematic)");
-                        Expect(AllColliders(on: true), "every bone collider on");
+                        Expect(PhysicsOn, "the physics skeleton on");
+                        Expect(AllPhysics(simulated: true), "every physics bone simulated, with its collider on");
                         Expect(_player.Motor == null || !_player.Motor.enabled, "the character motor off");
+                        Expect(RootGap() < MaxRootGap, $"the root within {MaxRootGap} m of the body (it follows it)");
                     }
                     else
                     {
-                        Expect(AllBodies(kinematic: true), "every bone kinematic (only the owner simulates)");
-                        Expect(AllColliders(on: false), "every bone collider off (only the owner collides)");
-                        Expect(!_holdingRoot, "the root not held");
+                        Expect(!PhysicsOn, "the physics skeleton off (only the owner simulates)");
                     }
                     break;
 
                 case Phase.GettingUp:
                     Expect(animatorOn, "the Animator on");
-                    Expect(AllBodies(kinematic: true), "every bone kinematic");
-                    Expect(AllColliders(on: false), "every bone collider off");
+                    Expect(!PhysicsOn, "the physics skeleton off");
                     if (owner) Expect(_player.Motor == null || _player.Motor.enabled, "the character motor on");
-                    else Expect(_holdingRoot, "the root held at the get-up spot");
                     break;
             }
         }
@@ -201,15 +182,21 @@ namespace Hotshot.Player
                            $"(for {Time.time - _phaseStartTime:0.00}s) expected {rule}, and it isn't.", this);
         }
 
-        private bool AllBodies(bool kinematic)
+        // A body flying fast moves this far in a physics step or two before the root catches up.
+        private const float MaxRootGap = 1.5f;
+
+        /// <summary>How far (m, flat) the root is from the pelvis.</summary>
+        private float RootGap()
         {
-            foreach (Rigidbody body in _bodies) if (body.isKinematic != kinematic) return false;
-            return true;
+            Vector3 gap = pelvis.position - transform.position;
+            gap.y = 0f;
+            return gap.magnitude;
         }
 
-        private bool AllColliders(bool on)
+        private bool AllPhysics(bool simulated)
         {
-            foreach (Collider c in _colliders) if (c.enabled != on) return false;
+            foreach (Rigidbody body in _phys) if (body.isKinematic == simulated) return false;
+            foreach (Collider c in _physColliders) if (c.enabled != simulated) return false;
             return true;
         }
     }

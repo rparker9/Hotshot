@@ -20,14 +20,14 @@ namespace Hotshot.Player
             string netPhase = net.Down ? "down" : "up";
             string knock = net.Knockdowns == _knockdowns ? $"#{_knockdowns}" : $"<color=#ff6060>#{_knockdowns} vs net #{net.Knockdowns}</color>";
 
-            Vector3 gap = pelvis.position - transform.position;
-            gap.y = 0f;
-            string hold = _holdingRoot ? $"   <color=#80c0ff>holding root</color> {Vector3.Distance(transform.position, _heldRoot):0.00} m" : "";
+            float gap = RootGap();
+            string gapText = gap > MaxRootGap ? $"<color=#ff6060>{gap:0.00} m</color>" : $"{gap:0.00} m";
+            string body = PhysicsOn ? "   physics on" : "";
             string missed = _missedKnockdowns > 0 ? $"   missed {_missedKnockdowns}" : "";
             string errors = _invariantErrors > 0 ? $"   <color=#ff6060><b>{_invariantErrors} invariant errors</b></color>" : "";
 
             return $"{phase} for {Time.time - _phaseStartTime:0.0}s   net {netPhase} {knock}{missed}\n" +
-                   $"   root→pelvis {gap.magnitude:0.00} m{hold}{errors}";
+                   $"   root→pelvis {gapText}{body}{errors}";
         }
     }
 }

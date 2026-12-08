@@ -122,7 +122,11 @@ namespace Hotshot.Player
 
             // 5. Your camera at the eyes (with bob and speed effects), then the gun and hands.
             if (On(Camera)) Camera.LateTick();
-            if (!limp && On(WeaponPose)) WeaponPose.LateTick();
+            if (On(WeaponPose))
+            {
+                if (limp) WeaponPose.LimpTick();   // the gun rides on the hand while the body is physics
+                else WeaponPose.LateTick();
+            }
         }
 
         private static bool On(Behaviour part) => part != null && part.isActiveAndEnabled;

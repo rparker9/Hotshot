@@ -179,6 +179,20 @@ namespace Hotshot.Player
         // POSE (LateTick)
         // ============================================================
 
+        /// <summary>
+        /// Per-frame, instead of LateTick, while the body is limp (ragdoll): the gun sits on the hand socket, and the
+        /// held pose starts over from zero, so it blends back in after getting up.
+        /// Without this the gun keeps the offset from the hand it had in the last held frame (the held pose is
+        /// placed from the eyes, not the hand), and swings around the tumbling hand at that distance.
+        /// </summary>
+        internal void LimpTick()
+        {
+            if (!_ready) return;
+            if (_model != null) _model.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+            _blend = 0f;
+            _hasLastAim = false;
+        }
+
         /// <summary>Per-frame presentation. PlayerRoot calls this, in its frame order.</summary>
         internal void LateTick()
         {

@@ -1,6 +1,5 @@
 using KinematicCharacterController;
 using UnityEngine;
-using Hotshot.Combat;
 using Hotshot.Core;
 using Hotshot.Vehicles;
 
@@ -22,11 +21,16 @@ namespace Hotshot.Player
     /// orbits the body. Only the owner simulates it: other machines show the owner's bone pose (synced each network
     /// tick, only while down), so everyone sees the same fall. See PlayerRagdoll.Net.cs.
     ///
-    /// Getting up: once the body has been down Min Down Time and has settled (or after Max Down Time), the
-    /// controller is put back at the pelvis, on the ground, and the bones blend from where they fell back into
-    /// the animation over Blend Time.
+    /// The physics bodies live in a separate, invisible skeleton outside the player (PlayerRagdoll.Skeleton.cs);
+    /// while down, the visible bones copy it. The player's root follows the body along the ground under the pelvis
+    /// every physics step, so the root, the NetworkTransform, the hitbox and the eyes are always where the body
+    /// is, and moving the root can never disturb the physics.
     ///
-    /// While down: no input except looking, no damage, and the upright hitbox capsule follows the pelvis.
+    /// Getting up: once the body has been down Min Down Time and has settled (or after Max Down Time), the
+    /// physics skeleton switches off, the controller starts again (the root is already there), and the bones
+    /// blend from where they fell back into the animation over Blend Time.
+    ///
+    /// While down: no input except looking. The upright hitbox stays on the root, so it's where the body is.
     /// Bone colliders are only on while the owner's body is limp (other machines never turn them on).
     /// Setup: run the Ragdoll Wizard on the body; add a "Ragdoll" physics layer (see the branch notes).
     ///
@@ -68,6 +72,18 @@ namespace Hotshot.Player
         [Tooltip("Landing faster than this (m/s) knocks you down. 14 m/s is a fall of about 10 m.")]
         [Unit("m/s")][SerializeField, Min(0f)] private float fallSpeed = 14f;
 
+        [Header("Knocked down: how the body flies")]
+        [Tooltip("Spin (rad/s) per m/s of the push, when the push lands off the body's middle (a bumper at the " +
+                 "legs sweeps them forward and the upper body back). Without it, everything flies as one stiff piece.")]
+        [SerializeField, Min(0f)] private float tumblePerSpeed = 0.35f;
+        [Tooltip("Most spin (rad/s) a knockdown can start with.")]
+        [SerializeField, Min(0f)] private float maxTumble = 12f;
+        [Tooltip("Each limb gets a random extra velocity of this share of the launch speed, so arms and legs flail " +
+                 "on the way instead of holding the pose they were hit in.")]
+        [SerializeField, Range(0f, 1f)] private float flailPerSpeed = 0.2f;
+        [Tooltip("Random extra spin (rad/s) per limb.")]
+        [SerializeField, Min(0f)] private float flailSpin = 6f;
+
         [Header("Getting up")]
         [Unit("s")][SerializeField, Min(0f)] private float minDownTime = 1f;
         [Tooltip("Up anyway after this long, settled or not.")]
@@ -87,12 +103,6 @@ namespace Hotshot.Player
 
         private PlayerRoot _player;
         private Animator _animator;
-        private Rigidbody _pelvisBody;
-        private Rigidbody[] _bodies = new Rigidbody[0];
-        private Collider[] _colliders = new Collider[0];
-        private Transform _hitbox;
-        private Vector3 _hitboxLocalPos;
-        private Quaternion _hitboxLocalRot;
         private float _hipHeight;          // hips above the root when standing (bind pose)
         private bool _ready;
         private bool _pendingFall;         // a hard landing, knocked down on the next physics step
@@ -100,7 +110,9 @@ namespace Hotshot.Player
 
         private Phase _phase = Phase.Up;
         private float _downTime, _stillTime;
-        private Vector3 _launch;           // owner: the velocity the next knockdown starts with
+        private Vector3 _launch;           // owner: the velocity the next knockdown starts with...
+        private Vector3 _impactPoint;      // ...where it was pushed (world)...
+        private Vector3 _push;             // ...and which way, how hard (m/s), at that point
         private Vector3 _getUpPos;         // owner: where the next get-up puts the root
 
         // Getting up: the fallen pose, blended out
@@ -131,42 +143,22 @@ namespace Hotshot.Player
                 Debug.LogError($"[PlayerRagdoll] {name}: no Pelvis (and no humanoid Animator to find the Hips). No ragdoll.", this);
                 return;
             }
-            _pelvisBody = pelvis.GetComponent<Rigidbody>();
-            _bodies = pelvis.GetComponentsInChildren<Rigidbody>(true);
-            _colliders = pelvis.GetComponentsInChildren<Collider>(true);
-            if (_pelvisBody == null || _bodies.Length < 2)
+            // The Ragdoll Wizard's setup on the visible bones (parents come before children; the pelvis first).
+            Rigidbody[] authored = pelvis.GetComponentsInChildren<Rigidbody>(true);
+            if (authored.Length < 2 || authored[0].transform != pelvis)
             {
                 Debug.LogError($"[PlayerRagdoll] {name}: the body has no ragdoll. Run GameObject > 3D Object > Ragdoll on " +
                                "its bones (Pelvis = Hips).", this);
                 return;
             }
-
             int layer = LayerMask.NameToLayer(ragdollLayer);
             if (layer < 0)
                 Debug.LogError($"[PlayerRagdoll] {name}: there's no '{ragdollLayer}' layer. Add it in Tags and Layers; the " +
-                               "bones stay on their current layer until then.", this);
+                               "physics bones stay on Default until then.", this);
 
-            foreach (Collider c in _colliders)
-            {
-                if (layer >= 0) c.gameObject.layer = layer;
-                c.enabled = false;
-            }
-            foreach (Rigidbody body in _bodies)
-            {
-                body.isKinematic = true;
-                body.interpolation = RigidbodyInterpolation.Interpolate;
-            }
-            _fallenRot = new Quaternion[_bodies.Length];
-
+            if (!BuildPhysicsSkeleton(authored, layer)) return;
+            _fallenRot = new Quaternion[_bones.Length];
             _hipHeight = Mathf.Max(0f, pelvis.position.y - transform.position.y);
-
-            Hitbox hitbox = GetComponentInChildren<Hitbox>(true);
-            if (hitbox != null)
-            {
-                _hitbox = hitbox.transform;
-                _hitboxLocalPos = _hitbox.localPosition;
-                _hitboxLocalRot = _hitbox.localRotation;
-            }
             _ready = true;
         }
 
@@ -174,11 +166,7 @@ namespace Hotshot.Player
         {
             if (!_ready) return;
             if (IsOwner && _player.Movement != null) _player.Movement.Landed += OnLanded;
-            if (!IsOwner)
-            {
-                UnityEngine.Rendering.RenderPipelineManager.beginContextRendering += OnBeforeRender;
-                _knockdowns = _state.Value.Knockdowns;   // knockdowns before we joined aren't "missed"
-            }
+            if (!IsOwner) _knockdowns = _state.Value.Knockdowns;   // knockdowns before we joined aren't "missed"
             // A late joiner whose player is already down catches up in the first LateTick (RemoteReconcile).
         }
 
@@ -186,7 +174,13 @@ namespace Hotshot.Player
         {
             if (!_ready) return;
             if (IsOwner && _player.Movement != null) _player.Movement.Landed -= OnLanded;
-            UnityEngine.Rendering.RenderPipelineManager.beginContextRendering -= OnBeforeRender;
+            PhysicsOff();   // leaving while down: no physics body left tumbling in the world
+        }
+
+        public override void OnDestroy()
+        {
+            DestroyPhysicsSkeleton();   // it's not under the player, so it doesn't go with it by itself
+            base.OnDestroy();
         }
 
         // ============================================================
@@ -206,7 +200,7 @@ namespace Hotshot.Player
                     if (_pendingFall)
                     {
                         _pendingFall = false;
-                        OwnerKnockDown(_pendingLaunch);
+                        OwnerKnockDown(_pendingLaunch, transform.position, Vector3.zero);   // feet first, no push
                         break;
                     }
                     if (_player.Movement != null && _player.Movement.IsActive && !_player.IsSeated)
@@ -217,8 +211,9 @@ namespace Hotshot.Player
                     break;
 
                 case Phase.Down:
+                    FollowBody();
                     _downTime += dt;
-                    _stillTime = _pelvisBody.linearVelocity.magnitude < settleSpeed ? _stillTime + dt : 0f;
+                    _stillTime = PhysPelvis.linearVelocity.magnitude < settleSpeed ? _stillTime + dt : 0f;
                     if (_downTime >= minDownTime && (_stillTime >= settleTime || _downTime >= maxDownTime))
                         OwnerGetUp();
                     break;
@@ -263,7 +258,8 @@ namespace Hotshot.Player
                 if (Vector3.Dot(vehicleVel - motor.BaseVelocity, away) < vehicleHitSpeed * 0.5f) continue;
 
                 Vector3 launch = vehicleVel * hitCarry + away * hitPushAway + up * (hitLift + speed * hitLiftPerSpeed);
-                OwnerKnockDown(launch);
+                // Pushed where the vehicle touches us, the way it's going.
+                OwnerKnockDown(launch, Overlaps[i].ClosestPoint(pos + up * motor.Capsule.height * 0.5f), vehicleVel);
                 return;
             }
         }
@@ -295,7 +291,9 @@ namespace Hotshot.Player
             }
 
             if (_deckPeakVelocity.magnitude - velocity.magnitude >= throwSpeedDrop)
-                OwnerKnockDown(_deckPeakVelocity + _player.Motor.BaseVelocity + Vector3.up * throwLift);
+                // The truck stopped under our feet: they're held back, the rest carries on (pitches forward).
+                OwnerKnockDown(_deckPeakVelocity + _player.Motor.BaseVelocity + Vector3.up * throwLift,
+                               transform.position, velocity - _deckPeakVelocity);
         }
 
         /// <summary>From PlayerMovement: we landed falling this fast (m/s).</summary>
@@ -324,12 +322,17 @@ namespace Hotshot.Player
         // DOWN AND UP
         // ============================================================
 
-        /// <summary>OWNER: go limp now, launched at this velocity. Ignored while already down or seated.</summary>
-        public void OwnerKnockDown(Vector3 launch)
+        /// <summary>
+        /// OWNER: go limp now, launched at this velocity, pushed at this point (world) by this velocity change
+        /// (which sets the tumble). Ignored while already down or seated.
+        /// </summary>
+        public void OwnerKnockDown(Vector3 launch, Vector3 impactPoint, Vector3 push)
         {
             if (!_ready || !IsOwner || _phase != Phase.Up || _player.IsSeated) return;
 
             _launch = launch;
+            _impactPoint = impactPoint;
+            _push = push;
             _knockdowns++;                 // a new knockdown: other machines can tell it from the last one
             SetPhase(Phase.Down);
         }
@@ -337,14 +340,34 @@ namespace Hotshot.Player
         /// <summary>OWNER: put the controller back at the pelvis, on the ground, and start blending back.</summary>
         private void OwnerGetUp()
         {
-            Vector3 hips = pelvis.position;
-            int ignore = (1 << gameObject.layer) | (_colliders.Length > 0 ? 1 << _colliders[0].gameObject.layer : 0);
-            _getUpPos = Physics.Raycast(hips + Vector3.up * 0.5f, Vector3.down, out RaycastHit hit, 3f, ~ignore,
-                                        QueryTriggerInteraction.Ignore)
-                ? hit.point
-                : hips + Vector3.down * 0.9f;
-
+            _getUpPos = GroundUnder(PhysPelvis.position);
             SetPhase(Phase.GettingUp);
+        }
+
+        /// <summary>OWNER, every physics step while down: the root goes to the ground under the pelvis.</summary>
+        private void FollowBody() => transform.position = GroundUnder(PhysPelvis.position);
+
+        private static readonly RaycastHit[] GroundHits = new RaycastHit[8];
+
+        /// <summary>The ground under a point (skipping our own colliders), or a standing hip height below it.</summary>
+        private Vector3 GroundUnder(Vector3 point)
+        {
+            const float above = 0.5f, reach = 3f;
+            int count = Physics.RaycastNonAlloc(point + Vector3.up * above, Vector3.down, GroundHits, above + reach,
+                                                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            float best = float.MaxValue;
+            Vector3 ground = point + Vector3.down * _hipHeight;
+            for (int i = 0; i < count; i++)
+            {
+                Transform hit = GroundHits[i].collider.transform;
+                if (hit.IsChildOf(transform) || (_physRoot != null && hit.IsChildOf(_physRoot))) continue;   // us
+                if (GroundHits[i].distance < best)
+                {
+                    best = GroundHits[i].distance;
+                    ground = GroundHits[i].point;
+                }
+            }
+            return ground;
         }
 
         // ============================================================
@@ -355,24 +378,24 @@ namespace Hotshot.Player
         internal void LateTick()
         {
             if (!_ready) return;
-            if (!IsOwner)
-            {
-                RemoteReconcile();   // match the owner's phase (PlayerRagdoll.Net.cs)
-                RemoteHoldRoot();
-            }
+            if (!IsOwner) RemoteReconcile();   // match the owner's phase (PlayerRagdoll.Net.cs)
 
             switch (_phase)
             {
                 case Phase.Down:
-                    if (IsOwner) OwnerSyncPose();
-                    else RemoteFollowPose(Time.deltaTime);
+                    if (IsOwner)
+                    {
+                        CopyPhysicsToBones();   // the visible body shows the physics one
+                        OwnerSyncPose();
+                    }
+                    else
+                    {
+                        RemoteFollowPose(Time.deltaTime);
+                    }
 
-                    // The upright hitbox stays with the body.
-                    if (_hitbox != null)
-                        _hitbox.SetPositionAndRotation(pelvis.position + Vector3.down * _hipHeight + transform.rotation * _hitboxLocalPos,
-                                                       transform.rotation * _hitboxLocalRot);
                     if (IsOwner && _player.Camera != null)
-                        _player.Camera.SetThirdPerson(pelvis.position + Vector3.up * orbitHeight, orbitDistance, cut: true);
+                        _player.Camera.SetThirdPerson(pelvis.position + Vector3.up * orbitHeight, orbitDistance, cut: true,
+                                                      ignoreRoot: _physRoot);   // not our own limbs
                     break;
 
                 case Phase.GettingUp:
@@ -382,10 +405,9 @@ namespace Hotshot.Player
                     if (Time.frameCount != _phaseFrame)
                         _blend = Mathf.Min(1f, _blend + Time.deltaTime / blendTime);
                     float t = _blend * _blend * (3f - 2f * _blend);
-                    for (int i = 0; i < _bodies.Length; i++)
+                    for (int i = 1; i < _bones.Length; i++)   // 0 is the pelvis, placed below
                     {
-                        Transform bone = _bodies[i].transform;
-                        if (bone == pelvis) continue;
+                        Transform bone = _bones[i];
                         bone.localRotation = Quaternion.Slerp(_fallenRot[i], bone.localRotation, t);
                     }
                     pelvis.SetPositionAndRotation(Vector3.Lerp(_fallenPelvisPos, pelvis.position, t),
