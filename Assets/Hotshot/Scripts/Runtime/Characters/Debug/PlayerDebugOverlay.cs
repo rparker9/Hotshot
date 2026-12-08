@@ -53,7 +53,11 @@ namespace Hotshot.Characters
             {
                 if (ragdoll == null || !ragdoll.IsSpawned) continue;
                 shown++;
-                string who = ragdoll.IsOwner ? "you" : $"client {ragdoll.OwnerClientId}";
+                CharacterRoot character = ragdoll.GetComponent<CharacterRoot>();
+                string who = character == null ? "?"
+                           : character.IsLocal ? "you"
+                           : !character.IsPlayerControlled ? "NPC"
+                           : $"client {ragdoll.OwnerClientId}";
                 GUILayout.Space(4);
                 GUILayout.Label($"<b>{ragdoll.name}</b>  ({who})", _label);
                 GUILayout.Label("Ragdoll  " + ragdoll.DebugSummary(), _label);

@@ -6,7 +6,7 @@ using Hotshot.Characters;
 namespace Hotshot.Player
 {
     /// <summary>
-    /// YOUR PLAYER ONLY (IOwnerOnly: CharacterRoot switches it on): the player's brain (ICharacterBrain). It owns
+    /// YOUR PLAYER ONLY (ILocalPlayerOnly: CharacterRoot switches it on): the player's brain (ICharacterBrain). It owns
     /// your controls, pausing and the cursor, and each frame turns the keys and mouse into a CharacterIntent.
     /// It decides nothing about what the keys do: CharacterControl applies the intent by mode (on foot, driver,
     /// passenger, knocked down), the same way for players and NPCs.
@@ -15,7 +15,7 @@ namespace Hotshot.Player
     /// keeps applying gravity and a vehicle gets "no throttle".
     /// </summary>
     [RequireComponent(typeof(PlayerMovement))]
-    public sealed class PlayerInputRouter : MonoBehaviour, IOwnerOnly, ICharacterBrain
+    public sealed class PlayerInputRouter : MonoBehaviour, ILocalPlayerOnly, ICharacterBrain
     {
         private PlayerControls _controls;
 

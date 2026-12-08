@@ -4,7 +4,7 @@ using Hotshot.Characters;
 namespace Hotshot.Player
 {
     /// <summary>
-    /// YOUR PLAYER ONLY (IOwnerOnly: CharacterRoot switches it on): places your camera, once per frame, after
+    /// YOUR PLAYER ONLY (ILocalPlayerOnly: CharacterRoot switches it on): places your camera, once per frame, after
     /// everything it depends on has moved. On every other copy of the player the camera object stays off.
     ///
     /// First person (on foot, or a first-person seat): it starts on the look rig (PlayerAim turns it) and then
@@ -21,7 +21,7 @@ namespace Hotshot.Player
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(PlayerAim))]
-    public sealed partial class PlayerCamera : MonoBehaviour, IOwnerOnly
+    public sealed partial class PlayerCamera : MonoBehaviour, ILocalPlayerOnly
     {
         [Tooltip("Your camera: a child of the look rig's Pitch Pivot")]
         [SerializeField] private Camera playerCamera;

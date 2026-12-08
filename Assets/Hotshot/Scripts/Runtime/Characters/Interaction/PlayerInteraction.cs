@@ -100,7 +100,8 @@ namespace Hotshot.Characters
 
         private void Update()
         {
-            if (!IsOwner || _camera == null || _camera.Camera == null) return;
+            // Looking at things to use them is a person's: the prompt is camera-based. (NPCs don't interact yet.)
+            if (!_player.IsLocal || _camera == null || _camera.Camera == null) return;
 
             _lookedAt = _player.IsSeated ? null : FindLookedAt();
             UpdateModeActions();

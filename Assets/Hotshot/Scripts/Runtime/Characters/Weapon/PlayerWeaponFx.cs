@@ -20,7 +20,13 @@ namespace Hotshot.Characters
 
         private Transform _muzzle;
 
-        private void Awake() => _weapon = GetComponent<PlayerShooting>();
+        private CharacterRoot _player;
+
+        private void Awake()
+        {
+            _weapon = GetComponent<PlayerShooting>();
+            _player = GetComponent<CharacterRoot>();
+        }
 
         private void OnEnable()
         {
@@ -113,7 +119,8 @@ namespace Hotshot.Characters
         {
             if (sound == null) return;   // WeaponDefinition warns about missing sounds
 
-            if (_weapon.IsOwner) AudioService.Play2D(sound);
+            // Your own gun, at your ear. Not an NPC's on the server that owns it: that's out in the world.
+            if (_player != null && _player.IsLocal) AudioService.Play2D(sound);
             else AudioService.PlayAt(sound, MuzzlePosition);
         }
 

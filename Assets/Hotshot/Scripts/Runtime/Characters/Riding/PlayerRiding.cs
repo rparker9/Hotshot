@@ -179,18 +179,20 @@ namespace Hotshot.Characters
             transform.position = _seat.transform.position;
             if (_aim != null) _aim.SetEyeHeight(_seat.EyeHeight);
 
-            if (!IsOwner || _aim == null || _camera == null) return;
+            // The controlling machine aims relative to the seat; a person's camera follows the seat's view.
+            if (!IsOwner || _aim == null) return;
+            bool view = _player.IsLocal && _camera != null;
 
             if (_seat.ThirdPerson)
             {
                 // Halo-style: free world-space orbit around the vehicle.
                 _aim.SetReference(null);
-                _camera.SetThirdPerson(_seat.CameraFocusPoint, _seat.CameraDistance, _vehicleBody);   // speed effects added there
+                if (view) _camera.SetThirdPerson(_seat.CameraFocusPoint, _seat.CameraDistance, _vehicleBody);   // speed effects added there
             }
             else
             {
                 // First person: view is relative to the seat.
-                _camera.ClearThirdPerson();
+                if (view) _camera.ClearThirdPerson();
                 _aim.SetReference(_seat.ViewReference, _seat.YawLimit);
             }
         }

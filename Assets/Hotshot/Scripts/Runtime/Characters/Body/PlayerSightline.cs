@@ -97,11 +97,13 @@ namespace Hotshot.Characters
                 return;
             }
 
-            if (_player.IsLocal)
+            // The machine that controls this character aims it directly (no network lag): you on yours, the
+            // server for an NPC.
+            if (_player.IsOwner)
             {
                 _aim = _player.Aim;
                 if (_aim == null)
-                    Debug.LogError($"[PlayerSightline] {name}: no PlayerAim, so your body's aim is your synced aim (laggy).", this);
+                    Debug.LogError($"[PlayerSightline] {name}: no PlayerAim, so this body's aim is its synced aim (laggy).", this);
             }
 
             if (eye == null) eye = GetComponentInChildren<EyePoint>();

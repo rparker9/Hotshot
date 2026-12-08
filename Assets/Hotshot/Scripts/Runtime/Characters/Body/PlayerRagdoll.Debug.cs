@@ -20,7 +20,7 @@ namespace Hotshot.Characters
 
         private void Update()
         {
-            if (!_ready || !IsSpawned || !IsOwner || !Debug.isDebugBuild) return;
+            if (!_ready || !IsSpawned || !_player.IsLocal || !Debug.isDebugBuild) return;   // your own player only
             Keyboard kb = Keyboard.current;
             if (kb == null || !kb[debugKnockdownKey].wasPressedThisFrame) return;
 
@@ -60,7 +60,8 @@ namespace Hotshot.Characters
         }
 
         /// <summary>This machine's part in this player's ragdoll, for logs and the readout.</summary>
-        private string Role => IsServer ? (IsOwner ? "host, own player: simulates" : "server: simulates")
+        private string Role => IsServer ? (_player.IsLocal ? "host, own player: simulates"
+                                           : IsOwner ? "server, its NPC: simulates" : "server: simulates")
                                         : (IsOwner ? "owner: plays back, moves the root" : "client: plays back");
 
         /// <summary>One or two lines of rich text for the debug overlay.</summary>

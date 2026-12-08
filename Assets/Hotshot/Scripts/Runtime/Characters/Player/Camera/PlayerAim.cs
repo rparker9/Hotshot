@@ -4,8 +4,11 @@ using Hotshot.Characters;
 namespace Hotshot.Player
 {
     /// <summary>
-    /// YOUR PLAYER ONLY (IOwnerOnly: CharacterRoot switches it on): your aim. Mouse look turns the look rig (Yaw Pivot, then Pitch Pivot), with smoothing and pitch
-    /// limits; recoil kicks it and settles back; in a vehicle seat it's relative to the seat, with a yaw limit.
+    /// THE CONTROLLING MACHINE ONLY (IOwnerOnly: CharacterRoot switches it on for the owner): the character's aim.
+    /// Yours on your machine; an NPC's on the server. It turns the look rig (Yaw Pivot, then Pitch Pivot), with
+    /// pitch limits: by mouse look (ApplyLook, with sensitivity and smoothing; the player's brain) or outright
+    /// (SetAngles; an AI aiming at something). Recoil kicks it and settles back; in a vehicle seat it's relative
+    /// to the seat, with a yaw limit.
     /// It never moves the camera itself (PlayerCamera does). Other machines see your aim through CharacterRoot.
     ///
     /// SetEyeHeight raises or lowers the rig for seats, and works on every machine (switched off or not). (Shots and reach start from the EyePoint,

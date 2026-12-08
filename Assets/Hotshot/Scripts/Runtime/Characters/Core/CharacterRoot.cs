@@ -11,14 +11,23 @@ using Hotshot.Player;
 namespace Hotshot.Characters
 {
     /// <summary>
-    /// Marks a component that only ever runs on the machine that owns the player: your input, your aim, your
-    /// camera. It's a plain MonoBehaviour with no network code: CharacterRoot switches it on for the owner and leaves it
-    /// off everywhere else. Do setup in OnEnable and cleanup in OnDisable.
+    /// Marks a component that runs only on the machine that controls the character (its owner): a player's aim
+    /// on their machine, an NPC's aim and brain on the server. A plain MonoBehaviour with no network code:
+    /// CharacterRoot switches it on for the owner and leaves it off everywhere else. Do setup in OnEnable and
+    /// cleanup in OnDisable.
     ///
-    /// Leave these components unticked (disabled) in the prefab. Unity runs OnEnable as soon as the player is
+    /// Leave these components unticked (disabled) in the prefab. Unity runs OnEnable as soon as the character is
     /// created, before anyone knows who owns it, so an enabled one would start on every machine.
     /// </summary>
     public interface IOwnerOnly { }
+
+    /// <summary>
+    /// Marks a component that runs only for a person playing this character, on their machine: input, the
+    /// camera. Like IOwnerOnly (switched on by CharacterRoot, unticked in the prefab), but only when the
+    /// character is player-controlled: never for an NPC, even on the server that owns it. An NPC that has one
+    /// gets an error and the part stays off.
+    /// </summary>
+    public interface ILocalPlayerOnly { }
 
     /// <summary>
     /// THE CHARACTER: a player today, NPCs next (claude/npc-character-plan.md). One per character prefab, on the
@@ -28,13 +37,16 @@ namespace Hotshot.Characters
     ///   Parts       Movement, Aim, Camera, Shooting, Riding... every player component, found once.
     ///   Brain       the ICharacterBrain on this object (the player's input; an AI later). Every frame, wherever
     ///               it's switched on, its intent goes to CharacterControl, which applies it to the parts.
-    ///   IsLocal     true on the machine that owns this player ("is this me?"). Asked here, nowhere else.
+    ///   IsLocal     "is this me?": a person plays this character (its brain is player-controlled) on this
+    ///               machine. Never true for an NPC, even on the server that owns it. Asked here, nowhere else.
+    ///               (IsOwner alone means "this machine controls it": the player's, or the server for an NPC.)
     ///   Synced state (below) the values every machine needs. The network values are private: read the plain
     ///               properties and events, write through the methods, which say who may write:
     ///                 Motion (OWNER writes, PlayerMovement, every frame): movement and aim, as one PlayerMotion.
     ///                 Held   (SERVER writes, PlayerInteraction): the object in the player's hands.
     ///                 Seat   (SERVER writes, VehicleSeating through ISeatOccupant): which vehicle seat, if any.
-    ///   Owner-only  switches the IOwnerOnly components (input, aim, camera) on for the owner, off elsewhere.
+    ///   Switching   IOwnerOnly parts (aim) on for the owner; ILocalPlayerOnly parts (input, camera) on only
+    ///               when IsLocal; both off elsewhere.
     ///   Spawning    tells the parts that aren't networked themselves (sightline, animation, weapon pose) when
     ///               the player spawns and despawns.
     ///   Frame order Update: the brain decides, CharacterControl applies it (before the parts' own Updates, so
@@ -116,7 +128,10 @@ namespace Hotshot.Characters
         }
 
         /// <summary>This machine owns this player: it's "me". False until spawned.</summary>
-        public bool IsLocal => IsSpawned && IsOwner;
+        public bool IsLocal => IsSpawned && IsOwner && IsPlayerControlled;
+
+        /// <summary>A person plays this character (its brain says so); false for an NPC, or with no brain.</summary>
+        public bool IsPlayerControlled => Brain != null && Brain.IsPlayerControlled;
 
         // ============================================================
         // FRAME ORDER
@@ -161,25 +176,36 @@ namespace Hotshot.Characters
         private static bool On(Behaviour part) => part != null && part.isActiveAndEnabled;
 
         // ============================================================
-        // OWNER-ONLY PARTS
+        // OWNER-ONLY AND LOCAL-PLAYER-ONLY PARTS
         // ============================================================
 
         private readonly List<Behaviour> _ownerOnly = new();
+        private readonly List<Behaviour> _localOnly = new();
 
         /// <summary>The components only the owner runs (for the Inspector and debugging).</summary>
         public IReadOnlyList<Behaviour> OwnerOnlyParts => _ownerOnly;
 
+        /// <summary>The components only a person playing this character runs (for the Inspector and debugging).</summary>
+        public IReadOnlyList<Behaviour> LocalPlayerOnlyParts => _localOnly;
+
         private void Awake()
         {
-            foreach (IOwnerOnly marked in GetComponentsInChildren<IOwnerOnly>(true))
+            Collect<IOwnerOnly>(_ownerOnly);
+            Collect<ILocalPlayerOnly>(_localOnly);
+        }
+
+        /// <summary>Finds the marked parts and makes sure they start off (see IOwnerOnly).</summary>
+        private void Collect<TMarker>(List<Behaviour> into)
+        {
+            foreach (TMarker marked in GetComponentsInChildren<TMarker>(true))
             {
                 if (marked is not Behaviour behaviour) continue;
-                _ownerOnly.Add(behaviour);
+                into.Add(behaviour);
 
                 if (behaviour.enabled)
                 {
                     Debug.LogError($"[CharacterRoot] {name}: {behaviour.GetType().Name} is enabled in the prefab. " +
-                                   "Untick it: it may already have started on a machine that doesn't own this player.",
+                                   "Untick it: it may already have started on a machine that doesn't own this character.",
                                    behaviour);
                     behaviour.enabled = false;
                 }
@@ -324,23 +350,42 @@ namespace Hotshot.Characters
             if (WeaponPose != null) WeaponPose.OnPlayerSpawned();
 
             if (!IsOwner) return;
-            LocalPlayer.Register(NetworkObject);
+
+            // The machine that controls this character: its aim (and an NPC's brain).
             foreach (Behaviour behaviour in _ownerOnly)
                 if (behaviour != null) behaviour.enabled = true;
+
+            if (IsPlayerControlled)
+            {
+                // A person plays it, here: "my player". Input and camera on.
+                LocalPlayer.Register(NetworkObject);
+                foreach (Behaviour behaviour in _localOnly)
+                    if (behaviour != null) behaviour.enabled = true;
+            }
+            else if (_localOnly.Count > 0)
+            {
+                var names = new List<string>();
+                foreach (Behaviour behaviour in _localOnly) if (behaviour != null) names.Add(behaviour.GetType().Name);
+                Debug.LogError($"[CharacterRoot] {name}: not player-controlled (brain: " +
+                               $"{(Brain != null ? Brain.GetType().Name : "none")}), but it has player-only parts: " +
+                               $"{string.Join(", ", names)}. They stay off; remove them from this prefab.", this);
+            }
         }
 
         public override void OnNetworkDespawn()
         {
             _held.OnValueChanged -= OnHeldValueChanged;
 
-            // Let owner-only parts clean up (cursor, fallback camera...) before the player goes away.
+            // Let the switched parts clean up (cursor, fallback camera...) before the character goes away.
+            foreach (Behaviour behaviour in _localOnly)
+                if (behaviour != null) behaviour.enabled = false;
             foreach (Behaviour behaviour in _ownerOnly)
                 if (behaviour != null) behaviour.enabled = false;
 
             if (WeaponPose != null) WeaponPose.OnPlayerDespawned();
             if (Sightline != null) Sightline.OnPlayerDespawned();
 
-            if (IsOwner) LocalPlayer.Unregister(NetworkObject);
+            if (IsOwner && IsPlayerControlled) LocalPlayer.Unregister(NetworkObject);
         }
 
         private void OnHeldValueChanged(NetworkObjectReference previous, NetworkObjectReference current) =>
