@@ -2,6 +2,7 @@
   <Project Path="Hotshot.Characters.csproj" />
   <Project Path="Hotshot.Core.csproj" />
   <Project Path="Hotshot.Level.csproj" />
+  <Project Path="Hotshot.Claimants.csproj" />
   <Project Path="Hotshot.Combat.csproj" />
   <Project Path="Assembly-CSharp.csproj" />
   <Project Path="Assembly-CSharp-Editor.csproj" />
@@ -11,7 +12,6 @@
   <Project Path="Hotshot.Player.csproj" />
   <Project Path="Hotshot.World.csproj" />
   <Project Path="Hotshot.Editor.csproj" />
-  <Project Path="Hotshot.Claimants.csproj" />
   <Project Path="Hotshot.Interaction.csproj" />
   <Project Path="KinematicCharacterController.Editor.csproj" />
   <Project Path="KinematicCharacterController.csproj" />

@@ -32,7 +32,7 @@ namespace Hotshot.Claimants
             _waited = running ? _waited + Time.deltaTime : 0f;
 
             // If it isn't beside the vehicle yet, TryLeap refuses and it tries again next frame.
-            if (_waited >= leapAfter) _motor.TryLeap();
+            if (_waited >= leapAfter) _motor.ServerTryLeap();
         }
     }
 }

@@ -8,9 +8,13 @@ namespace Hotshot.Claimants
     /// <summary>
     /// Moves the claimant: beside a vehicle, onto it, with it, and off it again. On the ground this object is
     /// the point beneath the creature; off the ground it's the middle of its body. ClaimantBody poses the rest.
+    ///
+    /// Written as if there were one machine: every machine runs this, and Decide (ClaimantMotor.Net.cs) makes
+    /// only the server's changes of state count.
     /// </summary>
     [DefaultExecutionOrder(50)]   // after the vehicle has moved this frame
-    public sealed class ClaimantMotor : MonoBehaviour
+    [DisallowMultipleComponent]
+    public sealed partial class ClaimantMotor : NetBehaviour
     {
         private const float TeleportDistance = 5f;   // moved further than this in a frame: placed, not driven
         private const float GatherTime = 0.3f;
@@ -71,30 +75,81 @@ namespace Hotshot.Claimants
         /// <summary>Away from the vehicle, on the side it clings to.</summary>
         public Vector3 Outward => follow.right * Mathf.Sign(clingAt.x);
 
-        private void OnEnable()
+        private bool OnGround => State is ClaimantState.Running or ClaimantState.Gathering;
+
+        // ============================================================
+        // STATES
+        // ============================================================
+
+        /// <summary>Spawned: appear beside the vehicle, in this state.</summary>
+        private void Begin(ClaimantState state)
         {
-            Velocity = Vector3.zero;
-            Enter(ClaimantState.Running);
             if (follow == null)
+            {
                 Debug.LogError($"[ClaimantMotor] {name}: nothing to Follow, so it won't move.", this);
-            else
-                _followPosition = follow.position;
+                return;
+            }
+            _followPosition = follow.position;
+            Velocity = Vector3.zero;
+            AppearBeside();
+            Enter(state);
         }
 
+        private void AppearBeside()
+        {
+            transform.position = PlaceBeside;
+            transform.position = Ground(transform.position);
+        }
+
+        /// <summary>Start a state. Everything it needs is set up here, whatever came before.</summary>
         private void Enter(ClaimantState state)
         {
+            bool wasOnGround = OnGround;
             State = state;
             StateTime = 0f;
+
+            switch (state)
+            {
+                case ClaimantState.Running:
+                    Strain = 0f;
+                    transform.position = Ground(transform.position);
+                    transform.rotation = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
+                    Velocity = Flat(Velocity);
+                    break;
+
+                case ClaimantState.Leaping:
+                    // From the ground beneath it to the middle of its body.
+                    if (wasOnGround) transform.position += Vector3.up * BodyHeight;
+                    _leapFrom = follow.InverseTransformPoint(transform.position);
+                    break;
+
+                case ClaimantState.Clinging:
+                    Strain = 0f;
+                    Sway = Vector3.zero;
+                    _swayVelocity = Outward * -3.4f + Vector3.down * 1.6f;   // it hits hard
+                    _anchor = follow.TransformPoint(clingAt);
+                    _anchorVelocity = _vehicleVelocity;
+                    _load = Vector3.zero;
+                    break;
+
+                case ClaimantState.Thrown:
+                    Velocity = Flat(_vehicleVelocity) * 0.86f + Outward * 4f + Vector3.up * 3.2f;
+                    break;
+            }
         }
 
         private void Update()
         {
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
-            if (follow == null || dt <= 0f) return;   // reported in OnEnable
+            if (!IsSpawned || follow == null || dt <= 0f) return;   // reported in Begin
 
             Vector3 moved = follow.position - _followPosition;
             _followPosition = follow.position;
-            if (moved.magnitude > TeleportDistance) moved = Vector3.zero;
+            if (moved.magnitude > TeleportDistance)
+            {
+                moved = Vector3.zero;
+                if (OnGround) AppearBeside();
+            }
             _vehicleVelocity = moved / Time.deltaTime;
 
             StateTime += dt;
@@ -103,12 +158,14 @@ namespace Hotshot.Claimants
                 case ClaimantState.Running: Run(dt); break;
                 case ClaimantState.Gathering:
                     Run(dt);
-                    if (StateTime >= GatherTime) StartLeap();
+                    if (StateTime >= GatherTime) Decide(ClaimantState.Leaping);
                     break;
                 case ClaimantState.Leaping: Leap(dt); break;
                 case ClaimantState.Clinging: Cling(dt); break;
                 case ClaimantState.Thrown: Tumble(dt); break;
             }
+
+            NetTick(dt);
         }
 
         // ============================================================
@@ -127,25 +184,19 @@ namespace Hotshot.Claimants
             if (Velocity.magnitude > 1f) TurnToward(Quaternion.LookRotation(Velocity, Vector3.up), dt);
         }
 
-        /// <summary>Gather and leap onto the vehicle. False if it isn't running beside it.</summary>
-        public bool TryLeap()
+        /// <summary>SERVER: gather and leap onto the vehicle. False if it isn't running beside it.</summary>
+        public bool ServerTryLeap()
         {
+            if (!RequireServer()) return false;
             if (follow == null || State != ClaimantState.Running) return false;
             if (Flat(PlaceBeside - transform.position).magnitude > LeapRange) return false;
-            Enter(ClaimantState.Gathering);
+            Decide(ClaimantState.Gathering);
             return true;
         }
 
         // ============================================================
         // LEAPING
         // ============================================================
-
-        private void StartLeap()
-        {
-            transform.position += Vector3.up * BodyHeight;   // from the ground beneath it to the middle of its body
-            _leapFrom = follow.InverseTransformPoint(transform.position);
-            Enter(ClaimantState.Leaping);
-        }
 
         /// <summary>An arc worked out in the vehicle's space, so it lands however the vehicle moves meanwhile.</summary>
         private void Leap(float dt)
@@ -156,15 +207,7 @@ namespace Hotshot.Claimants
             Velocity = (position - transform.position) / dt;
             transform.position = position;
             TurnToward(follow.rotation, dt);
-            if (t < 1f) return;
-
-            Enter(ClaimantState.Clinging);
-            Strain = 0f;
-            Sway = Vector3.zero;
-            _swayVelocity = Outward * -3.4f + Vector3.down * 1.6f;   // it hits hard
-            _anchor = follow.TransformPoint(clingAt);
-            _anchorVelocity = _vehicleVelocity;
-            _load = Vector3.zero;
+            if (t >= 1f) Decide(ClaimantState.Clinging);
         }
 
         // ============================================================
@@ -205,18 +248,12 @@ namespace Hotshot.Claimants
             _load = Vector3.Lerp(_load, Flat(change) / dt, 1f - Mathf.Exp(-12f * dt));
             float over = _load.magnitude - comfortableLoad;
             Strain = Mathf.Clamp01(Strain + (over > 0f ? over * strainRate : -recovery) * dt);
-            if (Strain >= 1f) ThrowOff();
+            if (Strain >= 1f) Decide(ClaimantState.Thrown);
         }
 
         // ============================================================
         // THROWN OFF
         // ============================================================
-
-        private void ThrowOff()
-        {
-            Velocity = Flat(_vehicleVelocity) * 0.86f + Outward * 4f + Vector3.up * 3.2f;
-            Enter(ClaimantState.Thrown);
-        }
 
         private void Tumble(float dt)
         {
@@ -231,13 +268,7 @@ namespace Hotshot.Claimants
                 Velocity = Flat(Velocity) * Mathf.Exp(-2.6f * dt) + Vector3.up * bounce;
             }
             transform.position = position;
-            if (StateTime < ThrownTime) return;
-
-            transform.position = Ground(position);
-            transform.rotation = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
-            Velocity = Flat(Velocity);
-            Strain = 0f;
-            Enter(ClaimantState.Running);
+            if (StateTime >= ThrownTime) Decide(ClaimantState.Running);
         }
 
         // ============================================================
