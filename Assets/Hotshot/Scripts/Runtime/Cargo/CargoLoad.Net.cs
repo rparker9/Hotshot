@@ -5,12 +5,12 @@ namespace Hotshot.Cargo
 {
     /// <summary>
     /// The network side of CargoLoad. Only the server's decisions are synced: which state it's in, and how far
-    /// its straps are undone. CargoLoad.cs is where it goes and how it looks.
+    /// each strap is undone. CargoLoad.cs is where it goes and how it looks.
     /// </summary>
     public sealed partial class CargoLoad
     {
         private readonly NetworkVariable<CargoState> _netState = new(CargoState.Strapped);
-        private readonly NetworkVariable<float> _netUndone = new(0f);
+        private readonly NetworkVariable<uint> _netStraps = new(0u);   // four bits per strap: 0 tight .. 15 off
 
         public override void OnNetworkSpawn()
         {
@@ -35,11 +35,13 @@ namespace Hotshot.Cargo
         {
             if (IsServer)
             {
-                _netUndone.Value = Mathf.Floor(Undone * 50f) / 50f;   // in steps, so it isn't sent every tick
+                uint bits = 0;
+                for (int i = 0; i < _undone.Length; i++) bits |= (uint)Mathf.FloorToInt(_undone[i] * 15f) << (i * 4);
+                _netStraps.Value = bits;   // only sent when it changes
                 return;
             }
             if (State != _netState.Value) Enter(_netState.Value);
-            Undone = _netUndone.Value;
+            for (int i = 0; i < _undone.Length; i++) _undone[i] = ((_netStraps.Value >> (i * 4)) & 15u) / 15f;
         }
     }
 }

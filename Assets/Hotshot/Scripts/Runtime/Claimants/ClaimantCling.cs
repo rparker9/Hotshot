@@ -64,23 +64,26 @@ namespace Hotshot.Claimants
             else arm.ReachFor(grip, 42f);
         }
 
-        /// <summary>Hold on. As strain builds, hands come loose one at a time, starting with the last arm.</summary>
-        public void Cling(int index, ClaimantArm arm, ClaimantMotor motor, int busyArms, float dt)
+        /// <summary>Lost its grip: the hand flails.</summary>
+        public void Flail(int index, ClaimantArm arm, ClaimantMotor motor, float dt)
+        {
+            Release(index);
+            Hold hold = _holds[index];
+            hold.Wobble += dt * (8f + index);
+            Vector3 flail = motor.Outward * (0.6f + 0.5f * Mathf.Sin(hold.Wobble))
+                          + Vector3.up * (0.8f * Mathf.Sin(hold.Wobble * 0.7f + index) - 0.1f)
+                          + motor.Vehicle.forward * (0.4f * Mathf.Cos(hold.Wobble) - 0.7f * arm.Length);
+            arm.ReachFor(arm.Root + flail, 12f);
+        }
+
+        /// <summary>The hand has hold of the vehicle.</summary>
+        public bool IsAttached(int index) => _holds[index].Attached;
+
+        /// <summary>Hold on to the vehicle, finding a new grip if there's none or it's out of reach.</summary>
+        public void Cling(int index, ClaimantArm arm, ClaimantMotor motor)
         {
             Hold hold = _holds[index];
             Transform vehicle = motor.Vehicle;
-
-            int loose = Mathf.FloorToInt(motor.Strain * (_holds.Length - busyArms));
-            if (index >= _holds.Length - loose)
-            {
-                hold.Chosen = hold.Attached = false;
-                hold.Wobble += dt * (8f + index);
-                Vector3 flail = motor.Outward * (0.6f + 0.5f * Mathf.Sin(hold.Wobble))
-                              + Vector3.up * (0.8f * Mathf.Sin(hold.Wobble * 0.7f + index) - 0.1f)
-                              + vehicle.forward * (0.4f * Mathf.Cos(hold.Wobble) - 0.7f * arm.Length);
-                arm.ReachFor(arm.Root + flail, 12f);
-                return;
-            }
 
             bool tooFar = hold.Chosen && Vector3.Distance(vehicle.TransformPoint(hold.Grip), arm.Root) > arm.Length;
             if (!hold.Chosen || tooFar)

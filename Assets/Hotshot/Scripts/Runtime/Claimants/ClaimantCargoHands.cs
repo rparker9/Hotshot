@@ -3,39 +3,26 @@ using Hotshot.Cargo;
 
 namespace Hotshot.Claimants
 {
-    /// <summary>Where the busy hands go: picking at the straps, grabbing hold of everything, or carrying.</summary>
+    /// <summary>Where a hand goes when its job is the cargo: pulling at a strap, or carrying.</summary>
     public sealed class ClaimantCargoHands
     {
-        // Places on the cargo, one per arm, as fractions of its size. +x is the side it climbs up.
-        private static readonly Vector3[] Places =
-        {
-            new(0.5f, 0.4f, 0.35f), new(0.5f, 0.4f, -0.35f), new(0f, 0.5f, 0.5f),
-            new(0f, 0.5f, -0.5f), new(-0.5f, 0.3f, 0f), new(0.5f, -0.2f, 0.5f),
-        };
+        private const float PullReach = 0.12f;   // m a strap gives each time it's yanked
 
-        public void Move(int index, ClaimantArm arm, CargoLoad cargo, ClaimantMood mood)
+        /// <summary>Moves the hand and returns the point it has to be touching to get anything done.</summary>
+        public Vector3 Move(int index, ClaimantArm arm, CargoLoad cargo, ArmJob job)
         {
-            Vector3 place = Places[index % Places.Length];
-            switch (mood)
+            if (job.Kind == JobKind.Carry)
             {
-                case ClaimantMood.Drawn:
-                    // Small, separate, fiddling movements: each hand keeps its own time.
-                    float time = Time.time * (2.6f + index * 0.7f) + index * 2f;
-                    Vector3 fiddle = new(
-                        0.09f * Mathf.Sin(time),
-                        0.2f * Mathf.Max(0f, Mathf.Sin(time * 1.3f)),
-                        0.14f * Mathf.Sin(time * 0.5f));
-                    arm.ReachFor(cargo.PointOn(place + fiddle), 9f);
-                    break;
-
-                case ClaimantMood.Desperate:
-                    arm.ReachFor(cargo.PointOn(place), 30f);
-                    break;
-
-                case ClaimantMood.Carrying:
-                    arm.ReachFor(cargo.PointOn(new Vector3(index % 2 == 0 ? -0.5f : 0.5f, 0f, 0f)), 45f);
-                    break;
+                Vector3 side = cargo.PointOn(new Vector3(index % 2 == 0 ? -0.5f : 0.5f, 0f, 0f));
+                arm.ReachFor(side, 45f);
+                return side;
             }
+
+            // Yank, ease off, yank: each arm in its own time.
+            Vector3 strap = cargo.StrapPoint(job.Strap, arm.Root);
+            float yank = Mathf.Max(0f, Mathf.Sin(Time.time * (6f + index) + index * 2f));
+            arm.ReachFor(strap + (arm.Root - strap).normalized * (PullReach * yank), 14f);
+            return strap;
         }
     }
 }

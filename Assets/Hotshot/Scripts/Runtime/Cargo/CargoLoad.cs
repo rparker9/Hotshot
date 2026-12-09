@@ -16,11 +16,14 @@ namespace Hotshot.Cargo
     [DisallowMultipleComponent]
     public sealed partial class CargoLoad : NetBehaviour
     {
+        private const int MaxStraps = 8;
+        private const float LiftTime = 0.4f;   // s to go from where it was into someone's hands
+
         [Tooltip("Where it's strapped: an empty object on the vehicle, at the middle of the cargo.")]
         [SerializeField] private Transform spot;
         [Tooltip("Its size. Hands reach for points on a box this big.")]
         [Unit("m")][SerializeField] private Vector3 size = new(0.8f, 0.5f, 1f);
-        [Tooltip("What holds it down. They come off one by one, in this order.")]
+        [Tooltip("What holds it down (8 at most). Each comes off when it has been pulled loose.")]
         [SerializeField] private GameObject[] straps = new GameObject[0];
 
         [Header("Dropped")]
@@ -29,31 +32,55 @@ namespace Hotshot.Cargo
         [Unit("m")][SerializeField, Min(0f)] private float returnHeight = 1.5f;
 
         private float _stateTime;
-        private Vector3 _looseFrom;        // in the spot's space
-        private Quaternion _looseTurn;
+        private Vector3 _place;            // where it is now, in the spot's space
+        private Quaternion _turn = Quaternion.identity;
+        private Vector3 _fromPlace;        // where it was when this state began
+        private Quaternion _fromTurn = Quaternion.identity;
         private float _lurch;              // 1 = just jolted, fades to 0
-        private int _strapsOn;
+        private float[] _undone;           // per strap: 0 = tight, 1 = off
+        private Vector3[] _strapRest;      // where each strap sits when it's tight
 
         public CargoState State { get; private set; }
-        /// <summary>0 = strapped down tight, 1 = free to take.</summary>
-        public float Undone { get; private set; }
+        public int StrapCount => straps.Length;
+        public bool IsFastened(int strap) => State == CargoState.Strapped && _undone[strap] < 1f;
+        public bool AnyFastened
+        {
+            get
+            {
+                for (int i = 0; i < straps.Length; i++)
+                    if (IsFastened(i)) return true;
+                return false;
+            }
+        }
+
+        private void Awake()
+        {
+            if (straps.Length == 0)
+                Debug.LogWarning($"[CargoLoad] {name}: no Straps, so it can be picked straight up.", this);
+            if (straps.Length > MaxStraps)
+                Debug.LogError($"[CargoLoad] {name}: {straps.Length} straps, but only {MaxStraps} can be synced.", this);
+
+            _undone = new float[straps.Length];
+            _strapRest = new Vector3[straps.Length];
+            for (int i = 0; i < straps.Length; i++)
+            {
+                if (straps[i] != null) _strapRest[i] = straps[i].transform.localPosition;
+                else Debug.LogError($"[CargoLoad] {name}: Straps element {i} is empty.", this);
+            }
+        }
 
         /// <summary>Start a state. Everything it needs is set up here, whatever came before.</summary>
         private void Enter(CargoState state)
         {
             State = state;
             _stateTime = 0f;
+            _fromPlace = _place;
+            _fromTurn = _turn;
 
-            switch (state)
+            if (state == CargoState.Strapped)
             {
-                case CargoState.Strapped:
-                    Undone = 0f;
-                    _lurch = 1f;
-                    break;
-                case CargoState.Loose:
-                    _looseFrom = spot.InverseTransformPoint(transform.position);
-                    _looseTurn = Quaternion.Inverse(spot.rotation) * transform.rotation;
-                    break;
+                System.Array.Clear(_undone, 0, _undone.Length);
+                _lurch = 1f;
             }
         }
 
@@ -73,35 +100,39 @@ namespace Hotshot.Cargo
         private void RestOnSpot(float dt)
         {
             _lurch *= Mathf.Exp(-4f * dt);
+            float loose = 0f;
+            foreach (float undone in _undone) loose += undone / _undone.Length;
             Quaternion lean = Quaternion.Euler(
                 0f,
                 4f * _lurch * Mathf.Sin(Time.time * 23f),
-                5f * Undone + 8f * _lurch * Mathf.Cos(Time.time * 19f));
-            transform.SetPositionAndRotation(spot.position, spot.rotation * lean);
+                5f * loose + 8f * _lurch * Mathf.Cos(Time.time * 19f));
+            MoveTo(spot.position, spot.rotation * lean);
         }
 
         /// <summary>Tumbles in an arc back to its spot, worked out beside the vehicle so it can't miss.</summary>
         private void FlyBack()
         {
             float t = Mathf.Clamp01(_stateTime / returnTime);
-            Vector3 position = spot.TransformPoint(Vector3.Lerp(_looseFrom, Vector3.zero, t))
+            Vector3 position = spot.TransformPoint(Vector3.Lerp(_fromPlace, Vector3.zero, t))
                              + Vector3.up * (Mathf.Sin(Mathf.PI * t) * returnHeight);
-            Quaternion turn = Quaternion.Slerp(_looseTurn, Quaternion.identity, t) * Quaternion.Euler(360f * t, 0f, 0f);
-            transform.SetPositionAndRotation(position, spot.rotation * turn);
+            Quaternion turn = Quaternion.Slerp(_fromTurn, Quaternion.identity, t) * Quaternion.Euler(360f * t, 0f, 0f);
+            MoveTo(position, spot.rotation * turn);
             if (t >= 1f) Decide(CargoState.Strapped);
         }
 
+        /// <summary>Each strap rides up and shakes as it comes loose, then goes.</summary>
         private void ShowStraps()
         {
-            int on = State == CargoState.Strapped
-                ? straps.Length - Mathf.FloorToInt(Undone * straps.Length + 0.001f)
-                : 0;
-            if (on < _strapsOn) _lurch = 1f;
-            _strapsOn = on;
-
-            // Off in order: the first one goes first.
             for (int i = 0; i < straps.Length; i++)
-                if (straps[i] != null) straps[i].SetActive(i >= straps.Length - on);
+            {
+                if (straps[i] == null) continue;   // reported in Awake
+                bool on = IsFastened(i);
+                if (straps[i].activeSelf && !on && State == CargoState.Strapped) _lurch = 1f;
+                if (straps[i].activeSelf != on) straps[i].SetActive(on);
+
+                float shake = 0.015f * _undone[i] * Mathf.Sin(Time.time * 40f + i);
+                straps[i].transform.localPosition = _strapRest[i] + new Vector3(0f, 0.08f * _undone[i], shake);
+            }
         }
 
         // ============================================================
@@ -112,17 +143,36 @@ namespace Hotshot.Cargo
         public Vector3 PointOn(Vector3 fraction) =>
             transform.position + transform.rotation * Vector3.Scale(fraction, size);
 
-        /// <summary>Every machine, every frame, from whoever holds it.</summary>
+        /// <summary>Every machine, every frame, from whoever holds it. It's lifted there, not snapped.</summary>
         public void PlaceAt(Vector3 position, Quaternion rotation)
         {
-            if (State == CargoState.Held) transform.SetPositionAndRotation(position, rotation);
+            if (State != CargoState.Held) return;
+            float t = Mathf.SmoothStep(0f, 1f, _stateTime / LiftTime);
+            MoveTo(Vector3.Lerp(spot.TransformPoint(_fromPlace), position, t),
+                   Quaternion.Slerp(spot.rotation * _fromTurn, rotation, t));
         }
 
-        /// <summary>SERVER: work at the straps. 1 in total frees it.</summary>
-        public void ServerUndo(float amount)
+        private void MoveTo(Vector3 position, Quaternion rotation)
+        {
+            transform.SetPositionAndRotation(position, rotation);
+            _place = spot.InverseTransformPoint(position);
+            _turn = Quaternion.Inverse(spot.rotation) * rotation;
+        }
+
+        /// <summary>Where to pull at a strap (world): the top edge, on the side nearest to whoever is pulling.</summary>
+        public Vector3 StrapPoint(int strap, Vector3 from)
+        {
+            float along = _strapRest[strap].z;
+            Vector3 right = transform.TransformPoint(new Vector3(0.5f * size.x, 0.4f * size.y, along));
+            Vector3 left = transform.TransformPoint(new Vector3(-0.5f * size.x, 0.4f * size.y, along));
+            return (right - from).sqrMagnitude < (left - from).sqrMagnitude ? right : left;
+        }
+
+        /// <summary>SERVER: pull at a strap. 1 in total takes it off.</summary>
+        public void ServerLoosen(int strap, float amount)
         {
             if (!RequireServer()) return;
-            if (State == CargoState.Strapped) Undone = Mathf.Min(1f, Undone + amount);
+            if (IsFastened(strap)) _undone[strap] = Mathf.Min(1f, _undone[strap] + amount);
         }
 
         /// <summary>SERVER: pick it up.</summary>

@@ -44,6 +44,7 @@ namespace Hotshot.Claimants
         private float _tumble;      // degrees
         private Transform _core;             // the body, above the motor's point on the ground
         private ClaimantArm[] _arms;
+        private bool[] _touching;
         private Transform[] _lumps;
         private Vector3[] _lumpOffset, _lumpVelocity;
 
@@ -68,12 +69,16 @@ namespace Hotshot.Claimants
         }
 
         public int ArmCount => armCount;
+        public ClaimantArm Arm(int index) => _arms[index];
+        /// <summary>The hand is where its job needs it: gripping the truck, or on the strap or the cargo.</summary>
+        public bool IsTouching(int index) => _touching[index];
         private float StandHeight => armLength * 0.42f + 0.1f;
 
         private void BuildArms()
         {
             var shoulders = new Vector3[armCount];
             _arms = new ClaimantArm[armCount];
+            _touching = new bool[armCount];
             int pairs = (armCount + 1) / 2;
 
             for (int i = 0; i < armCount; i++)
@@ -143,8 +148,6 @@ namespace Hotshot.Claimants
 
             // Whoever holds the cargo places it: above the body, swinging with it.
             if (_motor.IsCarrying) _motor.Cargo.PlaceAt(_core.TransformPoint(new Vector3(0f, 0.75f, 0f)), _core.rotation);
-            int busyArms = _motor.Cargo != null ? _motor.Mood.BusyArms(_arms.Length) : 0;
-
             Vector3 vehicleMoved = _motor.Vehicle.position - _vehiclePosition;
             _vehiclePosition = _motor.Vehicle.position;
 
@@ -152,6 +155,7 @@ namespace Hotshot.Claimants
             {
                 ClaimantArm arm = _arms[i];
                 arm.BendToward(ElbowDirection(i, onGround), dt);
+                _touching[i] = false;
                 switch (_motor.State)
                 {
                     case ClaimantState.Leaping:
@@ -160,13 +164,8 @@ namespace Hotshot.Claimants
                         break;
                     case ClaimantState.Clinging:
                         arm.Carry(vehicleMoved);
-                        if (i < busyArms)
-                        {
-                            _cling.Release(i);
-                            _cargoHands.Move(i, arm, _motor.Cargo, _motor.Mood);
-                        }
-                        else _cling.Cling(i, arm, _motor, busyArms, dt);
-                        break;
+                        DoJob(i, arm, dt);
+                        continue;
                     case ClaimantState.Thrown:
                         arm.Carry(bodyMoved);
                         _cling.Tumble(i, arm, _motor, _core.rotation, dt);
@@ -178,6 +177,32 @@ namespace Hotshot.Claimants
                 arm.Tick(dt);
             }
             _wasOnGround = onGround;
+        }
+
+        /// <summary>On the truck: the arm does its job, and notes whether the hand is where the job needs it.</summary>
+        private void DoJob(int index, ClaimantArm arm, float dt)
+        {
+            ArmJob job = _motor.Jobs[index];
+            switch (job.Kind)
+            {
+                case JobKind.Hold:
+                    _cling.Cling(index, arm, _motor);
+                    arm.Tick(dt);
+                    _touching[index] = _cling.IsAttached(index);
+                    break;
+
+                case JobKind.Slipped:
+                    _cling.Flail(index, arm, _motor, dt);
+                    arm.Tick(dt);
+                    break;
+
+                default:   // Pull or Carry
+                    _cling.Release(index);
+                    Vector3 point = _cargoHands.Move(index, arm, _motor.Cargo, job);
+                    arm.Tick(dt);
+                    _touching[index] = Vector3.Distance(arm.Hand, point) < 0.3f;
+                    break;
+            }
         }
 
         /// <summary>On the ground, elbows point out and back. On the truck, out from it and up.</summary>
@@ -218,7 +243,9 @@ namespace Hotshot.Claimants
             }
             else if (_motor.State == ClaimantState.Clinging)
             {
-                if (_motor.Mood == ClaimantMood.Desperate) place = Vector3.up * (0.1f * Mathf.Sin(Time.time * 15f));   // heaving at it
+                // Heaving: the more hands pulling, the harder the whole body works at it.
+                float effortShown = (float)_motor.Jobs.Count(JobKind.Pull, _arms.Length) / _arms.Length;
+                place = Vector3.up * (0.12f * effortShown * Mathf.Sin(Time.time * 12f));
                 tilt = Quaternion.Euler(0f, 0f, -43f * transform.InverseTransformDirection(_motor.Sway).x);
             }
             else

@@ -1832,9 +1832,6 @@ MonoBehaviour:
   leapHeight: 0.95
   swingStiffness: 45
   swingDamping: 5
-  comfortableLoad: 7
-  strainRate: 0.04
-  recovery: 0.15
 --- !u!4 &644902133
 Transform:
   m_ObjectHideFlags: 0
@@ -1864,11 +1861,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: Hotshot.Claimants::Hotshot.Claimants.ClaimantMind
   leapAfter: 3
   leapAboveSpeed: 5
-  carefulTime: 14
-  snatchTime: 2.4
+  handStrength: 4
+  caution: 2
+  reactionTime: 0.3
+  nerve: 6
+  pullTime: 7
+  urgency: 0
+  urgencyPerSecond: 0.02
+  urgencyPerFall: 0.25
   state: 0
-  mood: 0
-  strain: 0
+  load: 0
+  holding: 0
+  pulling: 0
+  slipped: 0
 --- !u!114 &644902135
 MonoBehaviour:
   m_ObjectHideFlags: 0

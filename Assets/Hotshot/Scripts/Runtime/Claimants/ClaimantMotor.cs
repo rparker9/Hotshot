@@ -42,21 +42,13 @@ namespace Hotshot.Claimants
         [Header("Leaping and clinging")]
         [Tooltip("Where its body hangs, in the vehicle's space.")]
         [Unit("m")][SerializeField] private Vector3 clingAt = new(1.75f, 1.75f, -1.2f);
-        [Tooltip("Where its body hangs when it's desperate: over the cargo.")]
+        [Tooltip("Where its body is drawn to as more hands go to work: over the cargo.")]
         [Unit("m")][SerializeField] private Vector3 overCargo = new(1.15f, 2.25f, -1.3f);
         [Unit("s")][SerializeField, Min(0.1f)] private float leapTime = 0.6f;
         [Unit("m")][SerializeField, Min(0f)] private float leapHeight = 0.95f;
         [Tooltip("How firmly its arms hold its body in place. Lower = swings further.")]
         [SerializeField, Min(1f)] private float swingStiffness = 45f;
         [SerializeField, Min(0f)] private float swingDamping = 5f;
-
-        [Header("Shaking it off")]
-        [Tooltip("It holds on without effort below this.")]
-        [Unit("m/s²")][SerializeField, Min(0f)] private float comfortableLoad = 7f;
-        [Tooltip("Strain per second for each m/s² above that. Full strain (1) throws it off.")]
-        [SerializeField, Min(0f)] private float strainRate = 0.04f;
-        [Tooltip("Strain it recovers per second when the ride is calm.")]
-        [SerializeField, Min(0f)] private float recovery = 0.15f;
 
         private Vector3 _followPosition;
         private Vector3 _vehicleVelocity;
@@ -74,12 +66,14 @@ namespace Hotshot.Claimants
         public Vector3 Velocity { get; private set; }
         /// <summary>How far the body has swung from where it hangs (world).</summary>
         public Vector3 Sway { get; private set; }
-        /// <summary>0 = firm grip, 1 = thrown off.</summary>
-        public float Strain { get; private set; }
+        /// <summary>How hard the vehicle is throwing it about (m/s²), smoothed. Bumps cancel out; swerves and braking don't.</summary>
+        public float Load => _load.magnitude;
+        /// <summary>What each arm is for. The server decides (ClaimantMind).</summary>
+        public ClaimantJobs Jobs { get; private set; }
 
-        public ClaimantMood Mood { get; private set; }
         public CargoLoad Cargo => cargo;
-        public bool IsCarrying => Mood == ClaimantMood.Carrying && cargo != null && cargo.State == CargoState.Held;
+        public bool IsCarrying => cargo != null && cargo.State == CargoState.Held
+                               && Jobs.Count(JobKind.Carry, _body.ArmCount) > 0;
 
         public Transform Vehicle => follow;
         public Vector3 ClingAt => clingAt;
@@ -127,7 +121,6 @@ namespace Hotshot.Claimants
             switch (state)
             {
                 case ClaimantState.Running:
-                    Strain = 0f;
                     transform.position = Ground(transform.position);
                     transform.rotation = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
                     Velocity = Flat(Velocity);
@@ -140,7 +133,7 @@ namespace Hotshot.Claimants
                     break;
 
                 case ClaimantState.Clinging:
-                    Strain = 0f;
+                    Jobs = default;   // every hand holds on
                     Sway = Vector3.zero;
                     _hang = clingAt;
                     _swayVelocity = Outward * -3.4f + Vector3.down * 1.6f;   // it hits hard
@@ -150,6 +143,7 @@ namespace Hotshot.Claimants
                     break;
 
                 case ClaimantState.Thrown:
+                    Jobs = default;
                     Velocity = Flat(_vehicleVelocity) * 0.86f + Outward * 4f + Vector3.up * 3.2f;
                     break;
             }
@@ -182,7 +176,7 @@ namespace Hotshot.Claimants
                 case ClaimantState.Thrown: Tumble(dt); break;
             }
 
-            NetTick(dt);
+            NetTick();
         }
 
         // ============================================================
@@ -257,24 +251,36 @@ namespace Hotshot.Claimants
                 if (into < 0f) _swayVelocity -= Outward * (into * 1.25f);
             }
 
-            // Climb to wherever its mood wants it.
-            bool desperate = Mood == ClaimantMood.Desperate;
-            _hang = Vector3.MoveTowards(_hang, desperate ? overCargo : clingAt, (desperate ? 4.5f : 2.6f) * dt);
+            // The more hands at work, the further they draw it over the cargo.
+            float drawn = (float)Jobs.Count(JobKind.Pull, _body.ArmCount) / (_body.ArmCount - 1);
+            _hang = Vector3.MoveTowards(_hang, Vector3.Lerp(clingAt, overCargo, drawn), 3.5f * dt);
 
             transform.position = follow.TransformPoint(_hang) + Sway;
             TurnToward(follow.rotation, dt);
             Velocity = anchorVelocity + _swayVelocity;
 
-            // Smoothed as a vector, so bumps cancel out and only real swerves and braking count.
             _load = Vector3.Lerp(_load, Flat(change) / dt, 1f - Mathf.Exp(-12f * dt));
-            float over = _load.magnitude - comfortableLoad;
-            Strain = Mathf.Clamp01(Strain + (over > 0f ? over * strainRate * Mood.Burden(_body.ArmCount) : -recovery) * dt);
-            if (Strain >= 1f) Decide(ClaimantState.Thrown);
+        }
+
+        /// <summary>SERVER: give an arm a job.</summary>
+        public void ServerSetJob(int arm, ArmJob job)
+        {
+            if (!RequireServer()) return;
+            ClaimantJobs jobs = Jobs;
+            jobs[arm] = job;
+            Jobs = jobs;
         }
 
         // ============================================================
         // THROWN OFF
         // ============================================================
+
+        /// <summary>SERVER: nothing is holding it any more.</summary>
+        public void ServerFall()
+        {
+            if (!RequireServer()) return;
+            if (State == ClaimantState.Clinging) Decide(ClaimantState.Thrown);
+        }
 
         private void Tumble(float dt)
         {
