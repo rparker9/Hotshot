@@ -12,32 +12,28 @@ namespace Hotshot.Claimants
     public sealed class ClaimantArm : MonoBehaviour
     {
         private const float MaxStretch = 1.15f;   // how far past its length it can stretch
-
-        [Tooltip("What the hand reaches for.")]
-        [SerializeField] private Transform target;
-        [Unit("m")][SerializeField, Min(0.1f)] private float length = 2.6f;
-        [Tooltip("How quickly the hand follows its target (per second). Higher = snappier.")]
-        [SerializeField, Min(0f)] private float followRate = 14f;
-        [Tooltip("Which way the elbow sticks out, in this object's space.")]
-        [SerializeField] private Vector3 bend = Vector3.up;
-
-        [Unit("m")][SerializeField, Min(0.01f)] private float rootRadius = 0.14f;
-        [Unit("m")][SerializeField, Min(0.01f)] private float handRadius = 0.05f;
-
+        private const float RootRadius = 0.14f;
+        private const float HandRadius = 0.05f;
         private const int Rings = 13;
+
         private readonly Vector3[] _points = new Vector3[Rings];
         private readonly float[] _radii = new float[Rings];
         private TubeMesh _tube;
 
+        private Vector3 _bend = Vector3.up;   // which way the elbow sticks out, in this object's space
+        private Vector3 _goal;
+        private float _rate;
+        private bool _reaching;
+
+        public float Length { get; private set; } = 1f;
         public Vector3 Root => transform.position;
         public Vector3 Elbow { get; private set; }
         public Vector3 Hand { get; private set; }
 
-        private void OnEnable()
+        private void Awake()
         {
-            if (target == null)
-                Debug.LogError($"[ClaimantArm] {name}: no Target, so the arm won't move.", this);
-            Hand = Root + transform.forward * (length * 0.5f);
+            _tube = new TubeMesh(Rings);
+            GetComponent<MeshFilter>().sharedMesh = _tube.Mesh;
         }
 
         private void OnDestroy()
@@ -45,19 +41,34 @@ namespace Hotshot.Claimants
             if (_tube != null) Destroy(_tube.Mesh);
         }
 
-        private void Awake()
+        /// <summary>Called once by the body that owns this arm.</summary>
+        public void Setup(float length, Vector3 bend, Material material)
         {
-            _tube = new TubeMesh(Rings);
-            GetComponent<MeshFilter>().sharedMesh = _tube.Mesh;
-            if (GetComponent<MeshRenderer>().sharedMaterial == null)
-                Debug.LogError($"[ClaimantArm] {name}: the Mesh Renderer has no material.", this);
+            Length = length;
+            _bend = bend;
+            GetComponent<MeshRenderer>().sharedMaterial = material;
+            Hand = Root + Vector3.down * (length * 0.5f);
         }
 
-        private void LateUpdate()
+        /// <summary>Put the hand exactly here.</summary>
+        public void Place(Vector3 point)
         {
-            if (target == null) return;   // reported in OnEnable
+            Hand = point;
+            _reaching = false;
+        }
 
-            Hand = Vector3.Lerp(Hand, target.position, 1f - Mathf.Exp(-followRate * Time.deltaTime));
+        /// <summary>Move the hand toward a point. Rate is per second: 4 creeps, 40 strikes.</summary>
+        public void ReachFor(Vector3 point, float rate)
+        {
+            _goal = point;
+            _rate = rate;
+            _reaching = true;
+        }
+
+        /// <summary>Called by the body every frame, after the body itself has moved.</summary>
+        public void Tick(float dt)
+        {
+            if (_reaching) Hand = Vector3.Lerp(Hand, _goal, 1f - Mathf.Exp(-_rate * dt));
             Solve();
             Draw();
         }
@@ -67,7 +78,7 @@ namespace Hotshot.Claimants
         {
             Vector3 toHand = Hand - Root;
             float distance = toHand.magnitude;
-            float max = length * MaxStretch;
+            float max = Length * MaxStretch;
             if (distance > max)
             {
                 toHand *= max / distance;
@@ -76,9 +87,9 @@ namespace Hotshot.Claimants
             }
 
             // Two equal halves. If the arm is stretched, the halves grow just enough to meet.
-            float half = Mathf.Max(length, distance * 1.004f) * 0.5f;
+            float half = Mathf.Max(Length, distance * 1.004f) * 0.5f;
 
-            Vector3 side = Vector3.ProjectOnPlane(transform.TransformDirection(bend), toHand);
+            Vector3 side = Vector3.ProjectOnPlane(transform.TransformDirection(_bend), toHand);
             if (side.sqrMagnitude < 1e-4f) side = Vector3.ProjectOnPlane(transform.right, toHand);
 
             float height = Mathf.Sqrt(half * half - distance * distance * 0.25f);
@@ -96,7 +107,7 @@ namespace Hotshot.Claimants
                 _points[i] = transform.InverseTransformPoint(point);
 
                 float knuckle = 0.028f * Mathf.Exp(-Mathf.Pow((t - 0.5f) / 0.1f, 2f));   // a bump at the elbow
-                _radii[i] = Mathf.Lerp(rootRadius, handRadius, t) + knuckle;
+                _radii[i] = Mathf.Lerp(RootRadius, HandRadius, t) + knuckle;
             }
             _tube.Set(_points, _radii);
         }
