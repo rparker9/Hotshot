@@ -11,6 +11,7 @@
   <Project Path="Hotshot.Player.csproj" />
   <Project Path="Hotshot.World.csproj" />
   <Project Path="Hotshot.Editor.csproj" />
+  <Project Path="Hotshot.Claimants.csproj" />
   <Project Path="Hotshot.Interaction.csproj" />
   <Project Path="KinematicCharacterController.Editor.csproj" />
   <Project Path="KinematicCharacterController.csproj" />

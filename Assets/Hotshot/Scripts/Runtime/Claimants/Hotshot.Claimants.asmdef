@@ -1,0 +1,16 @@
+{
+    "name": "Hotshot.Claimants",
+    "rootNamespace": "",
+    "references": [
+        "GUID:5fc091946a2dd47499e57b04d9192b07"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

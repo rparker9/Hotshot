@@ -138,7 +138,8 @@ namespace Hotshot.Characters
             if (Brain is not Behaviour brain || !brain.isActiveAndEnabled) return;
             _control ??= new CharacterControl(this);
             float dt = Time.deltaTime;
-            _control.Tick(Brain.Think(dt), dt);
+            var intent = Brain.Think(dt);
+            _control.Tick(intent, dt);
         }
 
         /// <summary>A person plays this character on this machine: it's "me". Never true for an NPC. False until spawned.</summary>
