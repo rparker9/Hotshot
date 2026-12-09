@@ -7,8 +7,9 @@ namespace Hotshot.Claimants
     /// <summary>
     /// Decides what the claimant does: when to leap, and what each arm is for. ClaimantMotor and ClaimantBody do it.
     ///
-    /// Beside the truck it drifts along looking for its chance: it leaps from wherever it is, once the ride
-    /// has been steady for long enough, and it avoids the side it was last thrown from. Then it climbs to the cargo.
+    /// It picks an opening anywhere around the truck and runs round to it. There, once the ride has been steady for
+    /// long enough, it leaps onto whatever part of the truck is nearest, then climbs to the cargo. It's wary of where
+    /// it was last thrown from.
     ///
     /// On the truck there's one rule. It keeps as many hands holding on as it thinks it needs, plus a few spare,
     /// and puts the rest to work. Feeling the truck throw it about makes it want more hands on; urgency makes it
@@ -25,22 +26,27 @@ namespace Hotshot.Claimants
         private const float FallDelay = 0.2f;      // s with nothing holding before it falls
         private const float LandingTime = 0.5f;    // s after landing before it can fall
         private const float Recovery = 0.15f;      // how fast a rested hand recovers (per second)
-        private const float BesideDistance = 3.1f; // m out from the middle of the truck, running beside it
-        private const float BehindDistance = 6f;   // m behind it, when crossing to the other side
-        private const float LandingHeight = 1.7f;  // m up the truck's side
-        private const float ForgetTime = 60f;      // s for a grudge against a side to fade to about a third
-        private const float SideHabit = 1.5f;      // m closer the other side has to be before it changes its mind
+        private const float RunDistance = 2.2f;    // m out from the truck, running around it
+        private const float ForgetTime = 60f;      // s for a bad memory to fade to about a third
+        private const float StepAngle = 50f;       // degrees round the truck it runs at a time: further would cut the corners
+        private const float LeftBehind = 12f;      // m from the middle of the truck: it's getting away
+        private const float SoreSize = 4f;         // m around where it was thrown off that it's wary of
+        private const int WorkDirections = 8;      // how many places around the cargo it considers
         private const float TiredAfterSlip = 0.5f; // a hand that slipped is already half tired when it grabs again
 
         [Header("Picking its moment")]
-        [Tooltip("It waits for the truck to be steady for this long before it leaps. Urgency cuts this short.")]
-        [Unit("s")][SerializeField, Min(0f)] private float steadyTime = 3f;
+        [Tooltip("At its opening, it waits for the truck to be steady for this long before it leaps. Urgency cuts this short.")]
+        [Unit("s")][SerializeField, Min(0f)] private float steadyTime = 2f;
         [Tooltip("What counts as steady: a load below this.")]
         [Unit("m/s²")][SerializeField, Min(0f)] private float steadyLoad = 4f;
-        [Tooltip("Only leaps while running faster than this.")]
-        [Unit("m/s")][SerializeField, Min(0f)] private float leapAboveSpeed = 5f;
-        [Tooltip("How much it avoids a side of the truck it fell from, as metres of extra distance per fall.")]
-        [Unit("m")][SerializeField, Min(0f)] private float grudge = 10f;
+        [Tooltip("How much longer it waits near where it was last thrown off. 1 = twice as long.")]
+        [SerializeField, Min(0f)] private float wariness = 2f;
+
+        [Header("Running")]
+        [Tooltip("How fast it runs when it isn't in a hurry.")]
+        [Unit("m/s")][SerializeField, Min(1f)] private float calmSpeed = 24f;
+        [Tooltip("How fast it runs when it's desperate.")]
+        [Unit("m/s")][SerializeField, Min(1f)] private float desperateSpeed = 34f;
 
         [Header("Character")]
         [Tooltip("What one hand can comfortably hold against. Higher = needs fewer hands on the truck, and is harder to shake.")]
@@ -56,21 +62,24 @@ namespace Hotshot.Claimants
 
         [Header("Urgency (0 = patient, 1 = keeps no hands spare)")]
         [SerializeField, Range(0f, 1f)] private float urgency;
+        [Tooltip("How fast it grows. Twice this while the truck is getting away.")]
         [SerializeField, Min(0f)] private float urgencyPerSecond = 0.02f;
         [SerializeField, Min(0f)] private float urgencyPerFall = 0.25f;
 
         [Header("Readout (changing these does nothing)")]
         [SerializeField] private ClaimantState state;
-        [SerializeField] private float load, steadyFor;
+        [SerializeField] private float load, steadyFor, speed, distance;
         [SerializeField] private int holding, pulling, slipped;
 
         private ClaimantMotor _motor;
         private ClaimantBody _body;
         private ClaimantState _before;
         private float _steadyFor;                  // s
-        private float _side = 1f;                  // the side it wants: 1 = right, -1 = left
-        private float _leftGrudge, _rightGrudge;   // m
-        private float _along, _nextDrift;          // how far along the truck it's drifting to, and when it picks again
+        private float _opening;                    // where round the truck it wants to leap from (degrees, 0 = ahead)
+        private float _nextOpening;                // when it looks for another one
+        private float _step;                       // how far round it's running for now, on its way there (degrees)
+        private Vector3 _thrownFrom;               // in the truck's space
+        private float _sore;                       // 1 = just thrown off, fading to 0
 
         private float _felt;          // the worst load lately, fading with Nerve
         private float _nextThought;
@@ -98,59 +107,96 @@ namespace Hotshot.Claimants
             if (state == ClaimantState.Clinging && _before != ClaimantState.Clinging) Land();
             _before = state;
 
-            if (state == ClaimantState.Running) BesideTheTruck(Time.deltaTime);
-            else _steadyFor = 0f;
+            GetUrgent(Time.deltaTime);
+            if (state == ClaimantState.Running) AroundTheTruck(Time.deltaTime);
+            else _steadyFor = _nextOpening = 0f;
             if (state == ClaimantState.Clinging) OnTheTruck(Time.deltaTime);
             ShowReadout();
         }
 
-        // ============================================================
-        // BESIDE THE TRUCK
-        // ============================================================
-
-        /// <summary>Drift up and down alongside, and leap from wherever it is when the moment is right.</summary>
-        private void BesideTheTruck(float dt)
+        /// <summary>It wants it more the longer this takes, and runs faster for it.</summary>
+        private void GetUrgent(float dt)
         {
-            if (_motor.Vehicle == null) return;   // the motor reports it
-            Vector3 here = _motor.Here;
-
-            // Rough driving uses up its nerve faster than steady driving builds it, so one bump isn't a fresh start.
-            _steadyFor = Mathf.Max(0f, _steadyFor + (_motor.Load < steadyLoad ? dt : -4f * dt));
-            PickSide(here, dt);
-
-            if (here.x * _side < 1.5f)
-            {
-                // It can't run through the truck: drop back, cross behind it, then come up the other side.
-                float x = here.z > -BehindDistance + 1f ? Mathf.Sign(here.x) : _side;
-                _motor.ServerSetPlace(new Vector3(x * BesideDistance, 0f, -BehindDistance));
-                return;
-            }
-
-            if (Time.time >= _nextDrift)
-            {
-                _nextDrift = Time.time + Random.Range(1f, 3f);
-                _along = Random.Range(-2.4f, 1.4f);
-            }
-            _motor.ServerSetPlace(new Vector3(_side * BesideDistance, 0f, _along));
-
-            float patience = Mathf.Lerp(steadyTime, steadyTime * 0.2f, urgency);
-            if (_steadyFor < patience || _motor.Velocity.magnitude < leapAboveSpeed) return;
-
-            // Straight at the truck from here. Refused if it's still too far off, and tried again next frame.
-            _motor.ServerTryLeap(new Vector3(_side * 1.6f, LandingHeight, Mathf.Clamp(here.z, -2.1f, 1.4f)));
+            bool gettingAway = state == ClaimantState.Running && Distance > LeftBehind;
+            urgency = Mathf.Min(1f, urgency + urgencyPerSecond * (gettingAway ? 2f : 1f) * dt);
+            _motor.ServerSetSpeed(Mathf.Lerp(calmSpeed, desperateSpeed, urgency));
         }
 
-        /// <summary>The nearer side, counting one it was thrown from as further away until it forgets.</summary>
-        private void PickSide(Vector3 here, float dt)
-        {
-            float fade = Mathf.Exp(-dt / ForgetTime);
-            _leftGrudge *= fade;
-            _rightGrudge *= fade;
+        // ============================================================
+        // AROUND THE TRUCK
+        // ============================================================
 
-            float left = Mathf.Abs(here.x + BesideDistance) + _leftGrudge;
-            float right = Mathf.Abs(here.x - BesideDistance) + _rightGrudge;
-            float other = _side > 0f ? left : right, mine = _side > 0f ? right : left;
-            if (other < mine - SideHabit) _side = -_side;
+        /// <summary>Run round to an opening, wait there for a steady moment, and leap at whatever is nearest.</summary>
+        private void AroundTheTruck(float dt)
+        {
+            if (_motor.Vehicle == null) return;   // the motor reports it
+            _sore *= Mathf.Exp(-dt / ForgetTime);
+            bool atOpening = RunToOpening();
+
+            // Rough driving uses up its nerve faster than steady driving builds it, so one bump isn't a fresh start.
+            bool goodChance = atOpening && _motor.CanLeap && _motor.Load < steadyLoad;
+            _steadyFor = Mathf.Max(0f, _steadyFor + (goodChance ? dt : -4f * dt));
+
+            float patience = Mathf.Lerp(steadyTime, steadyTime * 0.2f, urgency) * (1f + wariness * Soreness(_motor.Here));
+            if (_steadyFor >= patience) _motor.ServerLeap();
+        }
+
+        /// <summary>Round the truck, a step at a time, to where it wants to leap from. True once it's there.</summary>
+        private bool RunToOpening()
+        {
+            Vector3 here = _motor.Here - _motor.Grips.Bounds.center;
+            Vector3 size = RoamSize;
+            float now = Mathf.Atan2(here.x / size.x, here.z / size.z) * Mathf.Rad2Deg;
+
+            // No luck here, so try somewhere else.
+            if (Time.time >= _nextOpening && _steadyFor <= 0f)
+            {
+                _nextOpening = Time.time + Random.Range(8f, 14f);
+                _opening = PickOpening();
+                _step = now;
+            }
+
+            float stepLeft = Mathf.Abs(Mathf.DeltaAngle(now, _step));
+            float left = Mathf.DeltaAngle(now, _opening);
+            if (stepLeft < 20f || stepLeft > 90f)   // nearly there, or the truck has turned under it
+            {
+                _step = now + Mathf.Clamp(left, -StepAngle, StepAngle);
+                _motor.ServerSetPlace(RoamSpot(_step));
+            }
+            return Mathf.Abs(left) < 15f;
+        }
+
+        /// <summary>Somewhere along one of the truck's four faces: the least sore of a few random places.</summary>
+        private float PickOpening()
+        {
+            float best = 0f, leastSore = float.MaxValue;
+            for (int i = 0; i < 3; i++)
+            {
+                float angle = Random.Range(0, 4) * 90f + Random.Range(-25f, 25f);
+                float soreness = Soreness(RoamSpot(angle));
+                if (soreness >= leastSore) continue;
+                leastSore = soreness;
+                best = angle;
+            }
+            return best;
+        }
+
+        /// <summary>It runs on an oval around the truck, whatever size the truck is: this far from its middle.</summary>
+        private Vector3 RoamSize => _motor.Grips.Bounds.extents + Vector3.one * RunDistance;
+
+        private Vector3 RoamSpot(float angle)
+        {
+            Vector3 middle = _motor.Grips.Bounds.center, size = RoamSize;
+            float radians = angle * Mathf.Deg2Rad;
+            return new Vector3(middle.x + Mathf.Sin(radians) * size.x, 0f, middle.z + Mathf.Cos(radians) * size.z);
+        }
+
+        /// <summary>How bad a memory it has of this part of the truck, 0 to 1.</summary>
+        private float Soreness(Vector3 spot)
+        {
+            Vector3 away = spot - _thrownFrom;
+            away.y = 0f;
+            return _sore * Mathf.Clamp01(1f - away.magnitude / SoreSize);
         }
 
         // ============================================================
@@ -166,8 +212,8 @@ namespace Hotshot.Claimants
         }
 
         /// <summary>
-        /// Beside the cargo, on the side it's already on. The more hands it has at work, the further up and over
-        /// the cargo it goes.
+        /// The nearest open place around the cargo. The more hands it has at work, the further up and over the
+        /// cargo that is.
         /// </summary>
         private void ClimbToWork()
         {
@@ -175,14 +221,29 @@ namespace Hotshot.Claimants
             if (cargo == null || cargo.State != CargoState.Strapped) return;   // stay where it is
 
             float drawn = (_motor.Jobs.Count(JobKind.Pull, Arms) + _motor.Jobs.Count(JobKind.Carry, Arms)) / (Arms - 1f);
-            Vector3 away = new Vector3(_motor.Side, Mathf.Lerp(0.3f, 0.9f, drawn), 0f).normalized * Mathf.Lerp(1.8f, 1.5f, drawn);
-            Vector3 middle = _motor.Vehicle.InverseTransformPoint(cargo.Spot.position);
-            _motor.ServerSetPlace(middle + away);
+            float rise = Mathf.Lerp(0.3f, 0.9f, drawn);
+            float distance = Mathf.Lerp(1.8f, 1.5f, drawn);
+            Vector3 middle = Target;
+
+            Vector3 best = Vector3.zero;
+            float bestDistance = float.MaxValue;
+            for (int i = 0; i < WorkDirections; i++)
+            {
+                float angle = i * 2f * Mathf.PI / WorkDirections;
+                Vector3 wanted = middle + new Vector3(Mathf.Sin(angle), rise, Mathf.Cos(angle)).normalized * distance;
+                Vector3 fits = _motor.OnVehicle(wanted);
+                if (Vector3.Distance(fits, wanted) > 0.5f) continue;   // the truck is in the way, like the cab
+
+                float away = Vector3.Distance(fits, _motor.Here);
+                if (away >= bestDistance) continue;
+                bestDistance = away;
+                best = fits;
+            }
+            if (bestDistance < float.MaxValue) _motor.ServerSetPlace(best);
         }
 
         private void OnTheTruck(float dt)
         {
-            urgency = Mathf.Min(1f, urgency + urgencyPerSecond * dt);
             _felt = Mathf.Max(_motor.Load, _felt - nerve * (1f + urgency) * dt);
 
             if (!HoldOn(dt))
@@ -267,7 +328,7 @@ namespace Hotshot.Claimants
                 Give(i, ArmJob.Hold);
                 holds++;
             }
-            if (holds > wanted) FreeOneArm();
+            if (holds > wanted && _motor.HasArrived) FreeOneArm();   // still climbing: every hand is for that
             ClimbToWork();
         }
 
@@ -327,14 +388,20 @@ namespace Hotshot.Claimants
         {
             if (_motor.IsCarrying) _motor.Cargo.ServerDrop();
             urgency = Mathf.Min(1f, urgency + urgencyPerFall);
-            if (_motor.Side > 0f) _rightGrudge += grudge;
-            else _leftGrudge += grudge;
+            _thrownFrom = _motor.Here;
+            _sore = 1f;
             _motor.ServerFall();
         }
 
         // ============================================================
         // HELPERS
         // ============================================================
+
+        /// <summary>Where the thing it's after is, in the truck's space. Always the cargo, until it can want a person.</summary>
+        private Vector3 Target => _motor.Vehicle.InverseTransformPoint(_motor.Cargo.Spot.position);
+
+        /// <summary>How far it is from the middle of the truck (m).</summary>
+        private float Distance => new Vector2(_motor.Here.x, _motor.Here.z).magnitude;
 
         private bool Grips(int arm) => _motor.Jobs[arm].Kind == JobKind.Hold && _body.IsTouching(arm);
 
@@ -348,6 +415,8 @@ namespace Hotshot.Claimants
         {
             load = _motor.Load;
             steadyFor = _steadyFor;
+            speed = _motor.Speed;
+            distance = Distance;
             holding = _motor.Jobs.Count(JobKind.Hold, Arms);
             pulling = _motor.Jobs.Count(JobKind.Pull, Arms);
             slipped = _motor.Jobs.Count(JobKind.Slipped, Arms);

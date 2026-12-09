@@ -43,6 +43,20 @@ namespace Hotshot.Cargo
         public CargoState State { get; private set; }
         /// <summary>Where it's strapped, on the vehicle.</summary>
         public Transform Spot => spot;
+        /// <summary>The vehicle it belongs on: whatever its spot is part of.</summary>
+        public Transform Vehicle
+        {
+            get
+            {
+                if (_vehicle == null && spot != null)
+                {
+                    Rigidbody body = spot.GetComponentInParent<Rigidbody>();
+                    if (body != null) _vehicle = body.transform;
+                }
+                return _vehicle;
+            }
+        }
+        private Transform _vehicle;
         public int StrapCount => straps.Length;
         public bool IsFastened(int strap) => State == CargoState.Strapped && _undone[strap] < 1f;
         public bool AnyFastened

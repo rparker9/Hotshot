@@ -14,6 +14,9 @@ namespace Hotshot.Claimants
         private readonly Transform _vehicle;
         private readonly List<BoxCollider> _boxes = new();
 
+        /// <summary>The box around the whole vehicle, in its space.</summary>
+        public Bounds Bounds { get; private set; }
+
         public ClaimantGrips(Transform vehicle)
         {
             _vehicle = vehicle;
@@ -23,6 +26,24 @@ namespace Hotshot.Claimants
                 if (!box.isTrigger) _boxes.Add(box);
             if (_boxes.Count == 0)
                 Debug.LogError($"[ClaimantGrips] '{vehicle.name}' has no box colliders, so there's nothing to hold.", vehicle);
+            MeasureBounds();
+        }
+
+        private void MeasureBounds()
+        {
+            for (int b = 0; b < _boxes.Count; b++)
+            {
+                BoxCollider box = _boxes[b];
+                for (int c = 0; c < 8; c++)
+                {
+                    Vector3 corner = new((c & 1) == 0 ? -0.5f : 0.5f, (c & 2) == 0 ? -0.5f : 0.5f, (c & 4) == 0 ? -0.5f : 0.5f);
+                    Vector3 world = box.transform.TransformPoint(box.center + Vector3.Scale(corner, box.size));
+                    Vector3 point = _vehicle.InverseTransformPoint(world);
+                    Bounds bounds = b == 0 && c == 0 ? new Bounds(point, Vector3.zero) : Bounds;
+                    bounds.Encapsulate(point);
+                    Bounds = bounds;
+                }
+            }
         }
 
         /// <summary>The best grip near a point. Everything is in the vehicle's space.</summary>

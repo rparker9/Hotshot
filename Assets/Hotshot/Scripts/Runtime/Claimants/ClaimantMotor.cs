@@ -21,21 +21,20 @@ namespace Hotshot.Claimants
         private const float GatherTime = 0.3f;
         private const float ThrownTime = 1.6f;
         private const float LeapRange = 3.2f;        // m, flat, from where it would land
+        private const float LandingHeight = 1.7f;    // m: it aims for the vehicle's nearest point to here
         private const float BodyHeight = 1.1f;
         private const float MaxInward = 0.3f;        // m the swing may carry it into the vehicle
         private const float Clearance = 0.55f;       // m its body keeps from the vehicle's surface...
         private const float Reach = 0.9f;            // ...and the furthest it hangs from it
 
-        [Tooltip("The vehicle it runs beside and leaps onto.")]
-        [SerializeField] private Transform follow;
-        [Tooltip("What it wants.")]
+        [Tooltip("What it wants. It goes after whatever vehicle this is on.")]
         [SerializeField] private CargoLoad cargo;
 
         [Header("Running")]
-        [Tooltip("How hard it corrects when out of place (per second).")]
-        [SerializeField, Min(0f)] private float catchUp = 1.6f;
-        [Tooltip("The most speed it adds to catch up.")]
-        [Unit("m/s")][SerializeField, Min(0f)] private float maxCatchUp = 12f;
+        [Tooltip("How eagerly it closes the last few metres to its place (per second).")]
+        [SerializeField, Min(0.1f)] private float catchUp = 1.6f;
+        [Tooltip("How quickly it can speed up, slow down and turn. Lower = overshoots more when the vehicle brakes or swerves.")]
+        [Unit("m/s²")][SerializeField, Min(1f)] private float acceleration = 12f;
         [Tooltip("What it runs on. Leave vehicles out.")]
         [SerializeField] private LayerMask groundLayers = 1;
 
@@ -48,13 +47,15 @@ namespace Hotshot.Claimants
         [Tooltip("How fast it climbs about with all its hands on. With fewer, it's slower.")]
         [Unit("m/s")][SerializeField, Min(0f)] private float climbSpeed = 1.4f;
 
-        private Vector3 _followPosition;
+        private Vector3 _vehiclePosition;
         private Vector3 _vehicleVelocity;
         private Matrix4x4 _vehicleBefore;           // the vehicle, last frame
         private Vector3 _rideVelocity, _jolt;       // how fast the vehicle moves where the body is, and how that just changed
         private Vector3 _leapFrom, _leapTo;         // in the vehicle's space
         private Vector3 _swayVelocity;
         private Vector3 _hang;                      // where the body hangs now, in the vehicle's space
+        private Vector3 _outward = Vector3.right;   // away from the surface it's on, in the vehicle's space
+        private Vector3 _along = Vector3.forward;   // the way its body lies along that surface, level, in the vehicle's space
         private Vector3 _load;
         private ClaimantBody _body;
         private ClaimantGrips _grips;
@@ -75,8 +76,9 @@ namespace Hotshot.Claimants
         public bool IsCarrying => cargo != null && cargo.State == CargoState.Held
                                && Jobs.Count(JobKind.Carry, _body.ArmCount) > 0;
 
-        public Transform Vehicle => follow;
-        public ClaimantGrips Grips => _grips ??= new ClaimantGrips(follow);
+        /// <summary>The vehicle its cargo is on.</summary>
+        public Transform Vehicle => cargo != null ? cargo.Vehicle : null;
+        public ClaimantGrips Grips => _grips ??= new ClaimantGrips(Vehicle);
 
         /// <summary>
         /// Where it wants its body, in the vehicle's space. The server decides (ClaimantMind); on the ground it
@@ -85,21 +87,20 @@ namespace Hotshot.Claimants
         public Vector3 Place { get; private set; } = StartPlace;
         private static readonly Vector3 StartPlace = new(3.1f, 0f, -1.4f);
 
+        /// <summary>The fastest it can run right now. The server decides (ClaimantMind).</summary>
+        public float Speed { get; private set; }
         /// <summary>Where it is, in the vehicle's space.</summary>
         public Vector3 Here { get; private set; }
         /// <summary>Where this leap lands, in the vehicle's space.</summary>
         public Vector3 LeapTo => _leapTo;
         /// <summary>The way it's climbing, in the vehicle's space (0.6 m at most).</summary>
         public Vector3 Heading => State == ClaimantState.Clinging ? Vector3.ClampMagnitude(Place - _hang, 0.6f) : Vector3.zero;
-        /// <summary>Which side of the vehicle it's on: 1 = right, -1 = left.</summary>
-        public float Side => Mathf.Sign(State switch
-        {
-            ClaimantState.Leaping => _leapTo.x,
-            ClaimantState.Clinging => _hang.x,
-            _ => Place.x,
-        });
-        /// <summary>Away from the vehicle, on the side it's on.</summary>
-        public Vector3 Outward => follow.right * Side;
+        /// <summary>It has climbed to where it wants to be, near enough.</summary>
+        public bool HasArrived => State == ClaimantState.Clinging && Vector3.Distance(Place, _hang) < 0.5f;
+        /// <summary>Away from the surface it's on: out from a side, up from the roof (world).</summary>
+        public Vector3 Outward => Vehicle.TransformDirection(_outward);
+        /// <summary>How its body lies on the vehicle, in the vehicle's space.</summary>
+        public Quaternion Lie => Quaternion.LookRotation(_along, Vector3.up);
 
         private bool OnGround => State is ClaimantState.Running or ClaimantState.Gathering;
 
@@ -112,20 +113,23 @@ namespace Hotshot.Claimants
         /// <summary>Spawned: appear beside the vehicle, in this state.</summary>
         private void Begin(ClaimantState state)
         {
-            if (follow == null)
+            if (cargo == null)
             {
-                Debug.LogError($"[ClaimantMotor] {name}: nothing to Follow, so it won't move.", this);
+                Debug.LogError($"[ClaimantMotor] {name}: no Cargo, so there's nothing for it to go after.", this);
                 return;
             }
-            if (cargo == null)
-                Debug.LogError($"[ClaimantMotor] {name}: no Cargo, so there's nothing for it to steal.", this);
+            if (Vehicle == null)
+            {
+                Debug.LogError($"[ClaimantMotor] {name}: the Cargo's Spot isn't on a vehicle (no Rigidbody above it).", this);
+                return;
+            }
 
-            _followPosition = follow.position;
-            _vehicleBefore = follow.localToWorldMatrix;
+            _vehiclePosition = Vehicle.position;
+            _vehicleBefore = Vehicle.localToWorldMatrix;
             Velocity = Vector3.zero;
             AppearBeside();
             Enter(state);
-            Here = follow.InverseTransformPoint(transform.position);
+            Here = Vehicle.InverseTransformPoint(transform.position);
         }
 
         private void AppearBeside()
@@ -138,7 +142,6 @@ namespace Hotshot.Claimants
         private void Enter(ClaimantState state)
         {
             bool wasOnGround = OnGround, wasLeaping = State == ClaimantState.Leaping;
-            float side = Side;
             State = state;
             StateTime = 0f;
 
@@ -153,20 +156,25 @@ namespace Hotshot.Claimants
                 case ClaimantState.Leaping:
                     // From the ground beneath it to the middle of its body.
                     if (wasOnGround) transform.position += Vector3.up * BodyHeight;
-                    _leapFrom = follow.InverseTransformPoint(transform.position);
+                    _leapFrom = Vehicle.InverseTransformPoint(transform.position);
                     _leapTo = Grips.KeepNear(Place, Clearance, Reach);
+                    _along = Flat(Vehicle.InverseTransformDirection(transform.forward));
+                    LieAgainst(_leapTo, 1f);
                     break;
 
                 case ClaimantState.Clinging:
                     Jobs = default;   // every hand holds on
                     Sway = Vector3.zero;
                     _hang = wasLeaping ? _leapTo : Grips.KeepNear(Place, Clearance, Reach);   // joined late: already there
+                    LieAgainst(_hang, 1f);
                     _swayVelocity = Outward * -3.4f + Vector3.down * 1.6f;   // it hits hard
                     break;
 
                 case ClaimantState.Thrown:
                     Jobs = default;
-                    Velocity = Flat(_vehicleVelocity) * 0.86f + follow.right * (side * 4f) + Vector3.up * 3.2f;
+                    Velocity = Flat(_vehicleVelocity) * 0.86f
+                             + Vehicle.TransformDirection(Flat(Here).normalized * 4f)   // away from its middle
+                             + Vector3.up * 3.2f;
                     break;
             }
         }
@@ -174,10 +182,10 @@ namespace Hotshot.Claimants
         private void Update()
         {
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
-            if (!IsSpawned || follow == null || dt <= 0f) return;   // reported in Begin
+            if (!IsSpawned || Vehicle == null || dt <= 0f) return;   // reported in Begin
 
-            Vector3 moved = follow.position - _followPosition;
-            _followPosition = follow.position;
+            Vector3 moved = Vehicle.position - _vehiclePosition;
+            _vehiclePosition = Vehicle.position;
             if (moved.magnitude > TeleportDistance)
             {
                 moved = Vector3.zero;
@@ -198,25 +206,30 @@ namespace Hotshot.Claimants
                 case ClaimantState.Clinging: Cling(dt); break;
                 case ClaimantState.Thrown: Tumble(dt); break;
             }
-            Here = follow.InverseTransformPoint(transform.position);
-
             NetTick();
+            Here = Vehicle.InverseTransformPoint(transform.position);
         }
 
         // ============================================================
         // ON THE GROUND
         // ============================================================
 
-        private Vector3 PlaceBeside => follow.position + Quaternion.Euler(0f, follow.eulerAngles.y, 0f) * Flat(Place);
+        private Vector3 PlaceBeside => Vehicle.position + Quaternion.Euler(0f, Vehicle.eulerAngles.y, 0f) * Flat(Place);
 
         private void Run(float dt)
         {
-            Vector3 correction = Vector3.ClampMagnitude(Flat(PlaceBeside - transform.position) * catchUp, maxCatchUp);
-            Vector3 wanted = Flat(_vehicleVelocity) + correction;
-            Velocity = Vector3.Lerp(Velocity, wanted, 1f - Mathf.Exp(-8f * dt));
+            // Close the gap no faster than it could stop again when it gets there.
+            Vector3 gap = Flat(PlaceBeside - transform.position);
+            float closing = Mathf.Min(gap.magnitude * catchUp, Mathf.Sqrt(acceleration * gap.magnitude));
+
+            // It would like to keep pace with the vehicle as well, but it can't run faster than it can run.
+            Vector3 wanted = Vector3.ClampMagnitude(Flat(_vehicleVelocity) + gap.normalized * closing, Speed);
+            Velocity = Vector3.MoveTowards(Velocity, wanted, acceleration * dt);
             transform.position = Ground(transform.position + Velocity * dt);
 
-            if (Velocity.magnitude > 1f) TurnToward(Quaternion.LookRotation(Velocity, Vector3.up), dt);
+            // The way it's running or, standing still, at the vehicle.
+            Vector3 facing = Velocity.magnitude > 1f ? Velocity : Flat(Vehicle.position - transform.position);
+            if (facing.sqrMagnitude > 0.01f) TurnToward(Quaternion.LookRotation(facing, Vector3.up), dt);
         }
 
         /// <summary>
@@ -225,7 +238,7 @@ namespace Hotshot.Claimants
         /// </summary>
         private void FeelRide(float dt)
         {
-            Matrix4x4 now = follow.localToWorldMatrix;
+            Matrix4x4 now = Vehicle.localToWorldMatrix;
             Vector3 velocity = (now.MultiplyPoint3x4(Here) - _vehicleBefore.MultiplyPoint3x4(Here)) / Time.deltaTime;
             _vehicleBefore = now;
 
@@ -237,6 +250,13 @@ namespace Hotshot.Claimants
             _load = Vector3.Lerp(_load, Flat(_jolt) / dt, 1f - Mathf.Exp(-12f * dt));
         }
 
+        /// <summary>SERVER: how fast it can run.</summary>
+        public void ServerSetSpeed(float speed)
+        {
+            if (!RequireServer()) return;
+            Speed = speed;
+        }
+
         /// <summary>SERVER: where it wants its body, in the vehicle's space.</summary>
         public void ServerSetPlace(Vector3 place)
         {
@@ -244,15 +264,21 @@ namespace Hotshot.Claimants
             Place = place;
         }
 
-        /// <summary>SERVER: gather and leap, to land here (the vehicle's space). False if it can't from where it is.</summary>
-        public bool ServerTryLeap(Vector3 landing)
+        /// <summary>The nearest spot to a point where its body fits on the outside of the vehicle (the vehicle's space).</summary>
+        public Vector3 OnVehicle(Vector3 point) => Grips.KeepNear(point, Clearance, Reach);
+
+        /// <summary>Near enough to the vehicle to leap onto it from where it is.</summary>
+        public bool CanLeap => State == ClaimantState.Running && Flat(Landing - Here).magnitude < LeapRange;
+
+        /// <summary>The nearest part of the vehicle to where it is now.</summary>
+        private Vector3 Landing => Grips.KeepNear(new Vector3(Here.x, LandingHeight, Here.z), Clearance, Clearance + 0.05f);
+
+        /// <summary>SERVER: gather and leap onto the nearest part of the vehicle.</summary>
+        public void ServerLeap()
         {
-            if (!RequireServer()) return false;
-            if (follow == null || State != ClaimantState.Running) return false;
-            if (Flat(landing - Here).magnitude > LeapRange) return false;
-            Place = landing;
+            if (!RequireServer() || !CanLeap) return;
+            Place = Landing;
             Decide(ClaimantState.Gathering);
-            return true;
         }
 
         // ============================================================
@@ -263,11 +289,11 @@ namespace Hotshot.Claimants
         private void Leap(float dt)
         {
             float t = LeapProgress;
-            Vector3 position = follow.TransformPoint(Vector3.Lerp(_leapFrom, _leapTo, t))
+            Vector3 position = Vehicle.TransformPoint(Vector3.Lerp(_leapFrom, _leapTo, t))
                              + Vector3.up * (Mathf.Sin(Mathf.PI * t) * leapHeight);
             Velocity = (position - transform.position) / dt;
             transform.position = position;
-            TurnToward(follow.rotation, dt);
+            TurnToward(Vehicle.rotation * Lie, dt);
             if (t >= 1f) Decide(ClaimantState.Clinging);
         }
 
@@ -295,8 +321,8 @@ namespace Hotshot.Claimants
             }
 
             Climb(dt);
-            transform.position = follow.TransformPoint(_hang) + Sway;
-            TurnToward(follow.rotation, dt);
+            transform.position = Vehicle.TransformPoint(_hang) + Sway;
+            TurnToward(Vehicle.rotation * Lie, dt);
             Velocity = _rideVelocity + _swayVelocity;
         }
 
@@ -309,6 +335,20 @@ namespace Hotshot.Claimants
             float pull = Mathf.Clamp01((_body.HandsFixed - 1f) / (_body.ArmCount - 1));
             Vector3 next = Vector3.MoveTowards(_hang, Place, climbSpeed * pull * dt);
             _hang = Grips.KeepNear(next, Clearance, Reach);
+            LieAgainst(_hang, 1f - Mathf.Exp(-8f * dt));
+        }
+
+        /// <summary>Work out which way the surface here faces, and lie level along it. Blend 1 = at once.</summary>
+        private void LieAgainst(Vector3 at, float blend)
+        {
+            Vector3 away = (at - Grips.Nearest(at)).normalized;
+            if (away != Vector3.zero) _outward = Vector3.Lerp(_outward, away, blend).normalized;
+
+            Vector3 level = Vector3.Cross(_outward, Vector3.up);
+            Vector3 along = level.magnitude > 0.3f
+                ? level * Mathf.Sign(Vector3.Dot(level, _along))   // on a side: whichever way it's facing already
+                : Vector3.ProjectOnPlane(_along, _outward);        // on top: any way is level
+            if (along.sqrMagnitude > 1e-4f) _along = along.normalized;
         }
 
         /// <summary>SERVER: give an arm a job.</summary>

@@ -55,7 +55,7 @@ namespace Hotshot.Claimants
             }
 
             Hold hold = _holds[index];
-            if (!hold.Chosen) Take(index, FindGrip(index, motor.LeapTo, motor.LeapTo + _shoulders[index], arm.Length, Vector3.zero));
+            if (!hold.Chosen) Take(index, FindGrip(index, motor.LeapTo, motor.LeapTo + motor.Lie * _shoulders[index], arm.Length, motor));
 
             Vector3 grip = vehicle.TransformPoint(hold.Grip);
             if (motor.LeapProgress < 0.82f)
@@ -99,7 +99,7 @@ namespace Hotshot.Claimants
             if (outOfReach || couldMove)
             {
                 // Only worth letting go for a grip that's really closer, or it would fidget.
-                Vector3 better = FindGrip(index, body, shoulder, arm.Length, motor.Heading);
+                Vector3 better = FindGrip(index, body, shoulder, arm.Length, motor);
                 if (outOfReach || Vector3.Distance(better, shoulder) < stretch - 0.2f) Take(index, better);
             }
 
@@ -131,19 +131,27 @@ namespace Hotshot.Claimants
         }
 
         /// <summary>
-        /// A grip for this arm: toward the surface nearest the body, front arms forward, back arms back, alternately
-        /// high and low, and further along the way it's climbing. Everything is in the vehicle's space.
+        /// A grip for this arm: toward the surface nearest the body, front arms forward along it, back arms back,
+        /// alternately to either side (high and low, on a wall), and further the way it's climbing. Everything is in
+        /// the vehicle's space.
         /// </summary>
-        private Vector3 FindGrip(int index, Vector3 body, Vector3 shoulder, float length, Vector3 heading)
+        private Vector3 FindGrip(int index, Vector3 body, Vector3 shoulder, float length, ClaimantMotor motor)
         {
             _taken.Clear();
             for (int i = 0; i < _holds.Length; i++)
                 if (i != index && _holds[i].Chosen) _taken.Add(_holds[i].Grip);
 
-            Vector3 near = shoulder + (_grips.Nearest(body) - body).normalized * 0.7f + heading;
-            near.y += index % 2 == 0 ? 0.5f : -0.5f;
-            near.z += _shoulders[index].z * length;
-            return _grips.Find(near, _taken);
+            Vector3 toSurface = (_grips.Nearest(body) - body).normalized;
+            Vector3 along = motor.Lie * Vector3.forward;
+            Vector3 across = Vector3.Cross(toSurface, along);
+
+            Vector3 near = shoulder + toSurface * 0.7f + motor.Heading
+                         + along * (_shoulders[index].z * length)
+                         + across * (index % 2 == 0 ? 0.5f : -0.5f);
+            Vector3 grip = _grips.Find(near, _taken);
+
+            // Past the end of this arm: whatever is nearest its shoulder instead.
+            return Vector3.Distance(grip, shoulder) < length * 0.95f ? grip : _grips.Find(shoulder, _taken);
         }
 
         private void Take(int index, Vector3 grip)

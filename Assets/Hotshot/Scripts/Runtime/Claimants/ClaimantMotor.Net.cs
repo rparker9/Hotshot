@@ -5,14 +5,18 @@ namespace Hotshot.Claimants
 {
     /// <summary>
     /// The network side of ClaimantMotor. Only the server's decisions are synced: which state it's in, where it
-    /// wants its body, and what each arm is for. Every machine does the moving itself, beside its own copy of the
-    /// vehicle, so the claimant never trails the truck you see. ClaimantMotor.cs is the movement.
+    /// wants its body, how fast it can run and what each arm is for. Every machine does the moving itself, beside its
+    /// own copy of the vehicle, so the claimant never trails the truck you see. While it runs, the others also lean
+    /// toward how far from the vehicle the server has it, or small differences would add up over a long chase.
+    /// ClaimantMotor.cs is the movement.
     /// </summary>
     public sealed partial class ClaimantMotor
     {
         private readonly NetworkVariable<ClaimantState> _netState = new(ClaimantState.Running);
         private readonly NetworkVariable<Vector3> _netPlace = new(StartPlace);   // in the vehicle's space
         private readonly NetworkVariable<uint> _netJobs = new(0u);
+        private readonly NetworkVariable<float> _netSpeed = new(0f);
+        private readonly NetworkVariable<Vector3> _netOffset = new();   // on the ground: from the vehicle, in world axes
 
         public override void OnNetworkSpawn()
         {
@@ -44,11 +48,25 @@ namespace Hotshot.Claimants
                 Vector3 steps = Place * 20f;
                 _netPlace.Value = new Vector3(Mathf.Round(steps.x), Mathf.Round(steps.y), Mathf.Round(steps.z)) / 20f;
                 _netJobs.Value = Jobs.Bits;
+                _netSpeed.Value = Mathf.Round(Speed * 2f) / 2f;
+
+                Vector3 offset = transform.position - Vehicle.position;
+                if (OnGround && Vector3.Distance(offset, _netOffset.Value) > 0.25f) _netOffset.Value = offset;
                 return;
             }
             Place = _netPlace.Value;   // before the state: a leap needs to know where to land
             if (State != _netState.Value) Enter(_netState.Value);
             Jobs = new ClaimantJobs { Bits = _netJobs.Value };
+            Speed = _netSpeed.Value;
+            if (OnGround) LeanToward(Vehicle.position + _netOffset.Value);
+        }
+
+        /// <summary>Ease toward where the server has it. Too far out to ease (joined late): go straight there.</summary>
+        private void LeanToward(Vector3 position)
+        {
+            Vector3 shift = Flat(position - transform.position);
+            if (shift.magnitude < 10f) shift *= 1f - Mathf.Exp(-3f * Time.deltaTime);
+            transform.position = Ground(transform.position + shift);
         }
     }
 }
