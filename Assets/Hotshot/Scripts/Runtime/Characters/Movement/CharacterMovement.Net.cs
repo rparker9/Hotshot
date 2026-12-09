@@ -5,19 +5,19 @@ using UnityEngine;
 namespace Hotshot.Characters
 {
     /// <summary>
-    /// Deck sync: keeps a player who stands on a moving vehicle (a truck bed) glued to it on every machine.
+    /// Deck sync: keeps a character who stands on a moving vehicle (a truck bed) glued to it on every machine.
     ///
-    /// The owner reports where it is ON the deck (the vehicle's local space), and other machines place the player at
+    /// The owner reports where it is ON the deck (the vehicle's local space), and other machines place the character at
     /// that spot on THEIR copy of the vehicle, every frame after it moves. Without this, the world position the
-    /// NetworkTransform sends is from the owner's view of the truck a moment ago: at speed, other players see the
+    /// NetworkTransform sends is from the owner's view of the truck a moment ago: at speed, other machines see the
     /// rider metres behind the truck.
     ///
-    /// Off the deck it does nothing and the NetworkTransform moves the player as usual. Stepping off blends from the
+    /// Off the deck it does nothing and the NetworkTransform moves the character as usual. Stepping off blends from the
     /// deck spot to the NetworkTransform's spot over Leave Blend, so it doesn't pop.
     /// </summary>
     public sealed partial class CharacterMovement
     {
-        [Header("Other players on a deck")]
+        [Header("Remote copies on a deck")]
         [Tooltip("How quickly other machines follow a rider's spot on the deck (per second). Higher = tighter, but " +
                  "shows the network's 30 Hz steps.")]
         [SerializeField, Min(1f)] private float followRate = 20f;
@@ -57,7 +57,7 @@ namespace Hotshot.Characters
         private Vector3 _netPos, _written;  // the NetworkTransform's latest position, and what we last drew
 
         /// <summary>
-        /// Every machine: the vehicle this player stands on, from the synced deck state (null when not on one). The
+        /// Every machine: the vehicle this character stands on, from the synced deck state (null when not on one). The
         /// owner's own controller has it first-hand as Platform; this is how the server knows for everyone else.
         /// </summary>
         public Rigidbody SyncedDeck =>
@@ -80,7 +80,7 @@ namespace Hotshot.Characters
             _deck.Value = default;
         }
 
-        /// <summary>Other machines, every frame: put this player on its spot on our copy of the deck.</summary>
+        /// <summary>Other machines, every frame: put this character on its spot on our copy of the deck.</summary>
         private void RemoteDeckTick()
         {
             if (!IsSpawned) return;

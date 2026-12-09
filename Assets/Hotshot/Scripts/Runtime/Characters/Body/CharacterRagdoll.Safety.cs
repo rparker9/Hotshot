@@ -8,7 +8,7 @@ namespace Hotshot.Characters
     ///   - getting up only where the standing capsule fits (pushed out of walls and vehicles, or a nearby free
     ///     spot, or failing that the last place they stood safely, as a teleport);
     ///   - falling out of the world (below Kill Height): an error, and up at the last safe place at once.
-    /// Being seated while down can't happen: the server refuses seats (every request) while a player is down.
+    /// Being seated while down can't happen: the server refuses seats (every request) while a character is down.
     /// </summary>
     public sealed partial class CharacterRagdoll
     {
@@ -31,12 +31,12 @@ namespace Hotshot.Characters
             if (_player.IsSeated || StandingOn != null) return;   // a moving vehicle isn't a safe place
             if (IsOwner)
             {
-                var motor = _player.Motor;   // the host's own player: the controller knows
+                var motor = _player.Motor;   // server-owned (the host's player, an NPC): the controller knows
                 if (motor != null && _player.Movement.IsActive && motor.GroundingStatus.IsStableOnGround)
                     _lastSafePos = transform.position;
                 return;
             }
-            // Someone else's player: their feet are on the ground if there's ground right under them.
+            // A client's character: its feet are on the ground if there's ground right under them.
             Vector3 feet = transform.position;
             if (TryGroundUnder(feet + Vector3.up * 0.3f, out Vector3 ground) && feet.y - ground.y < 0.15f)
                 _lastSafePos = feet;
@@ -62,7 +62,7 @@ namespace Hotshot.Characters
         private LayerMask StandableLayers =>
             _player.Motor != null ? _player.Motor.CollidableLayers : (LayerMask)Physics.DefaultRaycastLayers;
 
-        /// <summary>Our own colliders: the player's, and the physics skeleton's.</summary>
+        /// <summary>Our own colliders: the character's, and the physics skeleton's.</summary>
         private bool IsOurs(Collider c) =>
             c.transform.IsChildOf(transform) || (_physRoot != null && c.transform.IsChildOf(_physRoot));
 

@@ -15,7 +15,7 @@ namespace Hotshot.Characters
     {
         [Header("Head aim")]
         [Tooltip("Rig containing a Multi-Aim constraint on the head/neck that targets Head Aim Target. " +
-                 "Empty = the first Rig below the player.")]
+                 "Empty = the first Rig below the character.")]
         [SerializeField] private Rig lookRig;
         [SerializeField] private Transform viewPosition;
         [SerializeField] private Transform headAimTarget;
@@ -36,7 +36,7 @@ namespace Hotshot.Characters
                 Debug.LogError($"[CharacterSightline] {name}: head aim needs Look Rig, View Position and Head Aim Target. " +
                                "The head won't follow the aim.", this);
 
-            // Anyone who joins while a player is already driving starts with head aim off.
+            // Anyone who joins while someone is already driving starts with head aim off.
             if (lookRig != null) lookRig.weight = IsDriving ? 0f : 1f;
         }
 

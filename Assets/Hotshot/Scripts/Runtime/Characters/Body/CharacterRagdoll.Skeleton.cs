@@ -3,11 +3,11 @@ using UnityEngine;
 namespace Hotshot.Characters
 {
     /// <summary>
-    /// The physics skeleton: a separate, invisible copy of the ragdoll, outside the player.
+    /// The physics skeleton: a separate, invisible copy of the ragdoll, outside the character.
     ///
     /// The Ragdoll Wizard's rigidbodies, colliders and joints on the visible bones are the authoring data. When the
-    /// player is created they're copied onto new objects under "{player} Ragdoll" (in the scene, not under the
-    /// player) and removed from the visible bones. So the visible skeleton is only ever posed (by the Animator, or
+    /// character is created they're copied onto new objects under "{character} Ragdoll" (in the scene, not under the
+    /// character) and removed from the visible bones. So the visible skeleton is only ever posed (by the Animator, or
     /// by copying), and the physics bodies never live under anything that moves on its own: the root following
     /// the body, or the network moving it, can't disturb them. It's the usual structure for animated ragdolls,
     /// and the base for active (euphoria-style) ragdolls later, where the physics skeleton chases the animation.

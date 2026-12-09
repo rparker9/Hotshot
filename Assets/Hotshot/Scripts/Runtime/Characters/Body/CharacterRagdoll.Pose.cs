@@ -19,7 +19,7 @@ namespace Hotshot.Characters
     /// </summary>
     public sealed partial class CharacterRagdoll
     {
-        [Header("Other players: pose playback")]
+        [Header("Clients: pose playback")]
         [Tooltip("How far (s) behind the server's newest pose clients show it. Enough to always have a pose " +
                  "on each side to interpolate between: about 3 network ticks.")]
         [Unit("s")][SerializeField, Min(0f)] private float poseDelay = 0.1f;

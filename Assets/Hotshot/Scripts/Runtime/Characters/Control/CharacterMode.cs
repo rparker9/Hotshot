@@ -1,7 +1,7 @@
 namespace Hotshot.Characters
 {
     /// <summary>
-    /// What the player is doing, which decides what their input does. Comes from the seat they're in
+    /// What the character is doing, which decides what its brain's intent does. Comes from the seat they're in
     /// (CharacterRiding.Mode), so it's known on every machine.
     /// Pause is not a mode: it sits on top of any mode and just stops input (see GamePause).
     /// </summary>

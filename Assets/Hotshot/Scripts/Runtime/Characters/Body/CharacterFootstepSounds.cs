@@ -22,7 +22,7 @@ namespace Hotshot.Characters
     {
         [Tooltip("Played on ground with no GroundSurface, or whose surface has no Footsteps. Required.")]
         [SerializeField] private SoundDef defaultFootsteps;
-        [Tooltip("What counts as ground when picking the surface sound: Default, plus Vehicle if players stand on vehicles.")]
+        [Tooltip("What counts as ground when picking the surface sound: Default, plus Vehicle if characters stand on vehicles.")]
         [SerializeField] private LayerMask groundMask = 1;
 
         [Header("Loudness (times the sound's own volume)")]
@@ -61,7 +61,7 @@ namespace Hotshot.Characters
             Step(_player.IsCrouching ? crouchVolume : ByGait(_body.Gait, walkVolume, runVolume, sprintVolume));
         }
 
-        /// <summary>Landings: a step after real airtime. Seated players never land.</summary>
+        /// <summary>Landings: a step after real airtime. Seated characters never land.</summary>
         private void Update()
         {
             if (_player.IsSeated)

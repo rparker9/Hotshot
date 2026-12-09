@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Hotshot.Characters
 {
     /// <summary>
-    /// How a player is moving and where they're aiming: what other machines animate their body from.
+    /// How a character is moving and where it's aiming: what other machines animate their body from.
     /// The owner (CharacterMovement) fills one in every frame; CharacterRoot syncs it as ONE network value,
     /// sent only when something changed. Add a field here when remote bodies need to see something new.
     /// </summary>
@@ -13,7 +13,7 @@ namespace Hotshot.Characters
     {
         /// <summary>Movement input, -1..1 (x strafe, y forward).</summary>
         public Vector2 Move;
-        /// <summary>Horizontal speed over the ground (m/s), the player's own (not the platform they ride).</summary>
+        /// <summary>Horizontal speed over the ground (m/s), the character's own (not the platform it rides).</summary>
         public float Speed;
         /// <summary>Aim heading in degrees (world).</summary>
         public float AimYaw;

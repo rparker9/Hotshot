@@ -62,7 +62,7 @@ namespace Hotshot.Characters
         /// <summary>
         /// SERVER: one validator per slot, rebuilt (with that gun's loaded rounds) whenever a different gun goes in
         /// the slot. Putting a gun away mid-reload cancels its reload, as it does on the owner. A reload that has
-        /// run its time is finished here with rounds from the player's reserve.
+        /// run its time is finished here with rounds from the character's reserve.
         /// </summary>
         private void ServerTrackGuns()
         {

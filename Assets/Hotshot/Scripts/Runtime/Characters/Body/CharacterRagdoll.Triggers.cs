@@ -6,15 +6,15 @@ using Hotshot.Vehicles;
 namespace Hotshot.Characters
 {
     /// <summary>
-    /// What knocks the player down. The SERVER decides (it simulates the vehicles and the ragdoll), checking
-    /// every physics step while the player is up:
+    /// What knocks the character down. The SERVER decides (it simulates the vehicles and the ragdoll), checking
+    /// every physics step while the character is up:
     ///   - hit by a vehicle moving faster than Vehicle Hit Speed toward them: launched with most of its velocity,
     ///     pushed away and up;
     ///   - thrown from a deck: the truck they're riding loses Throw Speed Drop within Throw Window (a hard crash):
     ///     they keep the speed it had, feet held back;
     ///   - a landing faster than Fall Speed: only the owner's controller knows, so the owner reports it
     ///     (RequestFallRpc) and the server knocks them down.
-    /// The server checks against the real vehicle and the player as it shows them, so the hit happens where the
+    /// The server checks against the real vehicle and the character as it shows them, so the hit happens where the
     /// host sees it. Each ends in ServerKnockDown(launch, impact point, push).
     /// </summary>
     public sealed partial class CharacterRagdoll
@@ -48,7 +48,7 @@ namespace Hotshot.Characters
         private Vector3 _pendingLaunch;
         private int _vehicleMask;          // the Vehicle layer (0 = missing: no vehicle hits, and an error)
 
-        // Server: the player's velocity as we see it (the owner's controller isn't running here)
+        // Server: the character's velocity as we see it (the owner's controller isn't running here)
         private Vector3 _lastRootPos;
         private Vector3 _rootVelocity;
         private bool _hasRootPos;
@@ -79,7 +79,7 @@ namespace Hotshot.Characters
         }
 
         /// <summary>
-        /// The player's velocity: the controller's on the host's own player, else from how the root moved (smoothed;
+        /// The character's velocity: the controller's on a server-owned character (the host's player, an NPC), else from how the root moved (smoothed;
         /// it's only used to tell a truck hitting us from us walking into it, and to add our own speed when thrown).
         /// </summary>
         private void TrackVelocity(float dt)
@@ -96,10 +96,10 @@ namespace Hotshot.Characters
             _hasRootPos = true;
         }
 
-        /// <summary>Where the player's feet are: the controller's own position on the host's player, else the root.</summary>
+        /// <summary>Where the character's feet are: the controller's own position if server-owned, else the root.</summary>
         private Vector3 FeetPosition => IsOwner && _player.Motor != null ? _player.Motor.TransientPosition : transform.position;
 
-        /// <summary>The vehicle the player stands on: the controller's platform on the host's player, else the synced deck.</summary>
+        /// <summary>The vehicle the character stands on: the controller's platform if server-owned, else the synced deck.</summary>
         private Rigidbody StandingOn => IsOwner ? _player.Movement.Platform : _player.Movement.SyncedDeck;
 
         private static readonly Collider[] Overlaps = new Collider[16];
@@ -184,7 +184,7 @@ namespace Hotshot.Characters
             Vector3 launch = _player.Motor.BaseVelocity;
             if (IsServer)
             {
-                // The host's own player. This arrives in the middle of the controller's own update: switching it
+                // Server-owned (the host's own player, an NPC). This arrives in the middle of the controller's own update: switching it
                 // off there isn't safe, so on the next physics step.
                 _pendingFall = true;
                 _pendingLaunch = launch;

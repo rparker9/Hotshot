@@ -7,7 +7,7 @@ using Hotshot.Combat;
 namespace Hotshot.Characters
 {
     /// <summary>
-    /// The guns a player carries: one sidearm and one long gun (fixed slots), and which one is in hand, if any.
+    /// The guns a character carries: one sidearm and one long gun (fixed slots), and which one is in hand, if any.
     ///
     /// - The slots are SERVER-written: what you carry is the server's decision (starting guns now, the truck's
     ///   gun locker later).
@@ -19,8 +19,8 @@ namespace Hotshot.Characters
     /// Also the ammo carried for reloading: a reserve per calibre (SERVER-written, in the catalog's calibre
     /// order), up to each calibre's Max Carried. The starting guns' calibres start full.
     ///
-    /// It's the player's IGunCarrier: a GunLocker moves guns and rounds in and out through it. The locker menu's
-    /// actions come here as the owner's requests, and the server checks the player is in reach of that locker.
+    /// It's the character's IGunCarrier: a GunLocker moves guns and rounds in and out through it. The locker menu's
+    /// actions come here as the owner's requests, and the server checks the character is in reach of that locker.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed partial class CharacterLoadout : NetBehaviour, IGunCarrier

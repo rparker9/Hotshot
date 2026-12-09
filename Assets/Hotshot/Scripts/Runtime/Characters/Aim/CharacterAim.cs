@@ -47,7 +47,7 @@ namespace Hotshot.Characters
         private float _pitch;
         private Vector2 _smoothedLookDelta;
 
-        // Eye height: the rig's height above the player's root (captured on first use)
+        // Eye height: the rig's height above the character's root (captured on first use)
         private float _standingEyeHeight;
         private bool _eyeHeightCaptured;
 
@@ -168,7 +168,7 @@ namespace Hotshot.Characters
         }
 
         /// <summary>
-        /// Raise or lower the look rig above the player's root, e.g. while seated.
+        /// Raise or lower the look rig above the character's root, e.g. while seated.
         /// Null = back to the prefab's standing height. Not owner-only: the rig exists on every machine (head aim
         /// targets are placed from it).
         /// </summary>

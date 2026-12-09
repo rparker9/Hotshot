@@ -12,9 +12,9 @@ namespace Hotshot.Characters
     ///   - the EyePoint follows the eyes, so shots and reach start where you see from (crouching, seated...).
     ///     Every machine does this for every body, so the server checks shots from its copy of the same eyes.
     ///
-    /// Eyes: a point on the head bone (Eye Offset), smoothed in the player's own space, so the animation's
+    /// Eyes: a point on the head bone (Eye Offset), smoothed in the character's own space, so the animation's
     /// jitter doesn't come through and driving doesn't make it trail.
-    /// Aim: yours comes straight from CharacterAim (exact). Other players' is their synced aim, smoothed so its
+    /// Aim: on the owner it comes straight from CharacterAim (exact). On a remote copy it's the synced aim, smoothed so its
     /// network steps don't show.
     /// </summary>
     [DisallowMultipleComponent]
@@ -32,17 +32,17 @@ namespace Hotshot.Characters
         [Tooltip("Moved to the eyes every frame, so shots and reach start there. Empty = the EyePoint below this object.")]
         [SerializeField] private EyePoint eye;
 
-        [Header("Other Players")]
-        [Tooltip("How fast other players' aim follows their synced aim (it arrives in network steps). 0 = instant.")]
+        [Header("Remote Copies")]
+        [Tooltip("How fast a remote copy's aim follows its synced aim (it arrives in network steps). 0 = instant.")]
         [Min(0f)] [SerializeField] private float aimSmoothSpeed = 15f;
 
         private CharacterRoot _player;
         private CharacterAim _aim;          // your own body only
 
-        private Vector3 _smoothedLocal;  // smoothed eyes, in the player's own space
+        private Vector3 _smoothedLocal;  // smoothed eyes, in the character's own space
         private bool _hasSmoothed;
 
-        private float _pitch, _yaw;      // other players: smoothed synced aim
+        private float _pitch, _yaw;      // remote copies: smoothed synced aim
         private int _aimFrame = -1;
 
         /// <summary>Has a head to put the eyes on (false = an error was logged at spawn).</summary>
@@ -51,7 +51,7 @@ namespace Hotshot.Characters
         /// <summary>Where this body's eyes are this frame (world). Final after its LateTick (see CharacterRoot's frame order).</summary>
         public Vector3 EyePosition { get; private set; }
 
-        /// <summary>Which way this body looks: your aim (recoil and seat included), or another player's smoothed aim.</summary>
+        /// <summary>Which way this body looks: the owner's aim (recoil and seat included), or a remote copy's smoothed synced aim.</summary>
         public Quaternion AimRotation
         {
             get
@@ -83,7 +83,7 @@ namespace Hotshot.Characters
             InitHeadAim();
         }
 
-        /// <summary>The player spawned on the network. CharacterRoot calls this.</summary>
+        /// <summary>The character spawned on the network. CharacterRoot calls this.</summary>
         internal void OnPlayerSpawned()
         {
             SpawnHeadAim();
@@ -107,7 +107,7 @@ namespace Hotshot.Characters
 
             if (eye == null) eye = GetComponentInChildren<EyePoint>();
             if (eye == null)
-                Debug.LogError($"[CharacterSightline] {name}: no EyePoint below the player, so shots and reach won't " +
+                Debug.LogError($"[CharacterSightline] {name}: no EyePoint below the character, so shots and reach won't " +
                                "start from the eyes.", this);
 
             _pitch = _player.AimPitch;
@@ -116,7 +116,7 @@ namespace Hotshot.Characters
             IsReady = true;
         }
 
-        /// <summary>The player is leaving the network. CharacterRoot calls this.</summary>
+        /// <summary>The character is leaving the network. CharacterRoot calls this.</summary>
         internal void OnPlayerDespawned()
         {
             if (eye != null) eye.StopFollowing();
@@ -125,7 +125,7 @@ namespace Hotshot.Characters
 
         /// <summary>
         /// Drop the eye smoothing: next frame the eyes are exactly on the head. For when the body jumps relative to
-        /// the player's root (getting up from a ragdoll), which would otherwise slide the view across the gap.
+        /// the character's root (getting up from a ragdoll), which would otherwise slide the view across the gap.
         /// </summary>
         public void SnapEyes() => _hasSmoothed = false;
 
@@ -134,7 +134,7 @@ namespace Hotshot.Characters
         {
             if (!IsReady) return;
 
-            // Eyes, in the player's own space (so driving doesn't make them trail), smoothed.
+            // Eyes, in the character's own space (so driving doesn't make them trail), smoothed.
             Vector3 eyeLocal = transform.InverseTransformPoint(head.TransformPoint(eyeOffset));
             if (!_hasSmoothed || smoothing <= 0f)
             {
@@ -149,7 +149,7 @@ namespace Hotshot.Characters
             if (eye != null) eye.Follow(EyePosition);
         }
 
-        /// <summary>Once per frame: other players' aim eases toward their synced aim.</summary>
+        /// <summary>Once per frame: a remote copy's aim eases toward their synced aim.</summary>
         private void UpdateRemoteAim()
         {
             if (_aimFrame == Time.frameCount) return;

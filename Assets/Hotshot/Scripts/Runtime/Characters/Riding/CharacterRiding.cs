@@ -7,8 +7,8 @@ using Hotshot.Core;
 namespace Hotshot.Characters
 {
     /// <summary>
-    /// Puts this player in their vehicle seat. Runs on EVERY machine:
-    /// each one places seated players at the seat locally, so riders never jitter.
+    /// Puts this character in its vehicle seat. Runs on EVERY machine:
+    /// each one places seated characters at the seat locally, so riders never jitter.
     ///
     /// Owner only: sends driver input and exit requests, keeps your aim relative to the seat (CharacterAim), and
     /// runs the third-person seat camera (PlayerCamera). Runs before both (execution order) so they use this
@@ -53,7 +53,7 @@ namespace Hotshot.Characters
         public bool IsSeated => _seat != null;
         public bool IsDriving => Mode == CharacterMode.Driver;
 
-        /// <summary>What the player is doing, from the seat they're in. Works on every machine.</summary>
+        /// <summary>What the character is doing, from the seat it's in. Works on every machine.</summary>
         public CharacterMode Mode =>
             _seat == null ? CharacterMode.OnFoot :
             _seat.Role == VehicleSeat.SeatRole.Driver ? CharacterMode.Driver :
@@ -74,12 +74,12 @@ namespace Hotshot.Characters
         // ============================================================
 
         /// <summary>
-        /// Sets the driver input for the player. This method is called by CharacterControl to update the player's input state.
+        /// Sets this character's driver input. CharacterControl calls it with the brain's intent.
         /// </summary>
         /// <param name="throttle">The throttle input, clamped between -1 and 1.</param>
         /// <param name="steer">The steer input, clamped between -1 and 1.</param>
         /// <param name="brake">Whether the brake is applied.</param>
-        /// <param name="freeLook">While held, camera steering stops following the camera and holds the heading the vehicle had when it was pressed, so the player can look around.</param>
+        /// <param name="freeLook">While held, camera steering stops following the camera and holds the heading the vehicle had when it was pressed, so the driver can look around.</param>
         /// <param name="drift">Arcade drift button held (VehicleHandling).</param>
         public void SetDriverInput(float throttle, float steer, bool brake, bool freeLook, bool drift)
         {
@@ -174,7 +174,7 @@ namespace Hotshot.Characters
             ResolveSeat();
             if (_seat == null) return;
 
-            // Every machine: pin the player to the seat, eyes at the seat's height.
+            // Every machine: pin the character to the seat, eyes at the seat's height.
             transform.position = _seat.transform.position;
             if (_aim != null) _aim.SetEyeHeight(_seat.EyeHeight);
 

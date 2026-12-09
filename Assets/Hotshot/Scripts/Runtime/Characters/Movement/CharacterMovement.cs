@@ -7,7 +7,8 @@ using Hotshot.Core;
 namespace Hotshot.Characters
 {
     /// <summary>
-    /// OWNER-ONLY: Moves the local player with Kinematic Character Controller (KCC).
+    /// OWNER-ONLY: Moves the character with Kinematic Character Controller (KCC), on the machine that owns it
+    /// (the player's own machine, or the server for an NPC).
     ///
     /// KCC handles the collision solving (sliding along walls, steps, slopes, ground snapping)
     /// in FixedUpdate. This class answers its questions: "what velocity now?" (UpdateVelocity)
@@ -16,18 +17,18 @@ namespace Hotshot.Characters
     /// - Runs only on the owner. On other machines the motor stays off and the capsule is just
     ///   a collider; the NetworkTransform (Authority Mode = Owner) moves it.
     /// - Never pushes rigidbodies (KCC's Interactive Rigidbody Handling must be OFF): vehicles
-    ///   and pickups block the player like walls.
-    /// - Vehicles are solid to the player, but physics ignores Player vs Vehicle (Project Settings > Physics).
+    ///   and pickups block the character like walls.
+    /// - Vehicles are solid to the character, but physics ignores Player vs Vehicle (Project Settings > Physics).
     ///   Otherwise the physics engine treats a rider's capsule as an immovable wall: on the host, a client's
     ///   capsule lags a little behind the moving truck, so the truck drags against it and logs impacts. KCC
-    ///   does its own collision queries, so Solid Layers adds the vehicle layer back for the player alone.
+    ///   does its own collision queries, so Solid Layers adds the vehicle layer back for the character alone.
     /// - Rides whatever rigidbody it stands on (the truck bed) in that body's own space: before each step the
     ///   character is put back on its spot on the body as the body is NOW, and each frame it's drawn on its spot
     ///   on the body as RENDERED. So the truck can't move out from under it between steps (no shaking, no
     ///   tailgate sliding into it at speed), and other machines get its spot on the truck (CharacterMovement.Net.cs), not a
     ///   world position that's already out of date. Jumping keeps you with the truck while you're above it;
     ///   leaving it (jumping off the side, landing elsewhere) keeps the truck's momentum.
-    /// - Publishes movement/aim to CharacterRoot so remote players can animate.
+    /// - Publishes movement/aim to CharacterRoot so other machines can animate it.
     /// </summary>
     [RequireComponent(typeof(KinematicCharacterMotor))]
     [RequireComponent(typeof(CharacterRoot))]
@@ -38,7 +39,7 @@ namespace Hotshot.Characters
         /// <summary>Walk/run/sprint speeds etc. Read by CharacterLocomotionAnimation to map speed to the locomotion blend.</summary>
         public MovementSettings Settings => settings;
 
-        [Tooltip("Layers the player stands on and is blocked by even though physics ignores them for the Player layer " +
+        [Tooltip("Layers the character stands on and is blocked by even though physics ignores them for the Player layer " +
                  "(Vehicle). The character controller adds these to the layers it collides with.")]
         [SerializeField] private LayerMask solidLayers;
 
@@ -111,7 +112,7 @@ namespace Hotshot.Characters
 
             int vehicleLayer = LayerMask.NameToLayer("Vehicle");
             if (vehicleLayer >= 0 && (_motor.CollidableLayers & (1 << vehicleLayer)) == 0)
-                Debug.LogError($"[CharacterMovement] {name}: the player doesn't collide with the Vehicle layer: it will fall " +
+                Debug.LogError($"[CharacterMovement] {name}: the character doesn't collide with the Vehicle layer: it will fall " +
                                "through vehicles and walk through them. Add Vehicle to Solid Layers.", this);
         }
 
@@ -127,7 +128,7 @@ namespace Hotshot.Characters
             }
             else
             {
-                _motor.enabled = false; // remote players: the network moves us; the capsule just collides
+                _motor.enabled = false; // remote copies: the network moves us; the capsule just collides
             }
         }
 
@@ -356,7 +357,7 @@ namespace Hotshot.Characters
             if (_deckObject == null && !_warnedNoDeckObject)
             {
                 _warnedNoDeckObject = true;
-                Debug.LogWarning($"[CharacterMovement] Standing on '{body.name}', which has no NetworkObject: other players " +
+                Debug.LogWarning($"[CharacterMovement] Standing on '{body.name}', which has no NetworkObject: other machines " +
                                  "will see us by world position, lagging behind it if it moves.", body);
             }
         }
@@ -411,9 +412,9 @@ namespace Hotshot.Characters
 
         /// <summary>
         /// Per-frame presentation. CharacterRoot calls this, in its frame order.
-        /// Your player: drawn on its spot on the platform as it's rendered this frame (between the last two steps'
+        /// The owner: drawn on its spot on the platform as it's rendered this frame (between the last two steps'
         /// spots), after KCC's own interpolation; the view turns as the platform turns.
-        /// Other players: placed on their spot on our copy of the deck they're on (CharacterMovement.Net.cs).
+        /// Remote copies: placed on their spot on our copy of the deck they're on (CharacterMovement.Net.cs).
         /// </summary>
         internal void LateTick()
         {

@@ -84,7 +84,7 @@ namespace Hotshot.Characters
             }
         }
 
-        /// <summary>The player spawned on the network. CharacterRoot calls this.</summary>
+        /// <summary>The character spawned on the network. CharacterRoot calls this.</summary>
         internal void OnPlayerSpawned()
         {
             if (animator == null)

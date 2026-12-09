@@ -24,7 +24,7 @@ namespace Hotshot.Characters
         public struct RagdollState : INetworkSerializable, IEquatable<RagdollState>
         {
             public bool Down;
-            public ushort Knockdowns;        // how many times this player has gone down (wraps; only compared)
+            public ushort Knockdowns;        // how many times this character has gone down (wraps; only compared)
             public Vector3 GetUpPos;         // up again: where the root goes (the owner puts its controller there)
             public bool Teleported;          // up again somewhere else (no room, out of the world): snap, don't blend
 
@@ -78,7 +78,7 @@ namespace Hotshot.Characters
                 netTransform.Teleport(position, transform.rotation, transform.localScale);
             else
                 Debug.LogError($"[CharacterRagdoll] {name}: no spawned NetworkTransform to teleport; others will see the " +
-                               "player slide to the get-up spot.", this);
+                               "character slide to the get-up spot.", this);
         }
 
         // ---- Other machines ----
@@ -100,7 +100,7 @@ namespace Hotshot.Characters
             }
             else if (_phase == Phase.Up && net.Knockdowns != _knockdowns)
             {
-                // The player went down and came back up between two of our frames' worth of updates: we never
+                // The character went down and came back up between two of our frames' worth of updates: we never
                 // showed it. Harmless (the NetworkTransform has the new spot), but worth seeing in the readout.
                 _missedKnockdowns++;
             }

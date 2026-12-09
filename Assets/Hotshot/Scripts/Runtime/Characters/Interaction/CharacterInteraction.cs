@@ -7,7 +7,7 @@ using Hotshot.Interaction;
 namespace Hotshot.Characters
 {
     /// <summary>
-    /// The player's hands: finds the Interactable you're looking at and asks the server to use it (E).
+    /// The character's hands. For the local player: finds the Interactable you're looking at and asks the server to use it (E).
     /// Also carries a held Pickup: E drops, Q throws.
     ///
     /// One path for everything: picking up is just the Pickup's interaction.

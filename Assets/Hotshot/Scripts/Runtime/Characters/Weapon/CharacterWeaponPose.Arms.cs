@@ -7,7 +7,7 @@ namespace Hotshot.Characters
     /// <summary>
     /// Hands: puts the body's hands where the pose wants them, after animation. The one place hand IK happens: the
     /// pose works out WHERE the hands go; this does the arm maths (TwoBoneIK, with shoulder assist), the elbow
-    /// direction, and the out-of-reach warnings. Needs a humanoid Animator below the player.
+    /// direction, and the out-of-reach warnings. Needs a humanoid Animator below the character.
     /// Out of reach: a warning once per arm and label, and a red line in the Scene view (Gizmos on).
     /// </summary>
     public sealed partial class CharacterWeaponPose
@@ -16,7 +16,7 @@ namespace Hotshot.Characters
 
         [Header("Hands (arm IK)")]
 
-        [Tooltip("Empty = the first Animator below the player. Must be humanoid.")]
+        [Tooltip("Empty = the first Animator below the character. Must be humanoid.")]
         [SerializeField] private Animator animator;
         [Tooltip("Where the elbows point, from each shoulder, in the body's space: x outward (mirrored for the " +
                  "left arm), y up, z forward.")]

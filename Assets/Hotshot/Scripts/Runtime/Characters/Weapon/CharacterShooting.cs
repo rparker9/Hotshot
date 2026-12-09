@@ -8,8 +8,8 @@ using Hotshot.Core;
 namespace Hotshot.Characters
 {
     /// <summary>
-    /// The player's gun in hand: whichever CharacterLoadout says (sidearm, long gun, or none). Lives on the Player
-    /// prefab; input comes from CharacterControl.
+    /// The character's gun in hand: whichever CharacterLoadout says (sidearm, long gun, or none). Lives on the character
+    /// root; its brain's intent comes in through CharacterControl.
     ///
     /// Owner:  trigger -> predicted ammo/cooldown -> trace or spawn locally (instant feedback) -> RPC to server.
     /// Server: checks sender and seat here, then ShotValidator checks origin, fire rate, ammo and hits
@@ -28,7 +28,7 @@ namespace Hotshot.Characters
     /// server (one ShotValidator per slot, rebuilt when a different gun goes in that slot). Switching guns
     /// drops a reload in progress and puts one gun away before drawing the other.
     ///
-    /// Reloading takes rounds from the player's reserve of the gun's calibre (CharacterLoadout). The owner decides
+    /// Reloading takes rounds from the character's reserve of the gun's calibre (CharacterLoadout). The owner decides
     /// how many when the reload starts (all it needs, or what's left); the server takes them from the reserve
     /// when its own copy of the reload finishes.
     /// </summary>
@@ -134,7 +134,7 @@ namespace Hotshot.Characters
             ? Mathf.Clamp01((Time.time - _reloadSeenTime) / Mathf.Max(Weapon.reloadTime, 0.01f))
             : 1f;
 
-        /// <summary>The player's mode (on foot, driver, passenger). Seats are server-written, so this works everywhere.</summary>
+        /// <summary>The character's mode (on foot, driver, passenger). Seats are server-written, so this works everywhere.</summary>
         private CharacterMode Mode => _riding != null ? _riding.Mode : CharacterMode.OnFoot;
 
         /// <summary>Gun out: has a weapon, hands free, and a mode that allows shooting. Works on every machine.</summary>

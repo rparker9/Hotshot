@@ -4,7 +4,7 @@ using Hotshot.Combat;
 namespace Hotshot.Characters
 {
     /// <summary>
-    /// SERVER ONLY: the server's rules for one gun a player carries. Plain C#, owned by CharacterShooting (one per slot).
+    /// SERVER ONLY: the server's rules for one gun a character carries. Plain C#, owned by CharacterShooting (one per slot).
     /// Keeps the server's own copy of ammo, reload and fire rate, and checks each claim a client sends.
     /// Knows nothing about networking: CharacterShooting checks who sent a shot, this checks whether it's plausible.
     /// </summary>
@@ -29,7 +29,7 @@ namespace Hotshot.Characters
         /// <summary>The server's view of the magazine.</summary>
         public int Ammo { get; private set; }
 
-        /// <param name="loaded">Rounds in the magazine when this gun came into the player's hands.</param>
+        /// <param name="loaded">Rounds in the magazine when this gun came into the character's hands.</param>
         public ShotValidator(WeaponDefinition weapon, int loaded, float originTolerance, float hitTolerance,
                              int burstAllowance, float now)
         {
@@ -60,7 +60,7 @@ namespace Hotshot.Characters
         /// <summary>Rounds needed to fill the magazine.</summary>
         public int RoundsMissing => _weapon.magazineSize - Ammo;
 
-        /// <summary>End the reload, adding these rounds (taken from the player's reserve) to the magazine.</summary>
+        /// <summary>End the reload, adding these rounds (taken from the character's reserve) to the magazine.</summary>
         public void FinishReload(int rounds)
         {
             Ammo = Mathf.Min(_weapon.magazineSize, Ammo + rounds);
@@ -71,7 +71,7 @@ namespace Hotshot.Characters
         /// Checks one shot (all its pellets) and, if accepted, spends a round and a fire token.
         /// </summary>
         /// <param name="origin">Where the client says the shot started.</param>
-        /// <param name="serverEye">Where the server sees that player's eye.</param>
+        /// <param name="serverEye">Where the server sees that character's eye.</param>
         public Verdict CheckShot(Vector3 origin, Vector3 serverEye, int pelletCount, float now)
         {
             if (pelletCount < 1 || pelletCount > _weapon.pelletsPerShot) return Verdict.Reject;

@@ -57,7 +57,7 @@ namespace Hotshot.Characters
         // SERVER API
         // ============================================================
 
-        /// <summary>Called by Pickup when this player uses it.</summary>
+        /// <summary>Called by Pickup when this character uses it.</summary>
         public void ServerPickUp(Pickup pickup)
         {
             if (!RequireServer()) return;
@@ -70,7 +70,7 @@ namespace Hotshot.Characters
                 _player.ServerSetHeldObject(pickup.NetworkObject);
         }
 
-        /// <summary>Let go of whatever this player holds (e.g. when getting into a seat).</summary>
+        /// <summary>Let go of whatever this character holds (e.g. when getting into a seat).</summary>
         public void ServerDrop()
         {
             if (!RequireServer()) return;

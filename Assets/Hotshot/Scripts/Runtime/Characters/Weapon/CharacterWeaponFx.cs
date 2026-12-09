@@ -10,7 +10,7 @@ namespace Hotshot.Characters
     /// Driven by CharacterShooting's events; nothing here affects where shots go or what they hit.
     ///
     /// Also tracks the gun model's muzzle (CharacterWeaponPose reports it), so it knows where shots appear
-    /// to come from. There's one gun per player, the one in the body's hands, for everyone including you.
+    /// to come from. There's one gun per character, the one in the body's hands, for everyone including you.
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(CharacterShooting))]

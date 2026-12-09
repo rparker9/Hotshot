@@ -102,11 +102,11 @@ namespace Hotshot.Characters
             InitArms();
         }
 
-        /// <summary>The player spawned on the network. CharacterRoot calls this.</summary>
+        /// <summary>The character spawned on the network. CharacterRoot calls this.</summary>
         internal void OnPlayerSpawned()
         {
             string missing = handSocket == null ? "a Hand Socket (an empty under the right hand bone)"
-                           : _sightline == null ? "a CharacterSightline on the Player root"
+                           : _sightline == null ? "a CharacterSightline on the character root"
                            : !ArmsReady ? "working hand IK (see the error above)"
                            : null;
             if (missing != null)
@@ -119,7 +119,7 @@ namespace Hotshot.Characters
             _ready = true;
         }
 
-        /// <summary>The player is leaving the network. CharacterRoot calls this.</summary>
+        /// <summary>The character is leaving the network. CharacterRoot calls this.</summary>
         internal void OnPlayerDespawned()
         {
             if (!_ready) return;

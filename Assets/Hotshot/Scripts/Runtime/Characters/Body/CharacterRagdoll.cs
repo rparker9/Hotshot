@@ -4,7 +4,7 @@ using Hotshot.Core;
 namespace Hotshot.Characters
 {
     /// <summary>
-    /// Knocks the player down as a ragdoll, then stands them back up.
+    /// Knocks the character down as a ragdoll, then stands them back up.
     ///
     /// Phases (CharacterRagdoll.Phases.cs, the only place that switches them):
     ///   Up        - normal: the Animator drives the body; the physics skeleton is off.
@@ -25,9 +25,9 @@ namespace Hotshot.Characters
     ///   CharacterRagdoll.Pose.cs      the pose stream while down, and its playback on other machines
     ///   CharacterRagdoll.Debug.cs     the F3 readout line
     ///
-    /// While down, the owner moves the player's root along the ground under the body it's shown (the server's
+    /// While down, the owner moves the character's root along the ground under the body it's shown (the server's
     /// pose) every physics step, so the root, the NetworkTransform, the hitbox and the eyes stay with the body.
-    /// On the host's own player, owner and server are the same machine, and it follows its own physics.
+    /// On a server-owned character (the host's own player, every NPC), owner and server are the same machine, and it follows its own physics.
     ///
     /// Setup: run the Ragdoll Wizard on the body's bones (Pelvis = Hips); add a "Ragdoll" physics layer that
     /// collides with the world and vehicles but not with Player or Hitbox.
@@ -137,7 +137,7 @@ namespace Hotshot.Characters
             if (IsOwner && _player.Movement != null) _player.Movement.Landed += OnLanded;
             if (IsServer) _lastSafePos = transform.position;
             else _knockdowns = _state.Value.Knockdowns;   // knockdowns before we joined aren't "missed"
-            // A late joiner whose player is already down catches up in the first LateTick (RemoteReconcile).
+            // A late joiner who finds this character already down catches up in the first LateTick (RemoteReconcile).
         }
 
         public override void OnNetworkDespawn()
@@ -149,7 +149,7 @@ namespace Hotshot.Characters
 
         public override void OnDestroy()
         {
-            DestroyPhysicsSkeleton();   // it's not under the player, so it doesn't go with it by itself
+            DestroyPhysicsSkeleton();   // it's not under the character, so it doesn't go with it by itself
             base.OnDestroy();
         }
 

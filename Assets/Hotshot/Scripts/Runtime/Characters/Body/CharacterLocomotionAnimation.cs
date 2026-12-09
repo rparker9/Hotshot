@@ -8,8 +8,8 @@ namespace Hotshot.Characters
     /// <summary>
     /// Presentation only: drives the character Animator and body rotation from CharacterRoot.
     ///
-    /// - Every player, on every machine: full locomotion, every frame.
-    /// - Your own player: the same body, seen from inside (true first person). Renderers in Shadows Only For
+    /// - Every character, on every machine: full locomotion, every frame.
+    /// - The local player: the same body, seen from inside (true first person). Renderers in Shadows Only For
     ///   Owner (e.g. the head) only cast shadows for you. It always animates, even off camera: its walk cycle is
     ///   the stride clock for your head bob and footsteps, and the camera follows its head.
     ///
@@ -182,7 +182,7 @@ namespace Hotshot.Characters
                 Debug.LogError($"[CharacterLocomotionAnimation] {name}: the body has no humanoid Head and Neck bones.", this);
         }
 
-        /// <summary>The player spawned on the network. CharacterRoot calls this.</summary>
+        /// <summary>The character spawned on the network. CharacterRoot calls this.</summary>
         internal void OnPlayerSpawned()
         {
             if (_player.IsLocal)
@@ -210,7 +210,7 @@ namespace Hotshot.Characters
         // MODES
         // ============================================================
 
-        /// <summary>Full locomotion from synced state (every player, every machine).</summary>
+        /// <summary>Full locomotion from synced state (every character, every machine).</summary>
         private void Animate(bool instant)
         {
             SetLocomotion(instant);

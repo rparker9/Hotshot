@@ -4,8 +4,8 @@ using UnityEngine.InputSystem;
 namespace Hotshot.Characters
 {
     /// <summary>
-    /// On-screen debug readout for every player on this machine, top right. Toggle with F3 (alongside the vehicle
-    /// readout). For now: each player's ragdoll (CharacterRagdoll.DebugSummary). Put one anywhere in the scene.
+    /// On-screen debug readout for every character on this machine, top right. Toggle with F3 (alongside the vehicle
+    /// readout). For now: each character's ragdoll (CharacterRagdoll.DebugSummary). Put one anywhere in the scene.
     /// </summary>
     public sealed class CharacterDebugOverlay : MonoBehaviour
     {
@@ -27,7 +27,7 @@ namespace Hotshot.Characters
             var kb = Keyboard.current;
             if (kb != null && kb[toggleKey].wasPressedThisFrame) _visible = !_visible;
 
-            // Players come and go; looking them up twice a second is plenty.
+            // Characters come and go; looking them up twice a second is plenty.
             if (_visible && Time.unscaledTime >= _nextRefresh)
             {
                 _nextRefresh = Time.unscaledTime + 0.5f;
@@ -62,7 +62,7 @@ namespace Hotshot.Characters
                 GUILayout.Label($"<b>{ragdoll.name}</b>  ({who})", _label);
                 GUILayout.Label("Ragdoll  " + ragdoll.DebugSummary(), _label);
             }
-            if (shown == 0) GUILayout.Label("no spawned players with a CharacterRagdoll", _label);
+            if (shown == 0) GUILayout.Label("no spawned characters with a CharacterRagdoll", _label);
 
             GUILayout.EndVertical();
             GUILayout.EndArea();

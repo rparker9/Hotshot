@@ -29,12 +29,12 @@ namespace Hotshot.Characters
     public interface ILocalPlayerOnly { }
 
     /// <summary>
-    /// THE CHARACTER: a player today, NPCs next (claude/npc-character-plan.md). One per character prefab, on the
-    /// root. Start here: everything about a character is reachable from it. Player-only parts (input, camera,
-    /// LocalPlayer) live in Characters/Player and become optional as the plan goes on.
+    /// THE CHARACTER: a player or an NPC (claude/character-system.md). One per character prefab, on the
+    /// root. Start here: everything about a character is reachable from it. Player-only parts (input, camera)
+    /// live in the Hotshot.Player assembly and are optional; shared code reaches the camera only through View.
     ///
-    ///   Parts       Movement, Aim, Camera, Shooting, Riding... every player component, found once.
-    ///   Brain       the ICharacterBrain on this object (the player's input; an AI later). Every frame, wherever
+    ///   Parts       Movement, Aim, Sightline, Shooting, Riding... every shared part, found once.
+    ///   Brain       the ICharacterBrain on this object (PlayerInputRouter for a player, an NPC brain on the server). Every frame, wherever
     ///               it's switched on, its intent goes to CharacterControl, which applies it to the parts.
     ///   IsLocal     "is this me?": a person plays this character (its brain is player-controlled) on this
     ///               machine. Never true for an NPC, even on the server that owns it. Asked here, nowhere else.
@@ -42,12 +42,12 @@ namespace Hotshot.Characters
     ///   Synced state (below) the values every machine needs. The network values are private: read the plain
     ///               properties and events, write through the methods, which say who may write:
     ///                 Motion (OWNER writes, CharacterMovement, every frame): movement and aim, as one CharacterMotion.
-    ///                 Held   (SERVER writes, CharacterInteraction): the object in the player's hands.
+    ///                 Held   (SERVER writes, CharacterInteraction): the object in the character's hands.
     ///                 Seat   (SERVER writes, VehicleSeating through ISeatOccupant): which vehicle seat, if any.
     ///   Switching   IOwnerOnly parts (aim) on for the owner; ILocalPlayerOnly parts (input, camera) on only
     ///               when IsLocal; both off elsewhere.
     ///   Spawning    tells the parts that aren't networked themselves (sightline, animation, weapon pose) when
-    ///               the player spawns and despawns.
+    ///               the character spawns and despawns.
     ///   Frame order Update: the brain decides, CharacterControl applies it (before the parts' own Updates, so
     ///               they see this frame's intent). LateUpdate: every part's per-frame presentation in one
     ///               fixed order. Those two methods ARE the frame: read them to know what happens when.
@@ -130,7 +130,7 @@ namespace Hotshot.Characters
             _control.Tick(Brain.Think(dt), dt);
         }
 
-        /// <summary>This machine owns this player: it's "me". False until spawned.</summary>
+        /// <summary>A person plays this character on this machine: it's "me". Never true for an NPC. False until spawned.</summary>
         public bool IsLocal => IsSpawned && IsOwner && IsPlayerControlled;
 
         /// <summary>A person plays this character (its brain says so); false for an NPC, or with no brain.</summary>
@@ -146,7 +146,7 @@ namespace Hotshot.Characters
         /// </summary>
         private void LateUpdate()
         {
-            // 1. Where the body is: on a deck (yours, or another player's on our copy), in a seat.
+            // 1. Where the body is: on a deck (the owner's own, or a remote copy on our copy of the deck), in a seat.
             if (On(Movement)) Movement.LateTick();
             if (On(Riding)) Riding.LateTick();
 
@@ -260,7 +260,7 @@ namespace Hotshot.Characters
         /// read Held then.</summary>
         public event Action<NetworkObject> HeldChanged;
 
-        /// <summary>The object in the player's hands, or null.</summary>
+        /// <summary>The object in the character's hands, or null.</summary>
         public NetworkObject Held => _held.Value.TryGet(out NetworkObject obj) ? obj : null;
 
         public bool IsHolding => Held != null;
@@ -282,7 +282,7 @@ namespace Hotshot.Characters
         // ============================================================
 
         /// <summary>
-        /// SERVER: true, with a warning, if this player is knocked down (ragdoll), so a request from them should
+        /// SERVER: true, with a warning, if this character is knocked down (ragdoll), so a request from them should
         /// be refused. The owner's input is already blocked while down; this catches requests sent just before
         /// (still in flight) and anything that slips past.
         /// </summary>
@@ -302,7 +302,7 @@ namespace Hotshot.Characters
         /// <summary>Which seat of the vehicle, or -1 when not seated.</summary>
         public int SeatIndex => _seatIndex.Value;
 
-        /// <summary>The seats of the vehicle the player is in, or null (not seated, or not spawned here yet).</summary>
+        /// <summary>The seats of the vehicle the character is in, or null (not seated, or not spawned here yet).</summary>
         public VehicleSeating SeatVehicle =>
             TryGetVehicle(out NetworkObject vehicle) ? vehicle.GetComponent<VehicleSeating>() : null;
 

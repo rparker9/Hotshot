@@ -59,7 +59,7 @@ namespace Hotshot.Characters
             ServerKnockDown(launch, transform.position, Vector3.ProjectOnPlane(launch, Vector3.up));
         }
 
-        /// <summary>This machine's part in this player's ragdoll, for logs and the readout.</summary>
+        /// <summary>This machine's part in this character's ragdoll, for logs and the readout.</summary>
         private string Role => IsServer ? (_player.IsLocal ? "host, own player: simulates"
                                            : IsOwner ? "server, its NPC: simulates" : "server: simulates")
                                         : (IsOwner ? "owner: plays back, moves the root" : "client: plays back");

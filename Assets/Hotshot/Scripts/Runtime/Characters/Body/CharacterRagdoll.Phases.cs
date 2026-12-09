@@ -80,7 +80,7 @@ namespace Hotshot.Characters
 
         /// <summary>
         /// The animation stops. Server: the physics skeleton takes over from the pose the body has now, launched,
-        /// and the player drops what they carry. Others: the bones play back the server's pose. Owner: the
+        /// and the character drops what it carries. Others: the bones play back the server's pose. Owner: the
         /// controller stops (the body moves the root now).
         /// </summary>
         private void EnterDown()
