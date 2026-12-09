@@ -19,7 +19,9 @@ namespace Hotshot.Characters
     {
         private readonly CharacterRoot _character;
 
-        /// <summary>One scroll swaps once: a trackpad sends many small scrolls in a row.</summary>
+        /// <summary>
+        /// One scroll swaps once: a trackpad sends many small scrolls in a row.
+        /// </summary>
         private const float ScrollSwitchCooldown = 0.25f;
         private float _nextScrollSwitch;
 
@@ -33,7 +35,9 @@ namespace Hotshot.Characters
         private CharacterLoadout Loadout => _character.Loadout;
         private CharacterRagdoll Ragdoll => _character.Ragdoll;
 
-        /// <summary>Apply this frame's intent.</summary>
+        /// <summary>
+        /// Apply this frame's intent.
+        /// </summary>
         public void Tick(in CharacterIntent intent, float dt)
         {
             if (Motor == null) return;   // CharacterRoot reports a missing CharacterMovement at spawn

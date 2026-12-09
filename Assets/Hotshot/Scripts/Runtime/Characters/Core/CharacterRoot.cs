@@ -77,6 +77,10 @@ namespace Hotshot.Characters
         private Health _health;
         private KinematicCharacterMotor _motor;
 
+        // ============================================================
+        // PART ACCESSORS
+        // ============================================================
+
         public CharacterMovement Movement => Part(ref _movement);
         public CharacterAim Aim => Part(ref _aim);
         public CharacterSightline Sightline => Part(ref _sightline);
@@ -93,6 +97,13 @@ namespace Hotshot.Characters
         public Health Health => Part(ref _health);
         public KinematicCharacterMotor Motor => Part(ref _motor);
 
+        /// <summary>
+        /// Gets the component stored in <paramref name="field"/>, retrieving it from the current GameObject if the
+        /// field is <see langword="null"/>.
+        /// </summary>
+        /// <typeparam name="T">The component type to retrieve.</typeparam>
+        /// <param name="field">A reference to the component field to retrieve or populate.</param>
+        /// <returns>The component stored in <paramref name="field"/>, or the component retrieved from the current GameObject.</returns>
         private T Part<T>(ref T field) where T : Component
         {
             if (field == null) field = GetComponent<T>();
