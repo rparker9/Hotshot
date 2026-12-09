@@ -38,6 +38,12 @@ namespace Hotshot.Claimants
             }
         }
 
+        /// <summary>Back on the ground: forget where the hands were planted before.</summary>
+        public void Restart()
+        {
+            foreach (Step step in _steps) step.Planted = false;
+        }
+
         public void Move(int index, ClaimantArm arm, ClaimantMotor motor, float cadence, float phase)
         {
             Step step = _steps[index];

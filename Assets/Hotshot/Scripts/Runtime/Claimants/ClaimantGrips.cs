@@ -1,0 +1,64 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Hotshot.Claimants
+{
+    /// <summary>
+    /// Finds places to hold on a vehicle: the nearest point on any of its box colliders. Worked out from the
+    /// boxes' transforms instead of physics queries, because physics can be a step behind the truck you see.
+    /// </summary>
+    public sealed class ClaimantGrips
+    {
+        private const float HandSpacing = 0.35f;   // m: hands closer than this count as crowded
+
+        private readonly Transform _vehicle;
+        private readonly List<BoxCollider> _boxes = new();
+
+        public ClaimantGrips(Transform vehicle)
+        {
+            _vehicle = vehicle;
+            if (vehicle == null) return;   // ClaimantMotor reports it
+
+            foreach (BoxCollider box in vehicle.GetComponentsInChildren<BoxCollider>())
+                if (!box.isTrigger) _boxes.Add(box);
+            if (_boxes.Count == 0)
+                Debug.LogError($"[ClaimantGrips] '{vehicle.name}' has no box colliders, so there's nothing to hold.", vehicle);
+        }
+
+        /// <summary>The best grip near a point. Everything is in the vehicle's space.</summary>
+        public Vector3 Find(Vector3 near, List<Vector3> taken)
+        {
+            Vector3 best = near;
+            float bestCost = float.MaxValue;
+            foreach (BoxCollider box in _boxes)
+            {
+                Vector3 grip = _vehicle.InverseTransformPoint(OnSurface(box, _vehicle.TransformPoint(near)));
+                float cost = Vector3.Distance(grip, near);
+                foreach (Vector3 other in taken)
+                    if (Vector3.Distance(grip, other) < HandSpacing) cost += 1f;
+
+                if (cost >= bestCost) continue;
+                bestCost = cost;
+                best = grip;
+            }
+            return best;
+        }
+
+        /// <summary>The nearest point on a box's surface (world).</summary>
+        private static Vector3 OnSurface(BoxCollider box, Vector3 world)
+        {
+            Vector3 local = box.transform.InverseTransformPoint(world) - box.center;
+            Vector3 half = box.size * 0.5f;
+            Vector3 point = Vector3.Max(-half, Vector3.Min(half, local));
+
+            if (point == local)   // inside the box: out through the nearest face
+            {
+                int axis = 0;
+                for (int i = 1; i < 3; i++)
+                    if (half[i] - Mathf.Abs(local[i]) < half[axis] - Mathf.Abs(local[axis])) axis = i;
+                point[axis] = local[axis] < 0f ? -half[axis] : half[axis];
+            }
+            return box.transform.TransformPoint(box.center + point);
+        }
+    }
+}

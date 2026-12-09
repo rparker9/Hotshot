@@ -35,6 +35,12 @@ namespace Hotshot.Claimants
 
         private ClaimantMotor _motor;
         private ClaimantGait _gait;
+        private ClaimantCling _cling;
+        private Vector3[] _shoulders;
+        private Vector3 _vehiclePosition;
+        private bool _wasOnGround = true;
+        private Vector3 _slip;      // hides the jump when the motor changes between ground and air
+        private float _tumble;      // degrees
         private Transform _core;             // the body, above the motor's point on the ground
         private ClaimantArm[] _arms;
         private Transform[] _lumps;
@@ -83,7 +89,11 @@ namespace Hotshot.Claimants
                 arm.Setup(armLength * (1f + LengthVariation[i] * uneven), bend, material);
                 _arms[i] = arm;
             }
+            _shoulders = shoulders;
             _gait = new ClaimantGait(shoulders);
+            _cling = new ClaimantCling(shoulders, _motor.Vehicle);
+            if (_motor.Vehicle != null) 
+                _vehiclePosition = _motor.Vehicle.position;
         }
 
         private void BuildLumps()
@@ -110,36 +120,106 @@ namespace Hotshot.Claimants
         private void LateUpdate()
         {
             float dt = Mathf.Min(Time.deltaTime, 0.05f);   // a long hitch would blow up the springs
-            if (dt <= 0f) return;
+            if (dt <= 0f || _motor.Vehicle == null) return;   // the motor reports it
+
+            bool onGround = _motor.State is ClaimantState.Running or ClaimantState.Gathering;
+            if (onGround && !_wasOnGround)
+            {
+                _gait.Restart();
+                _height = StandHeight;
+                _heightVelocity = 0f;
+            }
+            if (!onGround && _wasOnGround) _cling.Release();
 
             float speed = _motor.Velocity.magnitude;
             float rate = cadence * Mathf.Lerp(0.5f, 1f, speed / 15f);   // slower bounds at low speed
             _phase = Mathf.Repeat(_phase + rate * dt, 1f);
 
-            PoseCore(Mathf.Clamp01(speed / 8f), dt);
+            PoseCore(onGround, Mathf.Clamp01(speed / 8f), dt);
+            Vector3 bodyMoved = _core.position - _lastCore;
             PoseLumps(dt);
+
+            Vector3 vehicleMoved = _motor.Vehicle.position - _vehiclePosition;
+            _vehiclePosition = _motor.Vehicle.position;
 
             for (int i = 0; i < _arms.Length; i++)
             {
-                _gait.Move(i, _arms[i], _motor, rate, _phase);
-                _arms[i].Tick(dt);
+                ClaimantArm arm = _arms[i];
+                arm.BendToward(ElbowDirection(i, onGround), dt);
+                switch (_motor.State)
+                {
+                    case ClaimantState.Leaping:
+                        arm.Carry(bodyMoved);
+                        _cling.Leap(i, arm, _motor);
+                        break;
+                    case ClaimantState.Clinging:
+                        arm.Carry(vehicleMoved);
+                        _cling.Cling(i, arm, _motor, dt);
+                        break;
+                    case ClaimantState.Thrown:
+                        arm.Carry(bodyMoved);
+                        _cling.Tumble(i, arm, _motor, _core.rotation, dt);
+                        break;
+                    default:
+                        _gait.Move(i, arm, _motor, rate, _phase);
+                        break;
+                }
+                arm.Tick(dt);
             }
+            _wasOnGround = onGround;
         }
 
-        /// <summary>Thrown up and forward, nose up as it rises and down as it falls.</summary>
-        private void PoseCore(float effort, float dt)
+        /// <summary>On the ground, elbows point out and back. On the truck, out from it and up.</summary>
+        private Vector3 ElbowDirection(int index, bool onGround)
         {
-            float wave = _phase * 2f * Mathf.PI;
-            float bounce = 0.42f * Mathf.Max(-0.45f, Mathf.Sin(wave)) * effort;
+            Vector3 shoulder = _shoulders[index];
+            float side = Mathf.Abs(shoulder.x) < 0.01f ? -0.4f : Mathf.Sign(shoulder.x);
+            return onGround
+                ? new Vector3(side * 0.95f, 0.3f, -0.75f)
+                : new Vector3(Mathf.Sign(_motor.ClingAt.x) * 0.9f, 0.75f, shoulder.z * 0.8f);
+        }
 
-            // The height is a spring, so the body has weight instead of following the wave exactly.
-            float pull = (StandHeight + bounce - _height) * 190f - _heightVelocity * 19f;
-            _heightVelocity += pull * dt;
-            _height += _heightVelocity * dt;
+        private void PoseCore(bool onGround, float effort, float dt)
+        {
+            Vector3 place = Vector3.zero;   // off the ground, the motor is the middle of the body
+            Quaternion tilt = Quaternion.identity;
+            _tumble = _motor.State == ClaimantState.Thrown
+                ? _tumble + Mathf.Lerp(520f, 60f, _motor.StateTime / 1.6f) * dt
+                : 0f;
 
-            float surge = -0.18f * Mathf.Cos(wave + 0.6f) * effort;
-            _core.localPosition = new Vector3(0f, _height, surge);
-            _core.localRotation = Quaternion.Euler(-24f * Mathf.Cos(wave) * effort, 0f, 0f);
+            if (onGround)
+            {
+                float wave = _phase * 2f * Mathf.PI;
+                float bounce = 0.42f * Mathf.Max(-0.45f, Mathf.Sin(wave)) * effort;
+                float crouch = _motor.State == ClaimantState.Gathering ? 0.45f : 0f;
+
+                // The height is a spring, so the body has weight instead of following the wave exactly.
+                float pull = (StandHeight + bounce - crouch - _height) * 190f - _heightVelocity * 19f;
+                _heightVelocity += pull * dt;
+                _height += _heightVelocity * dt;
+
+                place = new Vector3(0f, _height, -0.18f * Mathf.Cos(wave + 0.6f) * effort);
+                tilt = Quaternion.Euler(-24f * Mathf.Cos(wave) * effort, 0f, 0f);
+            }
+            else if (_motor.State == ClaimantState.Leaping)
+            {
+                tilt = Quaternion.Euler(_motor.LeapProgress < 0.5f ? -28f : 14f, 0f, 0f);   // nose up, then down
+            }
+            else if (_motor.State == ClaimantState.Clinging)
+            {
+                tilt = Quaternion.Euler(0f, 0f, -43f * transform.InverseTransformDirection(_motor.Sway).x);
+            }
+            else
+            {
+                tilt = Quaternion.Euler(_tumble, 0f, _tumble * 0.35f);
+            }
+
+            Vector3 wanted = transform.TransformPoint(place);
+            if (onGround != _wasOnGround) _slip = _lastCore + _motor.Velocity * dt - wanted;
+            _slip *= Mathf.Exp(-10f * dt);
+
+            _core.position = wanted + _slip;
+            _core.localRotation = Quaternion.Slerp(_core.localRotation, tilt, 1f - Mathf.Exp(-14f * dt));
         }
 
         /// <summary>Each lump is on its own spring, so the body squashes and trails.</summary>

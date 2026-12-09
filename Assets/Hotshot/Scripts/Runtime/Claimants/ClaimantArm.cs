@@ -65,6 +65,12 @@ namespace Hotshot.Claimants
             _reaching = true;
         }
 
+        /// <summary>Move the hand along with whatever carries it (the truck, or the body in the air).</summary>
+        public void Carry(Vector3 moved) => Hand += moved;
+
+        /// <summary>Turn the elbow toward a new direction, in this object's space.</summary>
+        public void BendToward(Vector3 bend, float dt) => _bend = Vector3.Lerp(_bend, bend, 1f - Mathf.Exp(-10f * dt));
+
         /// <summary>Called by the body every frame, after the body itself has moved.</summary>
         public void Tick(float dt)
         {
