@@ -1,4 +1,5 @@
 using UnityEngine;
+using Hotshot.Cargo;
 using Hotshot.Core;
 
 namespace Hotshot.Claimants
@@ -25,6 +26,8 @@ namespace Hotshot.Claimants
 
         [Tooltip("The vehicle it runs beside and leaps onto.")]
         [SerializeField] private Transform follow;
+        [Tooltip("What it wants.")]
+        [SerializeField] private CargoLoad cargo;
 
         [Header("Running")]
         [Tooltip("Its place beside the vehicle (x right, z forward).")]
@@ -39,6 +42,8 @@ namespace Hotshot.Claimants
         [Header("Leaping and clinging")]
         [Tooltip("Where its body hangs, in the vehicle's space.")]
         [Unit("m")][SerializeField] private Vector3 clingAt = new(1.75f, 1.75f, -1.2f);
+        [Tooltip("Where its body hangs when it's desperate: over the cargo.")]
+        [Unit("m")][SerializeField] private Vector3 overCargo = new(1.15f, 2.25f, -1.3f);
         [Unit("s")][SerializeField, Min(0.1f)] private float leapTime = 0.6f;
         [Unit("m")][SerializeField, Min(0f)] private float leapHeight = 0.95f;
         [Tooltip("How firmly its arms hold its body in place. Lower = swings further.")]
@@ -58,7 +63,9 @@ namespace Hotshot.Claimants
         private Vector3 _leapFrom;                  // in the vehicle's space
         private Vector3 _anchor, _anchorVelocity;   // where it hangs from, and how fast that moves
         private Vector3 _swayVelocity;
+        private Vector3 _hang;                      // where the body hangs now, in the vehicle's space
         private Vector3 _load;
+        private ClaimantBody _body;
 
         public ClaimantState State { get; private set; }
         /// <summary>Seconds in this state.</summary>
@@ -69,6 +76,10 @@ namespace Hotshot.Claimants
         public Vector3 Sway { get; private set; }
         /// <summary>0 = firm grip, 1 = thrown off.</summary>
         public float Strain { get; private set; }
+
+        public ClaimantMood Mood { get; private set; }
+        public CargoLoad Cargo => cargo;
+        public bool IsCarrying => Mood == ClaimantMood.Carrying && cargo != null && cargo.State == CargoState.Held;
 
         public Transform Vehicle => follow;
         public Vector3 ClingAt => clingAt;
@@ -81,6 +92,8 @@ namespace Hotshot.Claimants
         // STATES
         // ============================================================
 
+        private void Awake() => _body = GetComponent<ClaimantBody>();
+
         /// <summary>Spawned: appear beside the vehicle, in this state.</summary>
         private void Begin(ClaimantState state)
         {
@@ -89,6 +102,9 @@ namespace Hotshot.Claimants
                 Debug.LogError($"[ClaimantMotor] {name}: nothing to Follow, so it won't move.", this);
                 return;
             }
+            if (cargo == null)
+                Debug.LogError($"[ClaimantMotor] {name}: no Cargo, so there's nothing for it to steal.", this);
+
             _followPosition = follow.position;
             Velocity = Vector3.zero;
             AppearBeside();
@@ -126,6 +142,7 @@ namespace Hotshot.Claimants
                 case ClaimantState.Clinging:
                     Strain = 0f;
                     Sway = Vector3.zero;
+                    _hang = clingAt;
                     _swayVelocity = Outward * -3.4f + Vector3.down * 1.6f;   // it hits hard
                     _anchor = follow.TransformPoint(clingAt);
                     _anchorVelocity = _vehicleVelocity;
@@ -240,14 +257,18 @@ namespace Hotshot.Claimants
                 if (into < 0f) _swayVelocity -= Outward * (into * 1.25f);
             }
 
-            transform.position = anchor + Sway;
+            // Climb to wherever its mood wants it.
+            bool desperate = Mood == ClaimantMood.Desperate;
+            _hang = Vector3.MoveTowards(_hang, desperate ? overCargo : clingAt, (desperate ? 4.5f : 2.6f) * dt);
+
+            transform.position = follow.TransformPoint(_hang) + Sway;
             TurnToward(follow.rotation, dt);
             Velocity = anchorVelocity + _swayVelocity;
 
             // Smoothed as a vector, so bumps cancel out and only real swerves and braking count.
             _load = Vector3.Lerp(_load, Flat(change) / dt, 1f - Mathf.Exp(-12f * dt));
             float over = _load.magnitude - comfortableLoad;
-            Strain = Mathf.Clamp01(Strain + (over > 0f ? over * strainRate : -recovery) * dt);
+            Strain = Mathf.Clamp01(Strain + (over > 0f ? over * strainRate * Mood.Burden(_body.ArmCount) : -recovery) * dt);
             if (Strain >= 1f) Decide(ClaimantState.Thrown);
         }
 

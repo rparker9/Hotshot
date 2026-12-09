@@ -36,6 +36,7 @@ namespace Hotshot.Claimants
         private ClaimantMotor _motor;
         private ClaimantGait _gait;
         private ClaimantCling _cling;
+        private readonly ClaimantCargoHands _cargoHands = new();
         private Vector3[] _shoulders;
         private Vector3 _vehiclePosition;
         private bool _wasOnGround = true;
@@ -66,6 +67,7 @@ namespace Hotshot.Claimants
             BuildLumps();
         }
 
+        public int ArmCount => armCount;
         private float StandHeight => armLength * 0.42f + 0.1f;
 
         private void BuildArms()
@@ -92,7 +94,7 @@ namespace Hotshot.Claimants
             _shoulders = shoulders;
             _gait = new ClaimantGait(shoulders);
             _cling = new ClaimantCling(shoulders, _motor.Vehicle);
-            if (_motor.Vehicle != null) 
+            if (_motor.Vehicle != null)
                 _vehiclePosition = _motor.Vehicle.position;
         }
 
@@ -139,6 +141,10 @@ namespace Hotshot.Claimants
             Vector3 bodyMoved = _core.position - _lastCore;
             PoseLumps(dt);
 
+            // Whoever holds the cargo places it: above the body, swinging with it.
+            if (_motor.IsCarrying) _motor.Cargo.PlaceAt(_core.TransformPoint(new Vector3(0f, 0.75f, 0f)), _core.rotation);
+            int busyArms = _motor.Cargo != null ? _motor.Mood.BusyArms(_arms.Length) : 0;
+
             Vector3 vehicleMoved = _motor.Vehicle.position - _vehiclePosition;
             _vehiclePosition = _motor.Vehicle.position;
 
@@ -154,7 +160,12 @@ namespace Hotshot.Claimants
                         break;
                     case ClaimantState.Clinging:
                         arm.Carry(vehicleMoved);
-                        _cling.Cling(i, arm, _motor, dt);
+                        if (i < busyArms)
+                        {
+                            _cling.Release(i);
+                            _cargoHands.Move(i, arm, _motor.Cargo, _motor.Mood);
+                        }
+                        else _cling.Cling(i, arm, _motor, busyArms, dt);
                         break;
                     case ClaimantState.Thrown:
                         arm.Carry(bodyMoved);
@@ -207,6 +218,7 @@ namespace Hotshot.Claimants
             }
             else if (_motor.State == ClaimantState.Clinging)
             {
+                if (_motor.Mood == ClaimantMood.Desperate) place = Vector3.up * (0.1f * Mathf.Sin(Time.time * 15f));   // heaving at it
                 tilt = Quaternion.Euler(0f, 0f, -43f * transform.InverseTransformDirection(_motor.Sway).x);
             }
             else

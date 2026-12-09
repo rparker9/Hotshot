@@ -1,0 +1,17 @@
+{
+    "name": "Hotshot.Cargo",
+    "rootNamespace": "",
+    "references": [
+        "GUID:5fc091946a2dd47499e57b04d9192b07",
+        "GUID:1491147abca9d7d4bb7105af628b223e"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

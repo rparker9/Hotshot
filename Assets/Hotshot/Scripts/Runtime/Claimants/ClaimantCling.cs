@@ -37,6 +37,9 @@ namespace Hotshot.Claimants
             foreach (Hold hold in _holds) hold.Chosen = hold.Attached = false;
         }
 
+        /// <summary>This hand has something else to do.</summary>
+        public void Release(int index) => _holds[index].Chosen = _holds[index].Attached = false;
+
         /// <summary>Trail behind, spread wide, then grab.</summary>
         public void Leap(int index, ClaimantArm arm, ClaimantMotor motor)
         {
@@ -62,12 +65,12 @@ namespace Hotshot.Claimants
         }
 
         /// <summary>Hold on. As strain builds, hands come loose one at a time, starting with the last arm.</summary>
-        public void Cling(int index, ClaimantArm arm, ClaimantMotor motor, float dt)
+        public void Cling(int index, ClaimantArm arm, ClaimantMotor motor, int busyArms, float dt)
         {
             Hold hold = _holds[index];
             Transform vehicle = motor.Vehicle;
 
-            int loose = Mathf.FloorToInt(motor.Strain * _holds.Length);
+            int loose = Mathf.FloorToInt(motor.Strain * (_holds.Length - busyArms));
             if (index >= _holds.Length - loose)
             {
                 hold.Chosen = hold.Attached = false;
