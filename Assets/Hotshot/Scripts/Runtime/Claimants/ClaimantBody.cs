@@ -72,6 +72,19 @@ namespace Hotshot.Claimants
         public ClaimantArm Arm(int index) => _arms[index];
         /// <summary>The hand is where its job needs it: gripping the truck, or on the strap or the cargo.</summary>
         public bool IsTouching(int index) => _touching[index];
+
+        /// <summary>Hands that have hold of something fixed: the truck, or straps and cargo that are still on it.</summary>
+        public int HandsFixed
+        {
+            get
+            {
+                int count = 0;
+                for (int i = 0; i < _touching.Length; i++)
+                    if (_touching[i] && !(_motor.IsCarrying && _motor.Jobs[i].Kind == JobKind.Carry)) count++;
+                return count;
+            }
+        }
+
         private float StandHeight => armLength * 0.42f + 0.1f;
 
         private void BuildArms()
@@ -98,7 +111,7 @@ namespace Hotshot.Claimants
             }
             _shoulders = shoulders;
             _gait = new ClaimantGait(shoulders);
-            _cling = new ClaimantCling(shoulders, _motor.Vehicle);
+            _cling = new ClaimantCling(shoulders, _motor.Grips);
             if (_motor.Vehicle != null)
                 _vehiclePosition = _motor.Vehicle.position;
         }
@@ -212,7 +225,7 @@ namespace Hotshot.Claimants
             float side = Mathf.Abs(shoulder.x) < 0.01f ? -0.4f : Mathf.Sign(shoulder.x);
             return onGround
                 ? new Vector3(side * 0.95f, 0.3f, -0.75f)
-                : new Vector3(Mathf.Sign(_motor.ClingAt.x) * 0.9f, 0.75f, shoulder.z * 0.8f);
+                : _core.InverseTransformDirection(_motor.Outward) * 0.9f + new Vector3(shoulder.x, 0.75f, shoulder.z * 0.8f);
         }
 
         private void PoseCore(bool onGround, float effort, float dt)

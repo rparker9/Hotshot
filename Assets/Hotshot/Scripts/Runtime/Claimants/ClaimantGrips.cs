@@ -32,7 +32,7 @@ namespace Hotshot.Claimants
             float bestCost = float.MaxValue;
             foreach (BoxCollider box in _boxes)
             {
-                Vector3 grip = _vehicle.InverseTransformPoint(OnSurface(box, _vehicle.TransformPoint(near)));
+                Vector3 grip = _vehicle.InverseTransformPoint(OnSurface(box, _vehicle.TransformPoint(near), out _));
                 float cost = Vector3.Distance(grip, near);
                 foreach (Vector3 other in taken)
                     if (Vector3.Distance(grip, other) < HandSpacing) cost += 1f;
@@ -44,14 +44,60 @@ namespace Hotshot.Claimants
             return best;
         }
 
+        /// <summary>The nearest point on the vehicle's surface. Everything is in the vehicle's space.</summary>
+        public Vector3 Nearest(Vector3 point)
+        {
+            Nearest(point, out Vector3 surface);
+            return surface;
+        }
+
+        /// <summary>
+        /// Moves a point so it's between these distances from the vehicle: out of it, round it, and not floating
+        /// off into the air. In the vehicle's space.
+        /// </summary>
+        public Vector3 KeepNear(Vector3 point, float closest, float furthest)
+        {
+            if (_boxes.Count == 0) return point;
+
+            // More than once: pushed out of one box, it can end up too close to the next.
+            for (int i = 0; i < 3; i++)
+            {
+                float distance = Nearest(point, out Vector3 surface);
+                if (distance >= closest && distance <= furthest) break;
+
+                Vector3 away = (point - surface) * Mathf.Sign(distance);   // inside, the surface is the way out
+                if (away.sqrMagnitude < 1e-6f) away = Vector3.up;
+                point = surface + away.normalized * (distance < closest ? closest : furthest);
+            }
+            return point;
+        }
+
+        /// <summary>Distance to the surface, negative inside.</summary>
+        private float Nearest(Vector3 point, out Vector3 surface)
+        {
+            surface = point;
+            float best = float.MaxValue;
+            Vector3 world = _vehicle.TransformPoint(point);
+            foreach (BoxCollider box in _boxes)
+            {
+                Vector3 candidate = _vehicle.InverseTransformPoint(OnSurface(box, world, out bool inside));
+                float distance = Vector3.Distance(candidate, point) * (inside ? -1f : 1f);
+                if (distance >= best) continue;
+                best = distance;
+                surface = candidate;
+            }
+            return best;
+        }
+
         /// <summary>The nearest point on a box's surface (world).</summary>
-        private static Vector3 OnSurface(BoxCollider box, Vector3 world)
+        private static Vector3 OnSurface(BoxCollider box, Vector3 world, out bool inside)
         {
             Vector3 local = box.transform.InverseTransformPoint(world) - box.center;
             Vector3 half = box.size * 0.5f;
             Vector3 point = Vector3.Max(-half, Vector3.Min(half, local));
 
-            if (point == local)   // inside the box: out through the nearest face
+            inside = point == local;
+            if (inside)   // out through the nearest face
             {
                 int axis = 0;
                 for (int i = 1; i < 3; i++)

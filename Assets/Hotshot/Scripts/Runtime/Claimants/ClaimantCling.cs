@@ -10,6 +10,8 @@ namespace Hotshot.Claimants
     /// </summary>
     public sealed class ClaimantCling
     {
+        private const float Stretched = 0.7f;   // share of its length at which a hand looks for a nearer grip
+
         private sealed class Hold
         {
             public bool Chosen, Attached;
@@ -23,10 +25,10 @@ namespace Hotshot.Claimants
         private readonly List<Vector3> _taken = new();
 
         /// <param name="shoulders">Where each arm starts, in the body's space.</param>
-        public ClaimantCling(Vector3[] shoulders, Transform vehicle)
+        public ClaimantCling(Vector3[] shoulders, ClaimantGrips grips)
         {
             _shoulders = shoulders;
-            _grips = new ClaimantGrips(vehicle);
+            _grips = grips;
             _holds = new Hold[shoulders.Length];
             for (int i = 0; i < _holds.Length; i++) _holds[i] = new Hold { Wobble = i * 1.7f };
         }
@@ -53,7 +55,7 @@ namespace Hotshot.Claimants
             }
 
             Hold hold = _holds[index];
-            if (!hold.Chosen) Choose(index, motor.ClingAt + _shoulders[index], arm.Length, motor);
+            if (!hold.Chosen) Take(index, FindGrip(index, motor.LeapTo, motor.LeapTo + _shoulders[index], arm.Length, Vector3.zero));
 
             Vector3 grip = vehicle.TransformPoint(hold.Grip);
             if (motor.LeapProgress < 0.82f)
@@ -79,15 +81,27 @@ namespace Hotshot.Claimants
         /// <summary>The hand has hold of the vehicle.</summary>
         public bool IsAttached(int index) => _holds[index].Attached;
 
-        /// <summary>Hold on to the vehicle, finding a new grip if there's none or it's out of reach.</summary>
+        /// <summary>
+        /// Hold on to the vehicle. When the body has climbed away from a grip, the hand lets go and takes one
+        /// further along, but only one hand at a time: hand over hand.
+        /// </summary>
         public void Cling(int index, ClaimantArm arm, ClaimantMotor motor)
         {
             Hold hold = _holds[index];
             Transform vehicle = motor.Vehicle;
 
-            bool tooFar = hold.Chosen && Vector3.Distance(vehicle.TransformPoint(hold.Grip), arm.Root) > arm.Length;
-            if (!hold.Chosen || tooFar)
-                Choose(index, vehicle.InverseTransformPoint(arm.Root), arm.Length, motor);
+            Vector3 body = vehicle.InverseTransformPoint(motor.transform.position);
+            Vector3 shoulder = vehicle.InverseTransformPoint(arm.Root);
+
+            float stretch = hold.Chosen ? Vector3.Distance(hold.Grip, shoulder) : float.MaxValue;
+            bool outOfReach = stretch > arm.Length;
+            bool couldMove = hold.Attached && stretch > arm.Length * Stretched && !AnyoneReaching(index, motor);
+            if (outOfReach || couldMove)
+            {
+                // Only worth letting go for a grip that's really closer, or it would fidget.
+                Vector3 better = FindGrip(index, body, shoulder, arm.Length, motor.Heading);
+                if (outOfReach || Vector3.Distance(better, shoulder) < stretch - 0.2f) Take(index, better);
+            }
 
             Vector3 grip = vehicle.TransformPoint(hold.Grip);
             if (!hold.Attached && Vector3.Distance(arm.Hand, grip) < 0.1f) hold.Attached = true;
@@ -108,20 +122,34 @@ namespace Hotshot.Claimants
             arm.ReachFor(point, 13f);
         }
 
-        /// <summary>Pick a grip toward the vehicle: front arms forward, back arms back, alternately high and low.</summary>
-        private void Choose(int index, Vector3 shoulder, float length, ClaimantMotor motor)
+        /// <summary>Another holding hand is between grips.</summary>
+        private bool AnyoneReaching(int index, ClaimantMotor motor)
+        {
+            for (int i = 0; i < _holds.Length; i++)
+                if (i != index && motor.Jobs[i].Kind == JobKind.Hold && !_holds[i].Attached) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// A grip for this arm: toward the surface nearest the body, front arms forward, back arms back, alternately
+        /// high and low, and further along the way it's climbing. Everything is in the vehicle's space.
+        /// </summary>
+        private Vector3 FindGrip(int index, Vector3 body, Vector3 shoulder, float length, Vector3 heading)
         {
             _taken.Clear();
             for (int i = 0; i < _holds.Length; i++)
                 if (i != index && _holds[i].Chosen) _taken.Add(_holds[i].Grip);
 
-            Vector3 near = shoulder + new Vector3(
-                -0.7f * Mathf.Sign(motor.ClingAt.x),
-                index % 2 == 0 ? 0.5f : -0.5f,
-                _shoulders[index].z * length);
+            Vector3 near = shoulder + (_grips.Nearest(body) - body).normalized * 0.7f + heading;
+            near.y += index % 2 == 0 ? 0.5f : -0.5f;
+            near.z += _shoulders[index].z * length;
+            return _grips.Find(near, _taken);
+        }
 
+        private void Take(int index, Vector3 grip)
+        {
             Hold hold = _holds[index];
-            hold.Grip = _grips.Find(near, _taken);
+            hold.Grip = grip;
             hold.Chosen = true;
             hold.Attached = false;
         }

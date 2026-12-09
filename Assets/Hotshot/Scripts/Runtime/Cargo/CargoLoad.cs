@@ -41,6 +41,8 @@ namespace Hotshot.Cargo
         private Vector3[] _strapRest;      // where each strap sits when it's tight
 
         public CargoState State { get; private set; }
+        /// <summary>Where it's strapped, on the vehicle.</summary>
+        public Transform Spot => spot;
         public int StrapCount => straps.Length;
         public bool IsFastened(int strap) => State == CargoState.Strapped && _undone[strap] < 1f;
         public bool AnyFastened

@@ -20,9 +20,11 @@ namespace Hotshot.Claimants
         private const float TeleportDistance = 5f;   // moved further than this in a frame: placed, not driven
         private const float GatherTime = 0.3f;
         private const float ThrownTime = 1.6f;
-        private const float LeapRange = 4f;          // m from its place beside the vehicle
+        private const float LeapRange = 3.2f;        // m, flat, from where it would land
         private const float BodyHeight = 1.1f;
         private const float MaxInward = 0.3f;        // m the swing may carry it into the vehicle
+        private const float Clearance = 0.55f;       // m its body keeps from the vehicle's surface...
+        private const float Reach = 0.9f;            // ...and the furthest it hangs from it
 
         [Tooltip("The vehicle it runs beside and leaps onto.")]
         [SerializeField] private Transform follow;
@@ -30,8 +32,6 @@ namespace Hotshot.Claimants
         [SerializeField] private CargoLoad cargo;
 
         [Header("Running")]
-        [Tooltip("Its place beside the vehicle (x right, z forward).")]
-        [Unit("m")][SerializeField] private Vector3 offset = new(3.1f, 0f, -1.4f);
         [Tooltip("How hard it corrects when out of place (per second).")]
         [SerializeField, Min(0f)] private float catchUp = 1.6f;
         [Tooltip("The most speed it adds to catch up.")]
@@ -40,24 +40,24 @@ namespace Hotshot.Claimants
         [SerializeField] private LayerMask groundLayers = 1;
 
         [Header("Leaping and clinging")]
-        [Tooltip("Where its body hangs, in the vehicle's space.")]
-        [Unit("m")][SerializeField] private Vector3 clingAt = new(1.75f, 1.75f, -1.2f);
-        [Tooltip("Where its body is drawn to as more hands go to work: over the cargo.")]
-        [Unit("m")][SerializeField] private Vector3 overCargo = new(1.15f, 2.25f, -1.3f);
         [Unit("s")][SerializeField, Min(0.1f)] private float leapTime = 0.6f;
         [Unit("m")][SerializeField, Min(0f)] private float leapHeight = 0.95f;
         [Tooltip("How firmly its arms hold its body in place. Lower = swings further.")]
         [SerializeField, Min(1f)] private float swingStiffness = 45f;
         [SerializeField, Min(0f)] private float swingDamping = 5f;
+        [Tooltip("How fast it climbs about with all its hands on. With fewer, it's slower.")]
+        [Unit("m/s")][SerializeField, Min(0f)] private float climbSpeed = 1.4f;
 
         private Vector3 _followPosition;
         private Vector3 _vehicleVelocity;
-        private Vector3 _leapFrom;                  // in the vehicle's space
-        private Vector3 _anchor, _anchorVelocity;   // where it hangs from, and how fast that moves
+        private Matrix4x4 _vehicleBefore;           // the vehicle, last frame
+        private Vector3 _rideVelocity, _jolt;       // how fast the vehicle moves where the body is, and how that just changed
+        private Vector3 _leapFrom, _leapTo;         // in the vehicle's space
         private Vector3 _swayVelocity;
         private Vector3 _hang;                      // where the body hangs now, in the vehicle's space
         private Vector3 _load;
         private ClaimantBody _body;
+        private ClaimantGrips _grips;
 
         public ClaimantState State { get; private set; }
         /// <summary>Seconds in this state.</summary>
@@ -76,9 +76,30 @@ namespace Hotshot.Claimants
                                && Jobs.Count(JobKind.Carry, _body.ArmCount) > 0;
 
         public Transform Vehicle => follow;
-        public Vector3 ClingAt => clingAt;
-        /// <summary>Away from the vehicle, on the side it clings to.</summary>
-        public Vector3 Outward => follow.right * Mathf.Sign(clingAt.x);
+        public ClaimantGrips Grips => _grips ??= new ClaimantGrips(follow);
+
+        /// <summary>
+        /// Where it wants its body, in the vehicle's space. The server decides (ClaimantMind); on the ground it
+        /// runs there, and on the vehicle it climbs there.
+        /// </summary>
+        public Vector3 Place { get; private set; } = StartPlace;
+        private static readonly Vector3 StartPlace = new(3.1f, 0f, -1.4f);
+
+        /// <summary>Where it is, in the vehicle's space.</summary>
+        public Vector3 Here { get; private set; }
+        /// <summary>Where this leap lands, in the vehicle's space.</summary>
+        public Vector3 LeapTo => _leapTo;
+        /// <summary>The way it's climbing, in the vehicle's space (0.6 m at most).</summary>
+        public Vector3 Heading => State == ClaimantState.Clinging ? Vector3.ClampMagnitude(Place - _hang, 0.6f) : Vector3.zero;
+        /// <summary>Which side of the vehicle it's on: 1 = right, -1 = left.</summary>
+        public float Side => Mathf.Sign(State switch
+        {
+            ClaimantState.Leaping => _leapTo.x,
+            ClaimantState.Clinging => _hang.x,
+            _ => Place.x,
+        });
+        /// <summary>Away from the vehicle, on the side it's on.</summary>
+        public Vector3 Outward => follow.right * Side;
 
         private bool OnGround => State is ClaimantState.Running or ClaimantState.Gathering;
 
@@ -100,9 +121,11 @@ namespace Hotshot.Claimants
                 Debug.LogError($"[ClaimantMotor] {name}: no Cargo, so there's nothing for it to steal.", this);
 
             _followPosition = follow.position;
+            _vehicleBefore = follow.localToWorldMatrix;
             Velocity = Vector3.zero;
             AppearBeside();
             Enter(state);
+            Here = follow.InverseTransformPoint(transform.position);
         }
 
         private void AppearBeside()
@@ -114,7 +137,8 @@ namespace Hotshot.Claimants
         /// <summary>Start a state. Everything it needs is set up here, whatever came before.</summary>
         private void Enter(ClaimantState state)
         {
-            bool wasOnGround = OnGround;
+            bool wasOnGround = OnGround, wasLeaping = State == ClaimantState.Leaping;
+            float side = Side;
             State = state;
             StateTime = 0f;
 
@@ -130,21 +154,19 @@ namespace Hotshot.Claimants
                     // From the ground beneath it to the middle of its body.
                     if (wasOnGround) transform.position += Vector3.up * BodyHeight;
                     _leapFrom = follow.InverseTransformPoint(transform.position);
+                    _leapTo = Grips.KeepNear(Place, Clearance, Reach);
                     break;
 
                 case ClaimantState.Clinging:
                     Jobs = default;   // every hand holds on
                     Sway = Vector3.zero;
-                    _hang = clingAt;
+                    _hang = wasLeaping ? _leapTo : Grips.KeepNear(Place, Clearance, Reach);   // joined late: already there
                     _swayVelocity = Outward * -3.4f + Vector3.down * 1.6f;   // it hits hard
-                    _anchor = follow.TransformPoint(clingAt);
-                    _anchorVelocity = _vehicleVelocity;
-                    _load = Vector3.zero;
                     break;
 
                 case ClaimantState.Thrown:
                     Jobs = default;
-                    Velocity = Flat(_vehicleVelocity) * 0.86f + Outward * 4f + Vector3.up * 3.2f;
+                    Velocity = Flat(_vehicleVelocity) * 0.86f + follow.right * (side * 4f) + Vector3.up * 3.2f;
                     break;
             }
         }
@@ -162,6 +184,7 @@ namespace Hotshot.Claimants
                 if (OnGround) AppearBeside();
             }
             _vehicleVelocity = moved / Time.deltaTime;
+            FeelRide(dt);
 
             StateTime += dt;
             switch (State)
@@ -175,6 +198,7 @@ namespace Hotshot.Claimants
                 case ClaimantState.Clinging: Cling(dt); break;
                 case ClaimantState.Thrown: Tumble(dt); break;
             }
+            Here = follow.InverseTransformPoint(transform.position);
 
             NetTick();
         }
@@ -183,7 +207,7 @@ namespace Hotshot.Claimants
         // ON THE GROUND
         // ============================================================
 
-        private Vector3 PlaceBeside => follow.position + Quaternion.Euler(0f, follow.eulerAngles.y, 0f) * offset;
+        private Vector3 PlaceBeside => follow.position + Quaternion.Euler(0f, follow.eulerAngles.y, 0f) * Flat(Place);
 
         private void Run(float dt)
         {
@@ -195,12 +219,38 @@ namespace Hotshot.Claimants
             if (Velocity.magnitude > 1f) TurnToward(Quaternion.LookRotation(Velocity, Vector3.up), dt);
         }
 
-        /// <summary>SERVER: gather and leap onto the vehicle. False if it isn't running beside it.</summary>
-        public bool ServerTryLeap()
+        /// <summary>
+        /// How the vehicle moves where the creature is: the jolt that swings it, and the load on its hands. It
+        /// follows one spot on the vehicle from last frame to this one, so its own movement doesn't count.
+        /// </summary>
+        private void FeelRide(float dt)
+        {
+            Matrix4x4 now = follow.localToWorldMatrix;
+            Vector3 velocity = (now.MultiplyPoint3x4(Here) - _vehicleBefore.MultiplyPoint3x4(Here)) / Time.deltaTime;
+            _vehicleBefore = now;
+
+            _jolt = velocity - _rideVelocity;
+            _rideVelocity = velocity;
+            if (_jolt.magnitude > 30f) _jolt = Vector3.zero;   // the vehicle was teleported
+
+            // Smoothed as a vector, so bumps cancel out and only real swerves and braking count.
+            _load = Vector3.Lerp(_load, Flat(_jolt) / dt, 1f - Mathf.Exp(-12f * dt));
+        }
+
+        /// <summary>SERVER: where it wants its body, in the vehicle's space.</summary>
+        public void ServerSetPlace(Vector3 place)
+        {
+            if (!RequireServer()) return;
+            Place = place;
+        }
+
+        /// <summary>SERVER: gather and leap, to land here (the vehicle's space). False if it can't from where it is.</summary>
+        public bool ServerTryLeap(Vector3 landing)
         {
             if (!RequireServer()) return false;
             if (follow == null || State != ClaimantState.Running) return false;
-            if (Flat(PlaceBeside - transform.position).magnitude > LeapRange) return false;
+            if (Flat(landing - Here).magnitude > LeapRange) return false;
+            Place = landing;
             Decide(ClaimantState.Gathering);
             return true;
         }
@@ -213,7 +263,7 @@ namespace Hotshot.Claimants
         private void Leap(float dt)
         {
             float t = LeapProgress;
-            Vector3 position = follow.TransformPoint(Vector3.Lerp(_leapFrom, clingAt, t))
+            Vector3 position = follow.TransformPoint(Vector3.Lerp(_leapFrom, _leapTo, t))
                              + Vector3.up * (Mathf.Sin(Mathf.PI * t) * leapHeight);
             Velocity = (position - transform.position) / dt;
             transform.position = position;
@@ -231,15 +281,8 @@ namespace Hotshot.Claimants
         /// </summary>
         private void Cling(float dt)
         {
-            Vector3 anchor = follow.TransformPoint(clingAt);
-            Vector3 anchorVelocity = (anchor - _anchor) / Time.deltaTime;
-            Vector3 change = anchorVelocity - _anchorVelocity;
-            if (change.magnitude > 30f) change = Vector3.zero;   // the vehicle was teleported
-            _anchor = anchor;
-            _anchorVelocity = anchorVelocity;
-
             _swayVelocity += (-Sway * swingStiffness - _swayVelocity * swingDamping) * dt;
-            _swayVelocity -= change;
+            _swayVelocity -= _jolt;
             Sway = Vector3.ClampMagnitude(Sway + _swayVelocity * dt, 1.1f);
 
             // Bounce off the side of the vehicle instead of swinging through it.
@@ -251,15 +294,21 @@ namespace Hotshot.Claimants
                 if (into < 0f) _swayVelocity -= Outward * (into * 1.25f);
             }
 
-            // The more hands at work, the further they draw it over the cargo.
-            float drawn = (float)Jobs.Count(JobKind.Pull, _body.ArmCount) / (_body.ArmCount - 1);
-            _hang = Vector3.MoveTowards(_hang, Vector3.Lerp(clingAt, overCargo, drawn), 3.5f * dt);
-
+            Climb(dt);
             transform.position = follow.TransformPoint(_hang) + Sway;
             TurnToward(follow.rotation, dt);
-            Velocity = anchorVelocity + _swayVelocity;
+            Velocity = _rideVelocity + _swayVelocity;
+        }
 
-            _load = Vector3.Lerp(_load, Flat(change) / dt, 1f - Mathf.Exp(-12f * dt));
+        /// <summary>
+        /// Toward its place, round the outside of the vehicle. Only hands that have hold of something can move
+        /// it, so it slows each time one lets go to reach ahead, and with one hand on it can't move at all.
+        /// </summary>
+        private void Climb(float dt)
+        {
+            float pull = Mathf.Clamp01((_body.HandsFixed - 1f) / (_body.ArmCount - 1));
+            Vector3 next = Vector3.MoveTowards(_hang, Place, climbSpeed * pull * dt);
+            _hang = Grips.KeepNear(next, Clearance, Reach);
         }
 
         /// <summary>SERVER: give an arm a job.</summary>
