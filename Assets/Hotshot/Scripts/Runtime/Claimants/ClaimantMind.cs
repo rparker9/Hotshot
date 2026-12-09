@@ -9,7 +9,7 @@ namespace Hotshot.Claimants
     ///
     /// It picks an opening anywhere around the truck and runs round to it. There, once the ride has been steady for
     /// long enough, it leaps onto whatever part of the truck is nearest, then climbs to the cargo. It's wary of where
-    /// it was last thrown from.
+    /// it was last thrown from. The more urgent it is, the less it cares about any of that.
     ///
     /// On the truck there's one rule. It keeps as many hands holding on as it thinks it needs, plus a few spare,
     /// and puts the rest to work. Feeling the truck throw it about makes it want more hands on; urgency makes it
@@ -35,9 +35,9 @@ namespace Hotshot.Claimants
         private const float TiredAfterSlip = 0.5f; // a hand that slipped is already half tired when it grabs again
 
         [Header("Picking its moment")]
-        [Tooltip("At its opening, it waits for the truck to be steady for this long before it leaps. Urgency cuts this short.")]
+        [Tooltip("At its opening, it waits for the truck to be steady for this long before it leaps. Urgency cuts this short, down to nothing.")]
         [Unit("s")][SerializeField, Min(0f)] private float steadyTime = 2f;
-        [Tooltip("What counts as steady: a load below this.")]
+        [Tooltip("The ride is steady while the truck is speeding up, braking and turning less hard than this. Urgency raises it.")]
         [Unit("m/s²")][SerializeField, Min(0f)] private float steadyLoad = 4f;
         [Tooltip("How much longer it waits near where it was last thrown off. 1 = twice as long.")]
         [SerializeField, Min(0f)] private float wariness = 2f;
@@ -131,14 +131,18 @@ namespace Hotshot.Claimants
         {
             if (_motor.Vehicle == null) return;   // the motor reports it
             _sore *= Mathf.Exp(-dt / ForgetTime);
-            bool atOpening = RunToOpening();
+
+            // The more urgent it is, the rougher a ride it will leap into and the less it waits. At full urgency it
+            // just goes, the moment it's close enough.
+            float calm = 1f - urgency;
+            float tooRough = steadyLoad / Mathf.Max(calm, 0.01f);
+            float patience = steadyTime * calm * (1f + wariness * Soreness(_motor.Here));
 
             // Rough driving uses up its nerve faster than steady driving builds it, so one bump isn't a fresh start.
-            bool goodChance = atOpening && _motor.CanLeap && _motor.Load < steadyLoad;
+            bool goodChance = RunToOpening() && _motor.CanLeap && _motor.Load < tooRough;
             _steadyFor = Mathf.Max(0f, _steadyFor + (goodChance ? dt : -4f * dt));
 
-            float patience = Mathf.Lerp(steadyTime, steadyTime * 0.2f, urgency) * (1f + wariness * Soreness(_motor.Here));
-            if (_steadyFor >= patience) _motor.ServerLeap();
+            if (goodChance && _steadyFor >= patience) _motor.ServerLeap();
         }
 
         /// <summary>Round the truck, a step at a time, to where it wants to leap from. True once it's there.</summary>
@@ -152,7 +156,7 @@ namespace Hotshot.Claimants
             if (Time.time >= _nextOpening && _steadyFor <= 0f)
             {
                 _nextOpening = Time.time + Random.Range(8f, 14f);
-                _opening = PickOpening();
+                _opening = PickOpening(now);
                 _step = now;
             }
 
@@ -163,16 +167,20 @@ namespace Hotshot.Claimants
                 _step = now + Mathf.Clamp(left, -StepAngle, StepAngle);
                 _motor.ServerSetPlace(RoamSpot(_step));
             }
-            return Mathf.Abs(left) < 15f;
+            return Mathf.Abs(left) < Mathf.Lerp(15f, 180f, urgency);   // in a hurry, anywhere near will do
         }
 
-        /// <summary>Somewhere along one of the truck's four faces: the least sore of a few random places.</summary>
-        private float PickOpening()
+        /// <summary>
+        /// Somewhere along one of the truck's four faces: the least sore of a few random places. The more urgent it
+        /// is, the less far round it will go from where it is now.
+        /// </summary>
+        private float PickOpening(float now)
         {
             float best = 0f, leastSore = float.MaxValue;
             for (int i = 0; i < 3; i++)
             {
                 float angle = Random.Range(0, 4) * 90f + Random.Range(-25f, 25f);
+                angle = now + Mathf.DeltaAngle(now, angle) * (1f - urgency);
                 float soreness = Soreness(RoamSpot(angle));
                 if (soreness >= leastSore) continue;
                 leastSore = soreness;
