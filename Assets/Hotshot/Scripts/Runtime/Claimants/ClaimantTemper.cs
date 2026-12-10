@@ -10,11 +10,11 @@ namespace Hotshot.Claimants
     /// How annoyed it is, and with whom. Shooting it annoys it, so does standing next to it while it works, and it
     /// blames the driver when it's thrown off.
     ///
-    /// It keeps two scores for each person. Annoyance is temper: it fades, and urgency drowns it out. Blame is what
-    /// it has learned: this person keeps costing it the cargo. Urgency doesn't touch that, because getting rid of
-    /// them is how it gets the cargo. Past 1 between them, it goes after that person first.
+    /// It keeps two scores for each person. Annoyance is temper: it fades, and hunger drowns it out. Blame is what
+    /// it has learned: this person keeps costing it the cargo. Hunger doesn't touch that, because getting rid of
+    /// them is how it gets the cargo.
     ///
-    /// Who it goes after, and when it stops, is ClaimantMind's decision. Server only, like the mind.
+    /// This only keeps score: what it does about it is the RemovePerson urge. Server only, like the mind.
     /// </summary>
     public sealed class ClaimantTemper
     {
@@ -36,8 +36,8 @@ namespace Hotshot.Claimants
             public float Annoyance;
             public float Blame;
 
-            /// <summary>How much it wants to get them. 1 = enough to go after them. Urgency only drowns out the annoyance.</summary>
-            public float Wanted(float urgency) => Annoyance * Mathf.InverseLerp(1f, 0.5f, urgency) + Blame;
+            /// <summary>How much it wants to get them. About 1 = enough to go after them.</summary>
+            public float Wanted(float hunger) => Annoyance * Mathf.InverseLerp(1f, 0.5f, hunger) + Blame;
 
             /// <summary>Got rid of them, or gave up on it.</summary>
             public void Forgive() => Annoyance = Blame = 0f;

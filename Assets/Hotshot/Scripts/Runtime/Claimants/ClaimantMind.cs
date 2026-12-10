@@ -1,749 +1,229 @@
+using System;
 using UnityEngine;
-using Hotshot.Cargo;
-using Hotshot.Characters;
-using Hotshot.Core;
 
 namespace Hotshot.Claimants
 {
     /// <summary>
-    /// Decides what the claimant does: when to leap, and what each arm is for. ClaimantMotor and ClaimantBody do it.
+    /// It feels a few things, wants whatever matters most right now, and its arms do whatever they can about it.
     ///
-    /// It picks an opening anywhere around the truck and runs round to it. There, once the ride has been steady for
-    /// long enough, it leaps onto whatever part of the truck is nearest, then climbs to the cargo. It's wary of where
-    /// it was last thrown from. The more urgent it is, the less it cares about any of that.
+    ///   Feelings (hunger, fear), Temper (a grudge against each person) and Wounds (pain): what has happened to it.
+    ///   Urges: what it could want. Each says how much, from those, without knowing about the others.
+    ///   Hands: what each arm is for. Enough to hold on, and the rest on what it wants most.
+    ///   Routes: how to get to things.
     ///
-    /// On the truck there's one rule. It keeps as many hands holding on as it thinks it needs, plus a few spare,
-    /// and puts the rest to work. Feeling the truck throw it about makes it want more hands on; urgency makes it
-    /// keep fewer spare. Hands that hold too much for too long tire and slip. Careful, desperate, clutching and
-    /// shaken off are all just what that looks like from outside.
-    ///
-    /// Annoy it enough, or keep costing it the cargo (ClaimantTemper), and it drops what it's doing and goes after whoever
-    /// did it, in the cab, on the bed or on foot: it grabs them and throws them. If that takes too long it cuts its losses and
-    /// goes back to the cargo, more urgent than before.
-    ///
-    /// Once it has the cargo, that's all it cares about: it jumps off and runs for its den with it, and being thrown
-    /// off or frightened doesn't make it let go. Only killing it does. At its den, it just stays there.
-    ///
-    /// Hurt badly enough in a short time (ClaimantWounds), it lets go, calms down and keeps its distance until the
-    /// fright wears off. Nearly dead, it flees to its den for good. Dead, it goes limp and stays where it falls.
+    /// Update is the whole of it. Nothing here knows what any particular urge does: what it looks like it's doing
+    /// (stalking, stealing, hunting, sulking, running for it) is only ever the strongest urge getting its way.
     ///
     /// Leave it unticked: the motor switches it on, on the server only.
     /// </summary>
     [RequireComponent(typeof(ClaimantMotor), typeof(ClaimantBody), typeof(ClaimantWounds))]
     public sealed class ClaimantMind : MonoBehaviour
     {
-        private const float Commitment = 0.5f;     // s an arm sticks with a job, unless it's needed to hold on
-        private const float SlipTime = 0.6f;       // s a slipped hand flails before it can grab again
-        private const float FallDelay = 0.2f;      // s with nothing holding before it falls
-        private const float LandingTime = 0.5f;    // s after landing before it can fall
-        private const float Recovery = 0.15f;      // how fast a rested hand recovers (per second)
-        private const float RunDistance = 2.2f;    // m out from the truck, running around it
-        private const float ForgetTime = 60f;      // s for a bad memory to fade to about a third
-        private const float StepAngle = 50f;       // degrees round the truck it runs at a time: further would cut the corners
-        private const float HuntRange = 20f;          // m: someone on foot further off than this isn't worth it
-        private const int GrabbingArms = 2;
-        private const float WindowHeight = 1.7f;       // m
-        private const float FallBackDistance = 14f;   // m out from the truck, keeping away from it
-        private const float RetreatDistance = 70f;    // m out from the truck it flees to, if it has no den
-        private const float LiftTime = 0.5f;          // s to get the cargo up before it jumps off with it
+        private const float Stubbornness = 0.1f;   // how much more it wants what it's already doing, so it doesn't dither
         private const float LeftBehind = 12f;      // m from the middle of the truck: it's getting away
-        private const float SoreSize = 4f;         // m around where it was thrown off that it's wary of
-        private const int WorkDirections = 8;      // how many places around the cargo it considers
-        private const float TiredAfterSlip = 0.5f; // a hand that slipped is already half tired when it grabs again
 
-        [Header("Urgency (0 = patient, 1 = keeps no hands spare)")]
-        [SerializeField, Range(0f, 1f)] private float urgency;
+        [SerializeField] private ClaimantFeelings feelings = new();
+
+        [Serializable]
+        private struct Reading
+        {
+            public string urge;
+            [Range(0f, 2f)] public float want;
+        }
 
         [Header("Readout (changing these does nothing)")]
+        [SerializeField] private string wants;
+        [SerializeField] private Reading[] urges;
         [SerializeField] private ClaimantSituation situation;
         [SerializeField] private GoalKind goal;
-        [SerializeField] private float load, steadyFor, speed, distance;
-        [SerializeField] private int holding, pulling, slipped;
-        [SerializeField] private bool fallingBack;
-        [SerializeField] private string after;
-        [SerializeField] private float mostAnnoyed;
         [SerializeField] private int lessons;
 
-        private ClaimantProfile _profile;
-        private ClaimantTemper _temper;
-        private ClaimantMotor _motor;
-        private ClaimantBody _body;
-        private ClaimantWounds _wounds;
+        private ClaimantUrge[] _urges;
+        private float[] _wants;
         private bool _wasHolding;
-        private float _steadyFor;                  // s
-        private float _opening;                    // where round the truck it wants to leap from (degrees, 0 = ahead)
-        private float _nextOpening;                // when it looks for another one
-        private float _stepDistance;               // m out from the truck
-        private float _step;                       // how far round it's running for now, on its way there (degrees)
-        private Vector3 _thrownFrom;               // in the truck's space
-        private float _sore;                       // 1 = just thrown off, fading to 0
-
-        private ClaimantTemper.Person _prey;        // who it's after, or null: the cargo
-        private float _carriedFor;                 // s it has had the cargo
-        private int _lessons;                      // falls it has learned from: extra hands it keeps on
-        private float _huntedFor;                  // s
-        private float _grabbedFor;                 // s, times hands
-
-        private float _felt;          // the worst load lately, fading with Nerve
         private float _nextThought;
-        private float _unheld;        // s with no hand holding
-        private float[] _strength;    // times Hand Strength: no two hands are the same, so they don't all slip at once
-        private float[] _tired;       // 0 fresh .. 1 slips
-        private float[] _jobTime;
 
-        private int Arms => _body.ArmCount;
+        public ClaimantProfile Profile { get; private set; }
+        public ClaimantMotor Motor { get; private set; }
+        public ClaimantBody Body { get; private set; }
+        public ClaimantWounds Wounds { get; private set; }
+        public ClaimantFeelings Feelings => feelings;
+        public ClaimantTemper Temper { get; private set; }
+        public ClaimantHands Hands { get; private set; }
+        public ClaimantRoutes Routes { get; private set; }
+
+        /// <summary>What it wants most right now.</summary>
+        public ClaimantUrge Current { get; private set; }
+        /// <summary>This frame it reconsiders what its arms do and where to climb. Every Reaction Time, and whenever it
+        /// wants something new.</summary>
+        public bool IsThinking { get; private set; }
 
         private void Awake()
         {
-            _motor = GetComponent<ClaimantMotor>();
-            _body = GetComponent<ClaimantBody>();
-            _wounds = GetComponent<ClaimantWounds>();
-            _profile = _motor.Profile;
-            _temper = new ClaimantTemper(_profile);
+            Motor = GetComponent<ClaimantMotor>();
+            Body = GetComponent<ClaimantBody>();
+            Wounds = GetComponent<ClaimantWounds>();
+            Profile = Motor.Profile;
 
-            _strength = new float[Arms];
-            _tired = new float[Arms];
-            _jobTime = new float[Arms];
-            for (int i = 0; i < Arms; i++) _strength[i] = Random.Range(0.85f, 1.15f);
+            feelings.Begin(Profile);
+            Temper = new ClaimantTemper(Profile);
+            Hands = new ClaimantHands(this);
+            Routes = new ClaimantRoutes(this);
+
+            // Everything it could want. Add to this to teach it something new.
+            _urges = new ClaimantUrge[] { new StealCargo(this), new RemovePerson(this), new KeepAway(this), new GoHome(this) };
+            _wants = new float[_urges.Length];
+            urges = new Reading[_urges.Length];
+            for (int i = 0; i < _urges.Length; i++) urges[i].urge = _urges[i].GetType().Name;
         }
 
         private void OnEnable()
         {
-            if (_wounds == null)
+            if (Wounds == null)
             {
                 Debug.LogError($"[ClaimantMind] {name}: no ClaimantWounds, so it won't do anything.", this);
                 enabled = false;
                 return;
             }
-            _wounds.HurtBy += _temper.Shot;
-            _wounds.ArmHurt += OnArmHurt;
-            _wounds.ArmLost += OnArmLost;
+            Wounds.HurtBy += OnHurt;
+            Wounds.ArmHurt += Hands.Hurt;
+            Wounds.ArmLost += Hands.Lost;
         }
 
         private void OnDisable()
         {
-            if (_wounds == null) return;
-            _wounds.HurtBy -= _temper.Shot;
-            _wounds.ArmHurt -= OnArmHurt;
-            _wounds.ArmLost -= OnArmLost;
+            if (Wounds == null) return;
+            Wounds.HurtBy -= OnHurt;
+            Wounds.ArmHurt -= Hands.Hurt;
+            Wounds.ArmLost -= Hands.Lost;
         }
 
         private void Update()
         {
-            if (_motor.Vehicle == null) return;   // the motor reports it
-            if (_wounds.IsDead)
+            if (Motor.Vehicle == null) return;   // the motor reports it
+            if (Wounds.IsDead)
             {
                 Die();
                 return;
             }
-            if (_motor.IsHolding && !_wasHolding) Land();
-            _wasHolding = _motor.IsHolding;
-            if (!_motor.OnGround) _steadyFor = _nextOpening = _stepDistance = 0f;   // back on the ground, it starts afresh
+            float dt = Time.deltaTime;
 
-            if (_motor.HasCargo && _motor.HasDen)
-            {
-                Escape(Time.deltaTime);
-                ShowReadout();
-                return;
-            }
-            _carriedFor = 0f;
-            if (_wounds.HasHadEnough)
-            {
-                Flee();
-                ShowReadout();
-                return;
-            }
+            // What has happened.
+            if (Motor.IsHolding && !_wasHolding) Landed();
+            _wasHolding = Motor.IsHolding;
+            if (!Hands.HoldOn(dt)) ThrownOff();
 
-            Fear();
-            GetUrgent(Time.deltaTime);
-            _temper.Tick(_motor.Here, _motor.IsHolding, Time.deltaTime);
-            ChoosePrey(Time.deltaTime);
+            // How it feels about it.
+            feelings.Tick(gettingAway: Motor.OnGround && Distance > LeftBehind, dt);
+            Temper.Tick(Motor.Here, Motor.IsHolding, dt);
+            Routes.Tick(dt);
 
-            if (fallingBack) KeepAway();
-            else if (_motor.IsHolding) OnTheTruck(Time.deltaTime);
-            else if (_motor.OnGround && PreyIsOnFoot) Hunt(Time.deltaTime);
-            else if (_motor.OnGround) AroundTheTruck(Time.deltaTime);
+            // What it wants, and what it does about that.
+            IsThinking = Time.time >= _nextThought;
+            Choose();
+            if (IsThinking) _nextThought = Time.time + Profile.temperament.reactionTime;
+            Current.Act(dt);
+            if (IsThinking) Hands.Think(Current);
+            Motor.ServerSetSpeed(RunningSpeed);
+
             ShowReadout();
         }
 
         private void LateUpdate()
         {
-            if (_motor.Vehicle != null) _temper.Look(_motor.Vehicle, _motor.Grips.Bounds);
+            if (Motor.Vehicle != null) Temper.Look(Motor.Vehicle, Motor.Grips.Bounds);
         }
 
-        /// <summary>It wants it more the longer this takes, and runs faster for it.</summary>
-        private void GetUrgent(float dt)
+        /// <summary>The strongest urge gets its way.</summary>
+        private void Choose()
         {
-            bool gettingAway = _motor.OnGround && Distance > LeftBehind;
-            if (!fallingBack) urgency = Mathf.Min(1f, urgency + _profile.temperament.urgencyPerSecond * (gettingAway ? 2f : 1f) * dt);
-
-            SetSpeed(1f);
-        }
-
-        /// <summary>As fast as its urgency, its wounds and what it's carrying let it.</summary>
-        private void SetSpeed(float share)
-        {
-            float fitness = 1f - _profile.running.slowedByWounds * (1f - _wounds.Fitness);
-            _motor.ServerSetSpeed(Mathf.Lerp(_profile.running.calmSpeed, _profile.running.desperateSpeed, urgency) * fitness * share);
-        }
-
-        // ============================================================
-        // AWAY WITH THE CARGO
-        // ============================================================
-
-        /// <summary>It has the cargo, and nothing else matters: off the truck and away, however it gets off.</summary>
-        private void Escape(float dt)
-        {
-            _carriedFor += dt;
-            fallingBack = false;
-            SetPrey(null);
-            SetSpeed(_profile.running.speedWithCargo);
-            KeepCarrying();
-
-            if (_motor.IsHolding && !HoldOn(dt)) LoseHold();   // thrown off first: the cargo goes with it
-            if (!_motor.IsHolding || _carriedFor > LiftTime) _motor.ServerGo(ClaimantGoal.Den);
-        }
-
-        /// <summary>Two arms on the cargo while it can spare them, else one. Shoot one off and another takes over.</summary>
-        private void KeepCarrying()
-        {
-            int wanted = _wounds.ArmsLeft >= 4 ? 2 : 1;
-            int carriers = _motor.Jobs.Count(JobKind.Carry, Arms);
-            for (int i = Arms - 1; i >= 0 && carriers != wanted; i--)
+            ClaimantUrge strongest = null;
+            float most = float.MinValue;
+            for (int i = 0; i < _urges.Length; i++)
             {
-                JobKind kind = _motor.Jobs[i].Kind;
-                if (kind == JobKind.Severed || (kind == JobKind.Carry) == (carriers < wanted)) continue;
-                Give(i, carriers < wanted ? ArmJob.Carry : ArmJob.Hold);
-                carriers += carriers < wanted ? 1 : -1;
+                _wants[i] = _urges[i].Want();
+                float want = _wants[i] + (_urges[i] == Current ? Stubbornness : 0f);
+                if (want <= most) continue;
+                most = want;
+                strongest = _urges[i];
             }
+            if (strongest == Current) return;
+
+            Current?.End();
+            Hands.DropWork();
+            Current = strongest;
+            Current.Begin();
+            IsThinking = true;
         }
 
         // ============================================================
-        // BEING SHOT
+        // THINGS THAT HAPPEN TO IT
         // ============================================================
 
-        /// <summary>A shot arm tires at once. Enough of it and the hand slips.</summary>
-        private void OnArmHurt(int arm, float damage) => _tired[arm] += damage / _profile.toughness.slipDamage;
-
-        private void OnArmLost(int arm) => _motor.ServerSetJob(arm, ArmJob.Severed);
-
-        /// <summary>Terrified: it wants to be well away, and stays away until the fright has worn off.</summary>
-        private void Fear()
+        private void OnHurt(Transform attacker, float damage)
         {
-            if (!fallingBack && _wounds.Fear >= 1f)
-            {
-                fallingBack = true;
-                urgency = Mathf.Max(0f, urgency - _profile.temperament.calmedByFright);
-                if (_motor.IsHolding) RememberThisSpot();
-            }
-            if (_wounds.Fear <= 0f) fallingBack = false;
+            feelings.Hurt(damage / Wounds.MaxHealth);
+            Temper.Shot(attacker, damage);
         }
 
-        private void KeepAway() => RunRoundTo(180f, FallBackDistance);
-
-        /// <summary>It has had enough: away to its den for good. With no den, just well away.</summary>
-        private void Flee()
+        private void Landed()
         {
-            fallingBack = false;
-            SetPrey(null);
-            SetSpeed(1f);
-            if (_motor.HasDen) _motor.ServerGo(ClaimantGoal.Den);
-            else RunRoundTo(180f, RetreatDistance);
+            Hands.Landed();
+            Current?.Landed();
+            _nextThought = 0f;
         }
 
-        /// <summary>Dead: it drops everything, and there's nothing left to decide.</summary>
+        /// <summary>Nothing is holding any more. Whatever it has in its other hands goes with it.</summary>
+        private void ThrownOff()
+        {
+            feelings.Failed();
+            Temper.ThrownOff();
+            Hands.LearnFromFall();
+            Routes.RememberThisSpot();
+            Motor.ServerLoseHold();
+
+            // That didn't work: whatever it was after has to win it over again.
+            Current?.End();
+            Current = null;
+        }
+
+        /// <summary>It drops everything, and there's nothing left to decide.</summary>
         private void Die()
         {
-            SetPrey(null);
-            if (_motor.Cargo != null) _motor.Cargo.ServerDrop();   // only if it has it
-            _motor.ServerDie();
+            Current?.End();
+            if (Motor.Cargo != null) Motor.Cargo.ServerDrop();   // only if it has it
+            Motor.ServerDie();
+            Current = null;
             ShowReadout();
             enabled = false;
-        }
-
-        // ============================================================
-        // GOING AFTER PEOPLE
-        // ============================================================
-
-        /// <summary>Stay after whoever it's after while there's a point, or pick whoever annoys it most.</summary>
-        private void ChoosePrey(float dt)
-        {
-            if (fallingBack || _motor.HasCargo)
-            {
-                SetPrey(null);
-                return;
-            }
-
-            if (_prey != null && CanHunt(_prey))
-            {
-                if (_motor.IsHolding || _motor.Goal.Kind == GoalKind.Prey) _huntedFor += dt;
-                if (_huntedFor < _profile.people.giveUpAfter) return;
-
-                // Cut its losses, and get on with it.
-                _prey.Forgive();
-                urgency = Mathf.Min(1f, urgency + _profile.temperament.urgencyPerFailure);
-            }
-
-            ClaimantTemper.Person worst = null;
-            float most = 1f;
-            foreach (ClaimantTemper.Person person in _temper.People)
-            {
-                float wanted = person.Wanted(urgency);
-                if (wanted < most || !CanHunt(person)) continue;
-                most = wanted;
-                worst = person;
-            }
-            SetPrey(worst);
-        }
-
-        /// <summary>On the truck, or on foot nearby. While it's on the truck itself, it won't get off for someone.</summary>
-        private bool CanHunt(ClaimantTemper.Person person)
-        {
-            if (!person.CanBeGrabbed) return false;
-            if (person.OnTruck) return true;
-            return _motor.OnGround && Vector3.Distance(person.Here, _motor.Here) < HuntRange;
-        }
-
-        private void SetPrey(ClaimantTemper.Person person)
-        {
-            if (person == _prey) return;
-            _prey = person;
-            _huntedFor = _grabbedFor = 0f;
-            _nextOpening = 0f;
-            _motor.ServerSetPrey(person?.Who);
-
-            // Every arm drops what it was doing. Think finds them something new.
-            for (int i = 0; i < Arms; i++)
-            {
-                JobKind kind = _motor.Jobs[i].Kind;
-                if (kind is JobKind.Pull or JobKind.Grab || (kind == JobKind.Carry && person != null)) Give(i, ArmJob.Hold);
-            }
-        }
-
-        private bool PreyIsOnFoot => _prey != null && !_prey.OnTruck;
-
-        /// <summary>After someone on foot: right up to them, or round the truck first if it's in the way. Then grab.</summary>
-        private void Hunt(float dt)
-        {
-            if (!ClearRunTo(_prey.Here))
-            {
-                RunRoundTo(WayRound(_prey.Here, RunDistance), RunDistance);
-                return;
-            }
-            _motor.ServerGo(ClaimantGoal.Prey);
-
-            TireHands(0f, dt);   // a shot hand lets go of them here too
-            if (Time.time >= _nextThought)
-            {
-                _nextThought = Time.time + _profile.temperament.reactionTime;
-                FreeOneArm();
-            }
-            Grab(dt);
-        }
-
-        /// <summary>The truck isn't between it and there.</summary>
-        private bool ClearRunTo(Vector3 there) =>
-            Mathf.Abs(Mathf.DeltaAngle(WayRound(_motor.Here, RunDistance), WayRound(there, RunDistance))) < 60f;
-
-        /// <summary>Hold on to them for long enough and they go flying.</summary>
-        private void Grab(float dt)
-        {
-            if (_prey == null) return;
-            int hands = 0;
-            for (int i = 0; i < Arms; i++)
-                if (_motor.Jobs[i].Kind == JobKind.Grab && _body.IsTouching(i)) hands++;
-
-            _grabbedFor = hands > 0 ? _grabbedFor + hands * dt : Mathf.Max(0f, _grabbedFor - dt);
-            if (hands == 0 || _grabbedFor < _profile.people.grabTime) return;
-
-            // Yanked toward it, up, and on past it: off the truck, at nearly the speed the truck is going.
-            CharacterRoot who = _prey.Who;
-            Vector3 carried = _prey.OnTruck ? _motor.VehicleVelocity * 0.8f : Vector3.zero;
-            Vector3 way = _motor.transform.position - who.transform.position;
-            if (who.IsSeated && !who.Riding.ServerPullOut(out way)) return;   // out through their door, whatever side it's on
-            way.y = 0f;
-            Vector3 thrown = way.normalized * _profile.people.throwOut + Vector3.up * _profile.people.throwUp;
-            who.Ragdoll.ServerKnockDown(carried + thrown, who.transform.position + Vector3.up * 1.1f, thrown);
-
-            _prey.Forgive();
-            _lessons = 0;   // that's one problem less
-            SetPrey(null);
-        }
-
-        // ============================================================
-        // AROUND THE TRUCK
-        // ============================================================
-
-        /// <summary>Run round to an opening, wait there for a steady moment, and leap at whatever is nearest.</summary>
-        private void AroundTheTruck(float dt)
-        {
-            _sore *= Mathf.Exp(-dt / ForgetTime);
-            if (_motor.IsCrouching && _motor.CanLeap) return;   // about to leap: no second thoughts
-
-            // The more urgent it is, the rougher a ride it will leap into and the less it waits. At full urgency it
-            // just goes, the moment it's close enough.
-            float calm = 1f - urgency;
-            float tooRough = _profile.temperament.steadyLoad / Mathf.Max(calm, 0.01f);
-            float patience = _profile.temperament.steadyTime * calm * (1f + _profile.temperament.wariness * Soreness(_motor.Here));
-
-            // Rough driving uses up its nerve faster than steady driving builds it, so one bump isn't a fresh start.
-            bool goodChance = RunToOpening() && _motor.CanLeap && _motor.Load < tooRough;
-            _steadyFor = Mathf.Max(0f, _steadyFor + (goodChance ? dt : -4f * dt));
-
-            if (goodChance && _steadyFor >= patience) _motor.ServerGo(ClaimantGoal.Aboard(_motor.Landing));
-        }
-
-        /// <summary>Round the truck to where it wants to leap from. True once it's there.</summary>
-        private bool RunToOpening()
-        {
-            // No luck here, so try somewhere else.
-            if (Time.time >= _nextOpening && _steadyFor <= 0f)
-            {
-                _nextOpening = Time.time + Random.Range(8f, 14f);
-                _opening = PickOpening(WayRound(_motor.Here, RunDistance));
-            }
-            if (_prey != null) _opening = WayRound(_prey.Here, RunDistance);   // whichever side they're on
-            // In a hurry, anywhere will do. After someone, it still has to be their side.
-            return RunRoundTo(_opening, RunDistance) < Mathf.Lerp(15f, _prey != null ? 60f : 180f, urgency);
-        }
-
-        /// <summary>
-        /// Round the truck, a step at a time, to this way round it and this far out from it. Returns how far round
-        /// it still has to go (degrees).
-        /// </summary>
-        private float RunRoundTo(float angle, float distance)
-        {
-            float now = WayRound(_motor.Here, distance);
-            float left = Mathf.DeltaAngle(now, angle);
-            float stepLeft = Mathf.Abs(Mathf.DeltaAngle(now, _step));
-
-            // Take the next step when it's nearly there, when it should be at another distance, or when the truck
-            // has turned under it.
-            if (stepLeft < 20f || stepLeft > 90f || distance != _stepDistance)
-            {
-                _step = now + Mathf.Clamp(left, -StepAngle, StepAngle);
-                _stepDistance = distance;
-            }
-            _motor.ServerGo(ClaimantGoal.Beside(RoamSpot(_step, distance)));
-            return Mathf.Abs(left);
-        }
-
-        /// <summary>Which way round the truck this is (degrees, 0 = ahead), going round this far out from it.</summary>
-        private float WayRound(Vector3 here, float distance)
-        {
-            here -= _motor.Grips.Bounds.center;
-            Vector3 size = RoamSize(distance);
-            return Mathf.Atan2(here.x / size.x, here.z / size.z) * Mathf.Rad2Deg;
-        }
-
-        /// <summary>
-        /// Somewhere along one of the truck's four faces: the least sore of a few random places. The more urgent it
-        /// is, the less far round it will go from where it is now.
-        /// </summary>
-        private float PickOpening(float now)
-        {
-            float best = 0f, leastSore = float.MaxValue;
-            for (int i = 0; i < 3; i++)
-            {
-                float angle = Random.Range(0, 4) * 90f + Random.Range(-25f, 25f);
-                angle = now + Mathf.DeltaAngle(now, angle) * (1f - urgency);
-                float soreness = Soreness(RoamSpot(angle, RunDistance));
-                if (soreness >= leastSore) continue;
-                leastSore = soreness;
-                best = angle;
-            }
-            return best;
-        }
-
-        /// <summary>It runs on an oval this far out from the truck, whatever size the truck is.</summary>
-        private Vector3 RoamSize(float distance) => _motor.Grips.Bounds.extents + Vector3.one * distance;
-
-        private Vector3 RoamSpot(float angle, float distance)
-        {
-            Vector3 middle = _motor.Grips.Bounds.center, size = RoamSize(distance);
-            float radians = angle * Mathf.Deg2Rad;
-            return new Vector3(middle.x + Mathf.Sin(radians) * size.x, 0f, middle.z + Mathf.Cos(radians) * size.z);
-        }
-
-        /// <summary>How bad a memory it has of this part of the truck, 0 to 1.</summary>
-        private float Soreness(Vector3 spot)
-        {
-            Vector3 away = spot - _thrownFrom;
-            away.y = 0f;
-            return _sore * Mathf.Clamp01(1f - away.magnitude / SoreSize);
-        }
-
-        // ============================================================
-        // ON THE TRUCK
-        // ============================================================
-
-        private void Land()
-        {
-            _felt = _unheld = 0f;
-            _huntedFor = 0f;   // a fresh try
-            _nextThought = Time.time + _profile.temperament.reactionTime;
-            for (int i = 0; i < Arms; i++) _tired[i] = _jobTime[i] = 0f;
-            ClimbToWork();
-        }
-
-        /// <summary>
-        /// The nearest open place around what it's after. The more hands it has at work, the further up and over it
-        /// that is.
-        /// </summary>
-        private void ClimbToWork()
-        {
-            CargoLoad cargo = _motor.Cargo;
-            if (_prey == null && (cargo == null || cargo.State != CargoState.Strapped)) return;   // stay where it is
-
-            if (_prey != null && _prey.InCab)
-            {
-                // Someone in the cab: outside their door, level with the window.
-                _motor.ServerGo(ClaimantGoal.Aboard(_motor.OnVehicle(new Vector3(_prey.Door.x, WindowHeight, _prey.Door.z))));
-                return;
-            }
-
-            int atWork = _motor.Jobs.Count(JobKind.Pull, Arms) + _motor.Jobs.Count(JobKind.Carry, Arms)
-                       + _motor.Jobs.Count(JobKind.Grab, Arms);
-            float drawn = atWork / (Arms - 1f);
-            float rise = Mathf.Lerp(0.3f, 0.9f, drawn);
-            float distance = Mathf.Lerp(1.8f, 1.5f, drawn);
-            Vector3 middle = Target;
-
-            Vector3 best = Vector3.zero;
-            float bestDistance = float.MaxValue;
-            for (int i = 0; i < WorkDirections; i++)
-            {
-                float angle = i * 2f * Mathf.PI / WorkDirections;
-                Vector3 wanted = middle + new Vector3(Mathf.Sin(angle), rise, Mathf.Cos(angle)).normalized * distance;
-                Vector3 fits = _motor.OnVehicle(wanted);
-                if (Vector3.Distance(fits, wanted) > 0.5f) continue;   // the truck is in the way, like the cab
-
-                float away = Vector3.Distance(fits, _motor.Here);
-                if (away >= bestDistance) continue;
-                bestDistance = away;
-                best = fits;
-            }
-            if (bestDistance < float.MaxValue) _motor.ServerGo(ClaimantGoal.Aboard(best));
-        }
-
-        private void OnTheTruck(float dt)
-        {
-            _felt = Mathf.Max(_motor.Load, _felt - _profile.grip.nerve * (1f + urgency) * dt);
-
-            if (!HoldOn(dt))
-            {
-                LoseHold();
-                return;
-            }
-            Work(dt);
-            Grab(dt);
-
-            if (Time.time < _nextThought) return;
-            _nextThought = Time.time + _profile.temperament.reactionTime;
-            Think();
-        }
-
-        /// <summary>The hands that are really gripping share the load. False if nothing is holding any more.</summary>
-        private bool HoldOn(float dt)
-        {
-            int gripping = 0;
-            for (int i = 0; i < Arms; i++)
-                if (Grips(i)) gripping++;
-
-            _unheld = gripping == 0 ? _unheld + dt : 0f;
-            if (_motor.SituationTime > LandingTime && _unheld > FallDelay) return false;
-
-            TireHands(_motor.Load / Mathf.Max(1, gripping), dt);
-            return true;
-        }
-
-        /// <summary>Each hand tires with what it holds and recovers when it doesn't. Too tired, or shot, and it slips.</summary>
-        private void TireHands(float share, float dt)
-        {
-            for (int i = 0; i < Arms; i++)
-            {
-                _jobTime[i] += dt;
-                if (_motor.Jobs[i].Kind == JobKind.Severed) continue;
-                if (_motor.Jobs[i].Kind == JobKind.Slipped)
-                {
-                    if (_jobTime[i] > SlipTime) Give(i, ArmJob.Hold);
-                    continue;
-                }
-
-                if (_motor.HasCargo && _motor.Jobs[i].Kind == JobKind.Carry) continue;   // it won't let go of that
-
-                // Effort squared: twice the load tires a hand four times as fast.
-                float effort = Grips(i) ? share / (_profile.grip.handStrength * _strength[i]) : 0f;
-                _tired[i] = Mathf.Clamp01(_tired[i] + (effort * effort - Recovery) * dt);
-                if (_tired[i] < 1f) continue;
-                _tired[i] = TiredAfterSlip;
-                Give(i, ArmJob.Slipped);
-            }
-        }
-
-        /// <summary>Working hands only get anything done while they're touching what they work on.</summary>
-        private void Work(float dt)
-        {
-            CargoLoad cargo = _motor.Cargo;
-            if (cargo == null) return;   // the motor reports it
-
-            for (int i = 0; i < Arms; i++)
-            {
-                ArmJob job = _motor.Jobs[i];
-                if (job.Kind == JobKind.Pull)
-                {
-                    if (!cargo.IsFastened(job.Strap)) Give(i, TryFindWork(i, out ArmJob next, out _) ? next : ArmJob.Hold);
-                    else if (_body.IsTouching(i)) cargo.ServerLoosen(job.Strap, dt / _profile.grip.pullTime);
-                }
-                else if (job.Kind == JobKind.Carry && _body.IsTouching(i) && cargo.State == CargoState.Strapped)
-                {
-                    cargo.ServerTake();
-                }
-            }
-        }
-
-        /// <summary>How many hands to hold on with, then move one arm (or, in a fright, several).</summary>
-        private void Think()
-        {
-            bool hasCargo = _motor.IsCarrying;
-            int needed = Mathf.Max(1, Mathf.CeilToInt(_felt / _profile.grip.handStrength));
-            int spare = Mathf.RoundToInt(_profile.grip.caution * (1f - urgency)) + _lessons;
-            spare = Mathf.Clamp(spare, 0, Mathf.Max(0, _wounds.ArmsLeft - needed - 1));   // never so careful that no hand is free to work
-            int wanted = Mathf.Min(needed + spare, hasCargo ? _wounds.ArmsLeft - 1 : _wounds.ArmsLeft);   // never lets go of the cargo to hold on
-
-            int holds = _motor.Jobs.Count(JobKind.Hold, Arms);
-            int carriers = _motor.Jobs.Count(JobKind.Carry, Arms);
-
-            for (int i = Arms - 1; i >= 0 && holds < wanted; i--)
-            {
-                JobKind kind = _motor.Jobs[i].Kind;
-                if (kind != JobKind.Pull && kind != JobKind.Grab && !(kind == JobKind.Carry && carriers > 1)) continue;
-                if (kind == JobKind.Carry) carriers--;
-                Give(i, ArmJob.Hold);
-                holds++;
-            }
-            // Still climbing: every hand is for that. Except for people, who get pointed at on the way.
-            if (holds > wanted && (_motor.HasArrived || _prey != null)) FreeOneArm();
-            ClimbToWork();
-        }
-
-        /// <summary>Put the holding arm that's best placed for it to work.</summary>
-        private void FreeOneArm()
-        {
-            int best = -1;
-            ArmJob bestJob = ArmJob.Hold;
-            float bestCost = float.MaxValue;
-            for (int i = 0; i < Arms; i++)
-            {
-                if (_motor.Jobs[i].Kind != JobKind.Hold || _jobTime[i] < Commitment) continue;
-                if (!TryFindWork(i, out ArmJob job, out float cost) || cost >= bestCost) continue;
-                best = i;
-                bestJob = job;
-                bestCost = cost;
-            }
-            if (best >= 0) Give(best, bestJob);
-        }
-
-        /// <summary>
-        /// The person it's after, if there is one. If not, the nearest strap this arm can reach, preferring ones with
-        /// fewer hands on them. With none left, the cargo.
-        /// </summary>
-        private bool TryFindWork(int arm, out ArmJob job, out float cost)
-        {
-            job = ArmJob.Hold;
-            cost = float.MaxValue;
-            if (_prey != null)
-            {
-                if (_motor.Jobs.Count(JobKind.Grab, Arms) >= GrabbingArms) return false;
-                cost = Vector3.Distance(_body.Arm(arm).Root, _prey.Who.transform.position) - _body.Arm(arm).Length;
-                job = ArmJob.Grab;
-                return true;
-            }
-
-            CargoLoad cargo = _motor.Cargo;
-            if (cargo == null || cargo.State == CargoState.Loose) return false;
-
-            Vector3 from = _body.Arm(arm).Root;
-            float reach = _body.Arm(arm).Length;
-
-            if (cargo.State == CargoState.Held || !cargo.AnyFastened)
-            {
-                if (_motor.Jobs.Count(JobKind.Carry, Arms) >= 2) return false;
-                cost = Vector3.Distance(from, cargo.PointOn(Vector3.zero));
-                job = ArmJob.Carry;
-                return cost < reach;
-            }
-
-            for (int s = 0; s < cargo.StrapCount; s++)
-            {
-                if (!cargo.IsFastened(s)) continue;
-                float distance = Vector3.Distance(from, cargo.StrapPoint(s, from));
-                if (distance > reach) continue;
-
-                float crowding = 0f;
-                for (int i = 0; i < Arms; i++)
-                    if (i != arm && _motor.Jobs[i].Kind == JobKind.Pull && _motor.Jobs[i].Strap == s) crowding += 0.6f;
-                if (distance + crowding >= cost) continue;
-                cost = distance + crowding;
-                job = ArmJob.Pull(s);
-            }
-            return job.Kind == JobKind.Pull;
-        }
-
-        /// <summary>Thrown off. It wants it all the more, and whatever it has hold of goes with it.</summary>
-        private void LoseHold()
-        {
-            urgency = Mathf.Min(1f, urgency + _profile.temperament.urgencyPerFailure);
-            _temper.ThrownOff();
-            _lessons = Mathf.Min(_profile.grip.mostLessons, _lessons + 1);
-            RememberThisSpot();
-            _motor.ServerLoseHold();
-        }
-
-        /// <summary>Something bad happened here.</summary>
-        private void RememberThisSpot()
-        {
-            _thrownFrom = _motor.Here;
-            _sore = 1f;
         }
 
         // ============================================================
         // HELPERS
         // ============================================================
 
-        /// <summary>Where the thing it's after is, in the truck's space: the cargo, or someone on the truck.</summary>
-        private Vector3 Target => _prey != null
-            ? _prey.Here + Vector3.up * 0.3f
-            : _motor.Vehicle.InverseTransformPoint(_motor.Cargo.Spot.position);
+        /// <summary>As fast as its hunger, its wounds and what it's carrying let it.</summary>
+        private float RunningSpeed
+        {
+            get
+            {
+                ClaimantProfile.Running running = Profile.running;
+                float speed = Mathf.Lerp(running.calmSpeed, running.desperateSpeed, feelings.Hunger);
+                speed *= 1f - running.slowedByWounds * (1f - Wounds.Fitness);
+                return Motor.HasCargo ? speed * running.speedWithCargo : speed;
+            }
+        }
 
         /// <summary>How far it is from the middle of the truck (m).</summary>
-        private float Distance => new Vector2(_motor.Here.x, _motor.Here.z).magnitude;
-
-        private bool Grips(int arm) => _motor.Jobs[arm].Kind == JobKind.Hold && _body.IsTouching(arm);
-
-        private void Give(int arm, ArmJob job)
-        {
-            if (_motor.Jobs[arm].Kind == JobKind.Severed) return;   // nothing to give it to
-            _motor.ServerSetJob(arm, job);
-            _jobTime[arm] = 0f;
-        }
+        private float Distance => new Vector2(Motor.Here.x, Motor.Here.z).magnitude;
 
         private void ShowReadout()
         {
-            situation = _motor.Situation;
-            goal = _motor.Goal.Kind;
-            load = _motor.Load;
-            steadyFor = _steadyFor;
-            speed = _motor.Speed;
-            distance = Distance;
-            holding = _motor.Jobs.Count(JobKind.Hold, Arms);
-            pulling = _motor.Jobs.Count(JobKind.Pull, Arms);
-            slipped = _motor.Jobs.Count(JobKind.Slipped, Arms);
-            after = _prey != null ? _prey.Who.name : "Cargo";
-            lessons = _lessons;
-            mostAnnoyed = 0f;
-            foreach (ClaimantTemper.Person person in _temper.People)
-                mostAnnoyed = Mathf.Max(mostAnnoyed, person.Wanted(urgency));
+            wants = Current != null ? Current.GetType().Name : "Nothing";
+            for (int i = 0; i < _urges.Length; i++) urges[i].want = _wants[i];
+            situation = Motor.Situation;
+            goal = Motor.Goal.Kind;
+            lessons = Hands.Lessons;
         }
     }
 }

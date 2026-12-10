@@ -1,0 +1,121 @@
+using UnityEngine;
+using Hotshot.Characters;
+
+namespace Hotshot.Claimants
+{
+    /// <summary>
+    /// Get rid of someone: whoever it's angriest with, in the cab, on the bed or on foot. It gets to them, grabs them and
+    /// throws them. Taking too long, it cuts its losses.
+    /// </summary>
+    public sealed class RemovePerson : ClaimantUrge
+    {
+        private const int GrabbingArms = 2;
+        private const float HuntRange = 20f;     // m: someone on foot further off than this isn't worth it
+        private const float WindowHeight = 1.7f; // m
+
+        private ClaimantTemper.Person _worst;    // who it's angriest with, of those it could get
+        private ClaimantTemper.Person _after;    // who it's going after
+        private float _tried;                    // s
+        private float _grabbed;                  // s, times hands
+
+        public RemovePerson(ClaimantMind me) : base(me) { }
+
+        /// <summary>As strong as its grudge. Fear makes it think twice.</summary>
+        public override float Want()
+        {
+            _worst = null;
+            if (Me.Motor.HasCargo) return 0f;   // its arms are full, and it has what it came for
+
+            float most = 0f;
+            foreach (ClaimantTemper.Person person in Me.Temper.People)
+            {
+                if (!CanGet(person)) continue;
+                float wanted = person.Wanted(Me.Feelings.Hunger) + (person == _after ? 0.2f : 0f);
+                if (wanted <= most) continue;
+                most = wanted;
+                _worst = person;
+            }
+            return _worst == null ? 0f : 0.8f * _worst.Wanted(Me.Feelings.Hunger) * (1f - 0.6f * Me.Feelings.Fear);
+        }
+
+        /// <summary>On the truck, or on foot nearby. While it's on the truck itself, it won't get off for someone.</summary>
+        private bool CanGet(ClaimantTemper.Person person) =>
+            person.CanBeGrabbed
+            && (person.OnTruck || (!Me.Motor.IsHolding && Vector3.Distance(person.Here, Me.Motor.Here) < HuntRange));
+
+        public override void Landed() => _tried = 0f;   // a fresh try
+
+        public override void End() => GoAfter(null);
+
+        private void GoAfter(ClaimantTemper.Person person)
+        {
+            if (person == _after) return;
+            _after = person;
+            _tried = _grabbed = 0f;
+            Me.Hands.DropWork();
+            Me.Motor.ServerSetPrey(person?.Who);
+        }
+
+        public override void Act(float dt)
+        {
+            GoAfter(_worst);
+
+            if (Me.Motor.IsHolding || Me.Motor.Goal.Kind == GoalKind.Prey) _tried += dt;
+            if (_tried > Me.Profile.people.giveUpAfter)
+            {
+                _after.Forgive();
+                Me.Feelings.Failed();
+                return;
+            }
+
+            if (Me.Motor.IsHolding) ClimbToThem();
+            else if (_after.OnTruck) Me.Routes.GetAboard(dt, _after);
+            else if (Me.Motor.OnGround) Me.Routes.RunUpTo(_after.Here);
+            Grab(dt);
+        }
+
+        private void ClimbToThem()
+        {
+            if (!Me.IsThinking) return;
+            if (_after.InCab)   // outside their door, level with the window
+                Me.Motor.ServerGo(ClaimantGoal.Aboard(Me.Motor.OnVehicle(new Vector3(_after.Door.x, WindowHeight, _after.Door.z))));
+            else
+                Me.Routes.ClimbTo(_after.Here + Vector3.up * 0.3f);
+        }
+
+        /// <summary>Hold on to them for long enough and they go flying.</summary>
+        private void Grab(float dt)
+        {
+            int hands = 0;
+            for (int i = 0; i < Me.Hands.Arms; i++)
+                if (Me.Motor.Jobs[i].Kind == JobKind.Grab && Me.Body.IsTouching(i)) hands++;
+
+            _grabbed = hands > 0 ? _grabbed + hands * dt : Mathf.Max(0f, _grabbed - dt);
+            if (hands == 0 || _grabbed < Me.Profile.people.grabTime) return;
+
+            // Yanked toward it, up, and on past it: off the truck, at nearly the speed the truck is going.
+            CharacterRoot who = _after.Who;
+            Vector3 carried = _after.OnTruck ? Me.Motor.VehicleVelocity * 0.8f : Vector3.zero;
+            Vector3 way = Me.transform.position - who.transform.position;
+            if (who.IsSeated && !who.Riding.ServerPullOut(out way)) return;   // out through their door, whatever side it's on
+            way.y = 0f;
+            Vector3 thrown = way.normalized * Me.Profile.people.throwOut + Vector3.up * Me.Profile.people.throwUp;
+            who.Ragdoll.ServerKnockDown(carried + thrown, who.transform.position + Vector3.up * 1.1f, thrown);
+
+            _after.Forgive();
+            Me.Hands.ForgetLessons();   // that's one problem less
+        }
+
+        public override bool TryFindWork(int arm, out ArmJob job, out float cost)
+        {
+            job = ArmJob.Grab;
+            cost = float.MaxValue;
+            if (_after == null || Me.Hands.Count(JobKind.Grab) >= GrabbingArms) return false;
+            cost = Vector3.Distance(Me.Body.Arm(arm).Root, _after.Who.transform.position) - Me.Body.Arm(arm).Length;
+            return true;
+        }
+
+        /// <summary>Arms point at them on the way there. That's the warning.</summary>
+        public override bool WorksOnTheWay => true;
+    }
+}

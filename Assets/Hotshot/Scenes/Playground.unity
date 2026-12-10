@@ -1845,18 +1845,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 59aeae60381a17d428e399fd21779b75, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Hotshot.Claimants::Hotshot.Claimants.ClaimantMind
-  urgency: 0
-  state: 0
-  load: 0
-  steadyFor: 0
-  speed: 0
-  distance: 0
-  holding: 0
-  pulling: 0
-  slipped: 0
-  fallingBack: 0
-  after: 
-  mostAnnoyed: 0
+  feelings:
+    hunger: 0
+    fear: 0
+  wants: 
+  urges: []
+  situation: 0
+  goal: 0
   lessons: 0
 --- !u!114 &644902135
 MonoBehaviour:
@@ -1899,7 +1894,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Hotshot.Claimants::Hotshot.Claimants.ClaimantWounds
   total: 0
   arms: []
-  fear: 0
 --- !u!114 &644902137
 MonoBehaviour:
   m_ObjectHideFlags: 0

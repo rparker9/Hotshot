@@ -9,8 +9,7 @@ namespace Hotshot.Claimants
     /// What being shot does to it. Every hit counts against its total (the Health beside this). A hit on an arm
     /// also counts against that arm: at zero the arm comes off for good, which costs the total extra.
     ///
-    /// Losing health quickly frightens it, and the fright wears off. ClaimantMind decides what it does about any
-    /// of this. Only the server ever hears about damage, so only the server's copy does anything.
+    /// How it feels about that is ClaimantFeelings, and what it does about it is up to its urges. Only the server ever hears about damage, so only the server's copy does anything.
     /// </summary>
     [RequireComponent(typeof(Health), typeof(ClaimantBody))]
     public sealed class ClaimantWounds : MonoBehaviour
@@ -18,7 +17,6 @@ namespace Hotshot.Claimants
         [Header("Readout (changing these does nothing)")]
         [SerializeField] private float total;
         [SerializeField] private float[] arms;
-        [SerializeField] private float fear;
 
         private Health _health;
         private ClaimantBody _body;
@@ -31,8 +29,7 @@ namespace Hotshot.Claimants
         /// <summary>SERVER: an arm came off.</summary>
         public event Action<int> ArmLost;
 
-        /// <summary>0 = calm, 1 = terrified.</summary>
-        public float Fear => fear;
+        public float MaxHealth => _health.Max;
         public int ArmsLeft { get; private set; }
         public bool IsDead => _health.IsDead;
         /// <summary>Little health left, or too few arms to hold on with. It never heals, so this is for good.</summary>
@@ -53,15 +50,10 @@ namespace Hotshot.Claimants
         private void OnEnable() => _health.Damaged += Hurt;
         private void OnDisable() => _health.Damaged -= Hurt;
 
-        private void Update()
-        {
-            fear = Mathf.MoveTowards(fear, 0f, Time.deltaTime / _profile.temperament.calmDownTime);
-            total = _health.Current;
-        }
+        private void Update() => total = _health.Current;
 
         private void Hurt(DamageInfo damage)
         {
-            fear = Mathf.Min(1f, fear + _profile.temperament.fearfulness * damage.Amount / _health.Max);
             HurtBy?.Invoke(damage.Attacker, damage.Amount);
 
             if (!_body.TryFindArm(damage.Hitbox, out int arm) || arms[arm] <= 0f) return;   // the body, or an arm already gone

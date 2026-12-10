@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.Serialization;
 using Hotshot.Core;
 
 namespace Hotshot.Claimants
@@ -65,7 +66,7 @@ namespace Hotshot.Claimants
             [Unit("m/s²")][Min(0.1f)] public float handStrength = 4f;
             [Tooltip("Extra hands it keeps on the truck when it isn't in a hurry.")]
             [Range(0, 5)] public int caution = 2;
-            [Tooltip("After being thrown off, it keeps this many extra hands on, however urgent it is: one more per fall, up to this.")]
+            [Tooltip("After being thrown off, it keeps this many extra hands on, however hungry it is: one more per fall, up to this.")]
             [Range(0, 3)] public int mostLessons = 2;
             [Tooltip("How quickly a rough ride is forgotten. Lower = stays clinging for longer after a swerve.")]
             [Unit("m/s²/s")][Min(0f)] public float nerve = 6f;
@@ -82,19 +83,19 @@ namespace Hotshot.Claimants
         {
             [Tooltip("How often it reconsiders. Slower = easier to surprise.")]
             [Unit("s")][Min(0.05f)] public float reactionTime = 0.3f;
-            [Tooltip("How fast urgency grows. Twice this while the truck is getting away.")]
-            [Min(0f)] public float urgencyPerSecond = 0.02f;
-            [Tooltip("How much urgency it gains each time it's thrown off, or gives up on someone.")]
-            [Min(0f)] public float urgencyPerFailure = 0.25f;
-            [Tooltip("How much losing health frightens it. 4 = losing a quarter of its health at once is enough to make it fall back.")]
+            [Tooltip("How fast its hunger for the cargo grows. Twice this while the truck is getting away.")]
+            [Min(0f)][FormerlySerializedAs("urgencyPerSecond")] public float hungerPerSecond = 0.02f;
+            [Tooltip("How much hungrier it gets each time it's thrown off, or gives up on someone.")]
+            [Min(0f)][FormerlySerializedAs("urgencyPerFailure")] public float hungerPerFailure = 0.25f;
+            [Tooltip("How much losing health frightens it. 4 = losing a quarter of its health at once is enough to terrify it.")]
             [Min(0f)] public float fearfulness = 4f;
             [Tooltip("How long a full fright takes to wear off.")]
             [Unit("s")][Min(0.1f)] public float calmDownTime = 7f;
-            [Tooltip("How much urgency it loses when it's frightened off.")]
+            [Tooltip("How much hunger a full fright takes away.")]
             [Range(0f, 1f)] public float calmedByFright = 0.5f;
-            [Tooltip("At its opening, it waits for the truck to be steady for this long before it leaps. Urgency cuts this short, down to nothing.")]
+            [Tooltip("At its opening, it waits for the truck to be steady for this long before it leaps. Hunger cuts this short, down to nothing.")]
             [Unit("s")][Min(0f)] public float steadyTime = 2f;
-            [Tooltip("The ride is steady while the truck is speeding up, braking and turning less hard than this. Urgency raises it.")]
+            [Tooltip("The ride is steady while the truck is speeding up, braking and turning less hard than this. Hunger raises it.")]
             [Unit("m/s²")][Min(0f)] public float steadyLoad = 4f;
             [Tooltip("How much longer it waits near where it was last thrown off. 2 = three times as long.")]
             [Min(0f)] public float wariness = 2f;

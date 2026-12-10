@@ -14,9 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Hotshot.Claimants::Hotshot.Claimants.ClaimantProfile
   build:
     material: {fileID: 2100000, guid: d8e33f5dbf120f9409dacf8ccfc85b2d, type: 2}
-    arms: 7
-    armLength: 2.6
-    uneven: 0.36
+    arms: 6
+    armLength: 2.5
+    uneven: 0.1
     cadence: 2.5
     looseness: 0.5
   running:
@@ -26,8 +26,8 @@ MonoBehaviour:
     calmSpeed: 24
     desperateSpeed: 34
     acceleration: 12
-    slowedByWounds: 0.4
-    speedWithCargo: 0.75
+    slowedByWounds: 0.7
+    speedWithCargo: 0.5
   grip:
     handStrength: 4
     caution: 2
@@ -38,8 +38,8 @@ MonoBehaviour:
     pullTime: 7
   temperament:
     reactionTime: 0.3
-    urgencyPerSecond: 0.02
-    urgencyPerFailure: 0.25
+    hungerPerSecond: 0.02
+    hungerPerFailure: 0.25
     fearfulness: 4
     calmDownTime: 7
     calmedByFright: 0.5

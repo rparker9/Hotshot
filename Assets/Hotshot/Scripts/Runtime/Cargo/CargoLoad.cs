@@ -59,6 +59,17 @@ namespace Hotshot.Cargo
         private Transform _vehicle;
         public int StrapCount => straps.Length;
         public bool IsFastened(int strap) => State == CargoState.Strapped && _undone[strap] < 1f;
+        /// <summary>How far its straps are undone: 0 = all tight, 1 = all off.</summary>
+        public float Undone
+        {
+            get
+            {
+                if (_undone.Length == 0) return 1f;
+                float total = 0f;
+                foreach (float undone in _undone) total += undone;
+                return total / _undone.Length;
+            }
+        }
         public bool AnyFastened
         {
             get
