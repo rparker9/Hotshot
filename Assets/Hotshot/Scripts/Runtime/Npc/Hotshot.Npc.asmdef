@@ -8,7 +8,8 @@
         "Hotshot.Vehicles",
         "KinematicCharacterController",
         "Unity.Netcode.Runtime",
-        "Unity.InputSystem"
+        "Unity.InputSystem",
+        "Hotshot.Claimants"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

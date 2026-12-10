@@ -14,6 +14,9 @@ namespace Hotshot.Combat
 
         /// <summary>The part that was hit. Null if it wasn't one part in particular.</summary>
         public Hitbox Hitbox;
+
+        /// <summary>The root of whoever fired. Null if nobody did.</summary>
+        public Transform Attacker;
     }
 
     /// <summary>

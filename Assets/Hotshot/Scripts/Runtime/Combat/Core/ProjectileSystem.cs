@@ -157,6 +157,7 @@ namespace Hotshot.Combat
                         Direction = direction,
                         AttackerClientId = p.AttackerClientId,
                         Hitbox = hitbox,
+                        Attacker = p.IgnoreShooter,
                     });
                 }
                 return;
@@ -188,6 +189,7 @@ namespace Hotshot.Combat
                     Direction = (health.transform.position - hit.point).normalized,
                     AttackerClientId = p.AttackerClientId,
                     Hitbox = hitbox,
+                    Attacker = p.IgnoreShooter,
                 });
             }
         }

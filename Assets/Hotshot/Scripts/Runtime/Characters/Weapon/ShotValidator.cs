@@ -124,6 +124,7 @@ namespace Hotshot.Characters
                 Direction = direction,
                 AttackerClientId = attackerClientId,
                 Hitbox = hitbox,
+                Attacker = shooter,
             };
             return true;
         }

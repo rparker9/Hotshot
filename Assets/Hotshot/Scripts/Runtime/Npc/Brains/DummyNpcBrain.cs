@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
 using Hotshot.Characters;
+using Hotshot.Claimants;
+using Hotshot.Combat;
 
 namespace Hotshot.Npc
 {
@@ -42,7 +44,7 @@ namespace Hotshot.Npc
         [SerializeField, Min(1f)] private float tapsPerSecond = 6f;
 
         private CharacterRoot _self;
-        private CharacterRoot _target;
+        private Component _target;
         private float _nextRetarget;
         private float _burstClock;          // counts up through a burst, then a pause, then starts over
         private static readonly List<CharacterRoot> Everyone = new();
@@ -114,8 +116,11 @@ namespace Hotshot.Npc
         }
 
         /// <summary>The nearest player (a person, spawned, not knocked down) within Engage Range, or null.</summary>
-        private CharacterRoot FindTarget()
+        private Component FindTarget()
         {
+            var claimant = FindAnyObjectByType<ClaimantMotor>();
+            if (claimant != null && claimant.IsSpawned) return claimant;
+
             Everyone.Clear();
             Everyone.AddRange(FindObjectsByType<CharacterRoot>());
 
@@ -135,14 +140,18 @@ namespace Hotshot.Npc
             return best;
         }
 
-        /// <summary>Where to aim on a character: its eyes if it has a sightline, else chest height.</summary>
-        private static Vector3 TargetPoint(CharacterRoot target) =>
-            target.Sightline != null && target.Sightline.IsReady
-                ? target.Sightline.EyePosition + Vector3.down * 0.3f   // just below the eyes: the upper chest
-                : target.transform.position + Vector3.up * 1.4f;
+        /// <summary>Where to aim: a character's upper chest, or the claimant's first arm that's still on.</summary>
+        private static Vector3 TargetPoint(Component target)
+        {
+            if (target is CharacterRoot character && character.Sightline != null && character.Sightline.IsReady)
+                return character.Sightline.EyePosition + Vector3.down * 0.3f;
+
+            var part = target is ClaimantMotor ? target.GetComponentInChildren<Hitbox>() : null;
+            return part != null ? part.transform.position : target.transform.position + Vector3.up * 1.4f;
+        }
 
         /// <summary>Nothing but the target between here and there (our own colliders don't count).</summary>
-        private bool CanSee(Vector3 from, Vector3 to, CharacterRoot target)
+        private bool CanSee(Vector3 from, Vector3 to, Component target)
         {
             Vector3 delta = to - from;
             float distance = delta.magnitude;

@@ -1866,6 +1866,17 @@ MonoBehaviour:
   slowedByWounds: 0.4
   slipDamage: 60
   calmedByFright: 0.5
+  temper:
+    annoyingDamage: 150
+    tooClose: 2.5
+    tooLong: 8
+    forgiveTime: 40
+  desperateAbove: 0.75
+  grabTime: 0.8
+  giveUpAfter: 12
+  urgencyPerGivingUp: 0.25
+  throwUp: 7
+  throwOut: 6
   handStrength: 4
   caution: 2
   reactionTime: 0.3
@@ -1883,6 +1894,8 @@ MonoBehaviour:
   pulling: 0
   slipped: 0
   fallingBack: 0
+  after: 
+  mostAnnoyed: 0
 --- !u!114 &644902135
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1922,7 +1935,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ff4f3a86fcafd224aa5f4b2dd738dc2b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Hotshot.Claimants::Hotshot.Claimants.ClaimantWounds
-  armHealth: 120
+  armHealth: 200
   severCost: 60
   fearfulness: 4
   calmDownTime: 7
@@ -1942,7 +1955,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Hotshot.Combat::Hotshot.Combat.Health
   ShowTopMostFoldoutHeaderGroup: 1
-  maxHealth: 700
+  maxHealth: 1000
   damagedByPlayers: 1
 --- !u!1 &646681423
 GameObject:

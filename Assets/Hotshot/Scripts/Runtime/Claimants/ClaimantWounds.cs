@@ -34,6 +34,8 @@ namespace Hotshot.Claimants
         private Health _health;
         private ClaimantBody _body;
 
+        /// <summary>SERVER: whoever this is shot it, for this much damage.</summary>
+        public event Action<Transform, float> HurtBy;
         /// <summary>SERVER: an arm was hit, for this much damage.</summary>
         public event Action<int, float> ArmHurt;
         /// <summary>SERVER: an arm came off.</summary>
@@ -68,6 +70,7 @@ namespace Hotshot.Claimants
         private void Hurt(DamageInfo damage)
         {
             fear = Mathf.Min(1f, fear + fearfulness * damage.Amount / _health.Max);
+            HurtBy?.Invoke(damage.Attacker, damage.Amount);
 
             if (!_body.TryFindArm(damage.Hitbox, out int arm) || arms[arm] <= 0f) return;   // the body, or an arm already gone
             arms[arm] -= damage.Amount;

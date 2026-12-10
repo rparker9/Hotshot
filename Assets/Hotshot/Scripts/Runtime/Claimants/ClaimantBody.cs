@@ -1,4 +1,5 @@
 using UnityEngine;
+using Hotshot.Characters;
 using Hotshot.Combat;
 using Hotshot.Core;
 
@@ -34,6 +35,8 @@ namespace Hotshot.Claimants
             new(0f, 0f, 0.12f, 0.42f), new(0.1f, 0.16f, -0.22f, 0.34f), new(-0.14f, -0.08f, -0.3f, 0.31f),
             new(0.05f, -0.14f, 0.36f, 0.3f), new(-0.06f, 0.2f, 0.2f, 0.27f),
         };
+
+        private const float ChestHeight = 1.1f;   // m up a person
 
         private ClaimantMotor _motor;
         private ClaimantGait _gait;
@@ -92,7 +95,10 @@ namespace Hotshot.Claimants
             {
                 int count = 0;
                 for (int i = 0; i < _touching.Length; i++)
-                    if (_touching[i] && !(_motor.IsCarrying && _motor.Jobs[i].Kind == JobKind.Carry)) count++;
+                {
+                    JobKind kind = _motor.Jobs[i].Kind;
+                    if (_touching[i] && kind != JobKind.Grab && !(_motor.IsCarrying && kind == JobKind.Carry)) count++;
+                }
                 return count;
             }
         }
@@ -163,7 +169,7 @@ namespace Hotshot.Claimants
             float dt = Mathf.Min(Time.deltaTime, 0.05f);   // a long hitch would blow up the springs
             if (dt <= 0f || _motor.Vehicle == null) return;   // the motor reports it
 
-            bool onGround = _motor.State is ClaimantState.Running or ClaimantState.Gathering;
+            bool onGround = _motor.OnGround;
             if (onGround && !_wasOnGround)
             {
                 _gait.Restart();
@@ -210,6 +216,10 @@ namespace Hotshot.Claimants
                         arm.Carry(bodyMoved);
                         _cling.Tumble(i, arm, _motor, _core.rotation, dt);
                         break;
+                    case ClaimantState.Charging when _motor.Jobs[i].Kind == JobKind.Grab:
+                        arm.Carry(bodyMoved);
+                        ReachForPrey(i, arm, dt);
+                        continue;
                     default:
                         _gait.Move(i, arm, _motor, rate, _phase);
                         break;
@@ -247,6 +257,11 @@ namespace Hotshot.Claimants
                     arm.Tick(dt);
                     break;
 
+                case JobKind.Grab:
+                    _cling.Release(index);
+                    ReachForPrey(index, arm, dt);
+                    break;
+
                 default:   // Pull or Carry
                     _cling.Release(index);
                     Vector3 point = _cargoHands.Move(index, arm, _motor.Cargo, job);
@@ -254,6 +269,26 @@ namespace Hotshot.Claimants
                     _touching[index] = Vector3.Distance(arm.Hand, point) < 0.3f;
                     break;
             }
+        }
+
+        /// <summary>The hand goes for the person it's after. Too far off, it points at them, swaying: that's the warning.</summary>
+        private void ReachForPrey(int index, ClaimantArm arm, float dt)
+        {
+            CharacterRoot prey = _motor.Prey;
+            if (prey != null)
+            {
+                Vector3 chest = prey.transform.position + Vector3.up * ChestHeight;
+                Vector3 way = chest - arm.Root;
+                bool inReach = way.magnitude < arm.Length;
+
+                if (inReach) arm.ReachFor(chest, 14f);
+                else arm.ReachFor(arm.Root + way.normalized * (arm.Length * 0.85f)
+                                  + _core.right * (0.2f * Mathf.Sin(Time.time * 5f + index)), 6f);
+                arm.Tick(dt);
+                _touching[index] = inReach && Vector3.Distance(arm.Hand, chest) < 0.35f;
+                return;
+            }
+            arm.Tick(dt);   // they've just gone: the server gives it something else to do
         }
 
         /// <summary>On the ground, elbows point out and back. On the truck, out from it and up.</summary>

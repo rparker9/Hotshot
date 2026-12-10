@@ -1,10 +1,11 @@
 using UnityEngine;
 using Hotshot.Cargo;
+using Hotshot.Characters;
 using Hotshot.Core;
 
 namespace Hotshot.Claimants
 {
-    public enum ClaimantState { Running, Gathering, Leaping, Clinging, Thrown }
+    public enum ClaimantState { Running, Gathering, Leaping, Clinging, Thrown, Charging }
 
     /// <summary>
     /// Moves the claimant: beside a vehicle, onto it, with it, and off it again. On the ground this object is
@@ -18,6 +19,7 @@ namespace Hotshot.Claimants
     public sealed partial class ClaimantMotor : NetBehaviour
     {
         private const float TeleportDistance = 5f;   // moved further than this in a frame: placed, not driven
+        private const float GrabDistance = 1.5f;     // m from someone on foot it stops to grab them
         private const float GatherTime = 0.3f;
         private const float ThrownTime = 1.6f;
         private const float LeapRange = 3.2f;        // m, flat, from where it would land
@@ -73,6 +75,8 @@ namespace Hotshot.Claimants
         public ClaimantJobs Jobs { get; private set; }
 
         public CargoLoad Cargo => cargo;
+        /// <summary>The person it's after instead of the cargo, or null. The server decides (ClaimantMind).</summary>
+        public CharacterRoot Prey { get; private set; }
         public LayerMask GroundLayers => groundLayers;
         public bool IsCarrying => cargo != null && cargo.State == CargoState.Held
                                && Jobs.Count(JobKind.Carry, _body.ArmCount) > 0;
@@ -90,6 +94,8 @@ namespace Hotshot.Claimants
 
         /// <summary>The fastest it can run right now. The server decides (ClaimantMind).</summary>
         public float Speed { get; private set; }
+        /// <summary>How fast the vehicle is going (world).</summary>
+        public Vector3 VehicleVelocity => _vehicleVelocity;
         /// <summary>Where it is, in the vehicle's space.</summary>
         public Vector3 Here { get; private set; }
         /// <summary>Where this leap lands, in the vehicle's space.</summary>
@@ -103,7 +109,7 @@ namespace Hotshot.Claimants
         /// <summary>How its body lies on the vehicle, in the vehicle's space.</summary>
         public Quaternion Lie => Quaternion.LookRotation(_along, Vector3.up);
 
-        private bool OnGround => State is ClaimantState.Running or ClaimantState.Gathering;
+        public bool OnGround => State is ClaimantState.Running or ClaimantState.Gathering or ClaimantState.Charging;
 
         // ============================================================
         // STATES
@@ -152,6 +158,7 @@ namespace Hotshot.Claimants
                     transform.position = Ground(transform.position);
                     transform.rotation = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
                     Velocity = Flat(Velocity);
+                    Jobs = Jobs.AllHolding(_body.ArmCount);
                     break;
 
                 case ClaimantState.Leaping:
@@ -198,7 +205,8 @@ namespace Hotshot.Claimants
             StateTime += dt;
             switch (State)
             {
-                case ClaimantState.Running: Run(dt); break;
+                case ClaimantState.Running:
+                case ClaimantState.Charging: Run(dt); break;
                 case ClaimantState.Gathering:
                     Run(dt);
                     if (StateTime >= GatherTime) Decide(ClaimantState.Leaping);
@@ -219,17 +227,26 @@ namespace Hotshot.Claimants
 
         private void Run(float dt)
         {
+            Vector3 place = PlaceBeside, paceOf = Flat(_vehicleVelocity), lookAt = Vehicle.position;
+            if (State == ClaimantState.Charging && Prey != null)
+            {
+                // At someone on foot: up to them, whatever the vehicle is doing.
+                lookAt = Prey.transform.position;
+                place = lookAt + Flat(transform.position - lookAt).normalized * GrabDistance;
+                paceOf = Vector3.zero;
+            }
+
             // Close the gap no faster than it could stop again when it gets there.
-            Vector3 gap = Flat(PlaceBeside - transform.position);
+            Vector3 gap = Flat(place - transform.position);
             float closing = Mathf.Min(gap.magnitude * catchUp, Mathf.Sqrt(acceleration * gap.magnitude));
 
             // It would like to keep pace with the vehicle as well, but it can't run faster than it can run.
-            Vector3 wanted = Vector3.ClampMagnitude(Flat(_vehicleVelocity) + gap.normalized * closing, Speed);
+            Vector3 wanted = Vector3.ClampMagnitude(paceOf + gap.normalized * closing, Speed);
             Velocity = Vector3.MoveTowards(Velocity, wanted, acceleration * dt);
             transform.position = Ground(transform.position + Velocity * dt);
 
-            // The way it's running or, standing still, at the vehicle.
-            Vector3 facing = Velocity.magnitude > 1f ? Velocity : Flat(Vehicle.position - transform.position);
+            // The way it's running or, standing still, at what it's after.
+            Vector3 facing = Velocity.magnitude > 1f ? Velocity : Flat(lookAt - transform.position);
             if (facing.sqrMagnitude > 0.01f) TurnToward(Quaternion.LookRotation(facing, Vector3.up), dt);
         }
 
@@ -263,6 +280,20 @@ namespace Hotshot.Claimants
         {
             if (!RequireServer()) return;
             Place = place;
+        }
+
+        /// <summary>SERVER: run straight at its prey, who is on foot.</summary>
+        public void ServerCharge()
+        {
+            if (!RequireServer()) return;
+            if (State == ClaimantState.Running && Prey != null) Decide(ClaimantState.Charging);
+        }
+
+        /// <summary>SERVER: back to running with the vehicle.</summary>
+        public void ServerStopCharging()
+        {
+            if (!RequireServer()) return;
+            if (State == ClaimantState.Charging) Decide(ClaimantState.Running);
         }
 
         /// <summary>The nearest spot to a point where its body fits on the outside of the vehicle (the vehicle's space).</summary>

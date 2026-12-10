@@ -1,7 +1,7 @@
 namespace Hotshot.Claimants
 {
     /// <summary>What one arm is for right now.</summary>
-    public enum JobKind { Hold, Slipped, Carry, Pull, Severed }
+    public enum JobKind { Hold, Slipped, Carry, Pull, Severed, Grab }
 
     /// <summary>An arm's job. Pull has a strap; the others don't.</summary>
     public readonly struct ArmJob
@@ -24,20 +24,29 @@ namespace Hotshot.Claimants
         /// <summary>Pull at a strap.</summary>
         public static ArmJob Pull(int strap) => new(JobKind.Pull, strap);
 
+        /// <summary>Grab the person it's after (ClaimantMotor.Prey).</summary>
+        public static ArmJob Grab => new(JobKind.Grab);
         /// <summary>Shot off. The one job it never gets back from.</summary>
         public static ArmJob Severed => new(JobKind.Severed);
 
+        private const uint GrabCode = 14;
         private const uint SeveredCode = 15;
 
         // As a number from 0 to 15, so every arm's job fits in one synced value.
         internal uint Code => Kind switch
         {
             JobKind.Pull => (uint)(3 + Strap),
+            JobKind.Grab => GrabCode,
             JobKind.Severed => SeveredCode,
             _ => (uint)Kind,
         };
-        internal static ArmJob FromCode(uint code) =>
-            code < 3 ? new ArmJob((JobKind)code) : code == SeveredCode ? Severed : Pull((int)code - 3);
+        internal static ArmJob FromCode(uint code) => code switch
+        {
+            < 3 => new ArmJob((JobKind)code),
+            GrabCode => Grab,
+            SeveredCode => Severed,
+            _ => Pull((int)code - 3),
+        };
     }
 
     /// <summary>Every arm's job, four bits each. Default: all of them hold on.</summary>

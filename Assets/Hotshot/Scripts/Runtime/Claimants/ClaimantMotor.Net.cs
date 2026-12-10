@@ -1,11 +1,12 @@
 using Unity.Netcode;
 using UnityEngine;
+using Hotshot.Characters;
 
 namespace Hotshot.Claimants
 {
     /// <summary>
     /// The network side of ClaimantMotor. Only the server's decisions are synced: which state it's in, where it
-    /// wants its body, how fast it can run and what each arm is for. Every machine does the moving itself, beside its
+    /// wants its body, how fast it can run, who it's after and what each arm is for. Every machine does the moving itself, beside its
     /// own copy of the vehicle, so the claimant never trails the truck you see. While it runs, the others also lean
     /// toward how far from the vehicle the server has it, or small differences would add up over a long chase.
     /// ClaimantMotor.cs is the movement.
@@ -16,6 +17,7 @@ namespace Hotshot.Claimants
         private readonly NetworkVariable<Vector3> _netPlace = new(StartPlace);   // in the vehicle's space
         private readonly NetworkVariable<uint> _netJobs = new(0u);
         private readonly NetworkVariable<float> _netSpeed = new(0f);
+        private readonly NetworkVariable<NetworkObjectReference> _netPrey = new();
         private readonly NetworkVariable<Vector3> _netOffset = new();   // on the ground: from the vehicle, in world axes
 
         public override void OnNetworkSpawn()
@@ -30,6 +32,14 @@ namespace Hotshot.Claimants
         public override void OnNetworkDespawn()
         {
             if (TryGetComponent(out ClaimantMind mind)) mind.enabled = false;
+        }
+
+        /// <summary>SERVER: go after this person. Null: back to the cargo.</summary>
+        public void ServerSetPrey(CharacterRoot prey)
+        {
+            if (!RequireServer() || prey == Prey) return;
+            Prey = prey;
+            _netPrey.Value = prey != null ? new NetworkObjectReference(prey.NetworkObject) : default;
         }
 
         /// <summary>SERVER: it's gone, on every machine. The object stays in the scene, and ClaimantBody hides it.</summary>
@@ -67,10 +77,11 @@ namespace Hotshot.Claimants
                 return;
             }
             Place = _netPlace.Value;   // before the state: a leap needs to know where to land
+            Prey = _netPrey.Value.TryGet(out NetworkObject prey) ? prey.GetComponent<CharacterRoot>() : null;
             if (State != _netState.Value) Enter(_netState.Value);
             Jobs = new ClaimantJobs { Bits = _netJobs.Value };
             Speed = _netSpeed.Value;
-            if (OnGround) LeanToward(Vehicle.position + _netOffset.Value);
+            if (State is ClaimantState.Running or ClaimantState.Gathering) LeanToward(Vehicle.position + _netOffset.Value);
         }
 
         /// <summary>Ease toward where the server has it. Too far out to ease (joined late): go straight there.</summary>
