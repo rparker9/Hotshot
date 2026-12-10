@@ -5,7 +5,7 @@ using Hotshot.Core;
 
 namespace Hotshot.Claimants
 {
-    public enum ClaimantState { Running, Gathering, Leaping, Clinging, Thrown, Charging }
+    public enum ClaimantState { Running, Gathering, Leaping, Clinging, Thrown, Charging, JumpingOff, Escaping }
 
     /// <summary>
     /// Moves the claimant: beside a vehicle, onto it, with it, and off it again. On the ground this object is
@@ -31,6 +31,8 @@ namespace Hotshot.Claimants
 
         [Tooltip("What it wants. It goes after whatever vehicle this is on.")]
         [SerializeField] private CargoLoad cargo;
+        [Tooltip("Where it runs to once it has the cargo: an empty object somewhere on the map. It runs straight there.")]
+        [SerializeField] private Transform den;
 
         [Header("Running")]
         [Tooltip("How eagerly it closes the last few metres to its place (per second).")]
@@ -78,8 +80,9 @@ namespace Hotshot.Claimants
         /// <summary>The person it's after instead of the cargo, or null. The server decides (ClaimantMind).</summary>
         public CharacterRoot Prey { get; private set; }
         public LayerMask GroundLayers => groundLayers;
-        public bool IsCarrying => cargo != null && cargo.State == CargoState.Held
-                               && Jobs.Count(JobKind.Carry, _body.ArmCount) > 0;
+        /// <summary>It has taken the cargo.</summary>
+        public bool HasCargo => cargo != null && cargo.State == CargoState.Held;
+        public bool IsCarrying => HasCargo && Jobs.Count(JobKind.Carry, _body.ArmCount) > 0;
 
         /// <summary>The vehicle its cargo is on.</summary>
         public Transform Vehicle => cargo != null ? cargo.Vehicle : null;
@@ -109,7 +112,14 @@ namespace Hotshot.Claimants
         /// <summary>How its body lies on the vehicle, in the vehicle's space.</summary>
         public Quaternion Lie => Quaternion.LookRotation(_along, Vector3.up);
 
-        public bool OnGround => State is ClaimantState.Running or ClaimantState.Gathering or ClaimantState.Charging;
+        public bool OnGround => WithVehicle || State is ClaimantState.Charging or ClaimantState.Escaping;
+        /// <summary>On the ground, keeping to a place beside the vehicle.</summary>
+        private bool WithVehicle => State is ClaimantState.Running or ClaimantState.Gathering;
+
+        /// <summary>It has somewhere to take the cargo.</summary>
+        public bool HasDen => den != null;
+        /// <summary>How far it is from its den (m, flat).</summary>
+        public float DenDistance => Flat(den.position - transform.position).magnitude;
 
         // ============================================================
         // STATES
@@ -130,6 +140,9 @@ namespace Hotshot.Claimants
                 Debug.LogError($"[ClaimantMotor] {name}: the Cargo's Spot isn't on a vehicle (no Rigidbody above it).", this);
                 return;
             }
+
+            if (den == null)
+                Debug.LogError($"[ClaimantMotor] {name}: no Den, so it has nowhere to take the cargo and will stay on the vehicle with it.", this);
 
             _vehiclePosition = Vehicle.position;
             _vehicleBefore = Vehicle.localToWorldMatrix;
@@ -155,10 +168,11 @@ namespace Hotshot.Claimants
             switch (state)
             {
                 case ClaimantState.Running:
+                case ClaimantState.Escaping:
                     transform.position = Ground(transform.position);
                     transform.rotation = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
                     Velocity = Flat(Velocity);
-                    Jobs = Jobs.AllHolding(_body.ArmCount);
+                    Jobs = Jobs.AllHolding(_body.ArmCount, HasCargo);
                     break;
 
                 case ClaimantState.Leaping:
@@ -171,15 +185,22 @@ namespace Hotshot.Claimants
                     break;
 
                 case ClaimantState.Clinging:
-                    Jobs = Jobs.AllHolding(_body.ArmCount);
+                    Jobs = Jobs.AllHolding(_body.ArmCount, HasCargo);
                     Sway = Vector3.zero;
                     _hang = wasLeaping ? _leapTo : Grips.KeepNear(Place, Clearance, Reach);   // joined late: already there
                     LieAgainst(_hang, 1f);
                     _swayVelocity = Outward * -3.4f + Vector3.down * 1.6f;   // it hits hard
                     break;
 
+                case ClaimantState.JumpingOff:
+                    Jobs = Jobs.AllHolding(_body.ArmCount, HasCargo);
+                    Velocity = Flat(_vehicleVelocity) * 0.95f
+                             + Vehicle.right * (Mathf.Sign(Here.x) * 5f)   // clear of the side it's on
+                             + Vector3.up * 4.5f;
+                    break;
+
                 case ClaimantState.Thrown:
-                    Jobs = Jobs.AllHolding(_body.ArmCount);
+                    Jobs = Jobs.AllHolding(_body.ArmCount, HasCargo);
                     Velocity = Flat(_vehicleVelocity) * 0.86f
                              + Vehicle.TransformDirection(Flat(Here).normalized * 4f)   // away from its middle
                              + Vector3.up * 3.2f;
@@ -197,7 +218,7 @@ namespace Hotshot.Claimants
             if (moved.magnitude > TeleportDistance)
             {
                 moved = Vector3.zero;
-                if (OnGround) AppearBeside();
+                if (WithVehicle) AppearBeside();
             }
             _vehicleVelocity = moved / Time.deltaTime;
             FeelRide(dt);
@@ -206,7 +227,8 @@ namespace Hotshot.Claimants
             switch (State)
             {
                 case ClaimantState.Running:
-                case ClaimantState.Charging: Run(dt); break;
+                case ClaimantState.Charging:
+                case ClaimantState.Escaping: Run(dt); break;
                 case ClaimantState.Gathering:
                     Run(dt);
                     if (StateTime >= GatherTime) Decide(ClaimantState.Leaping);
@@ -214,6 +236,7 @@ namespace Hotshot.Claimants
                 case ClaimantState.Leaping: Leap(dt); break;
                 case ClaimantState.Clinging: Cling(dt); break;
                 case ClaimantState.Thrown: Tumble(dt); break;
+                case ClaimantState.JumpingOff: JumpOff(dt); break;
             }
             NetTick();
             Here = Vehicle.InverseTransformPoint(transform.position);
@@ -233,6 +256,11 @@ namespace Hotshot.Claimants
                 // At someone on foot: up to them, whatever the vehicle is doing.
                 lookAt = Prey.transform.position;
                 place = lookAt + Flat(transform.position - lookAt).normalized * GrabDistance;
+                paceOf = Vector3.zero;
+            }
+            else if (State == ClaimantState.Escaping)
+            {
+                place = lookAt = den.position;
                 paceOf = Vector3.zero;
             }
 
@@ -396,6 +424,35 @@ namespace Hotshot.Claimants
             ClaimantJobs jobs = Jobs;
             jobs[arm] = job;
             Jobs = jobs;
+        }
+
+        // ============================================================
+        // AWAY WITH THE CARGO
+        // ============================================================
+
+        /// <summary>SERVER: jump off the vehicle, to run to its den.</summary>
+        public void ServerJumpOff()
+        {
+            if (!RequireServer()) return;
+            if (State == ClaimantState.Clinging && HasDen) Decide(ClaimantState.JumpingOff);
+        }
+
+        /// <summary>SERVER: on the ground already (it was thrown off with the cargo): run to its den.</summary>
+        public void ServerEscape()
+        {
+            if (!RequireServer()) return;
+            if (State == ClaimantState.Running && HasDen) Decide(ClaimantState.Escaping);
+        }
+
+        private void JumpOff(float dt)
+        {
+            Velocity += Vector3.down * (14f * dt);
+            Vector3 position = transform.position + Velocity * dt;
+            float floor = Ground(position).y + BodyHeight;
+            bool landed = position.y <= floor && Velocity.y < 0f;
+            if (landed) position.y = floor;
+            transform.position = position;
+            if (landed) Decide(ClaimantState.Escaping);
         }
 
         // ============================================================

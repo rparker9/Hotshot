@@ -203,6 +203,14 @@ namespace Hotshot.Claimants
                 }
                 arm.BendToward(ElbowDirection(i, onGround), dt);
                 _touching[i] = false;
+                if (_motor.IsCarrying && _motor.Jobs[i].Kind == JobKind.Carry && _motor.State != ClaimantState.Clinging)
+                {
+                    // Off the truck with the cargo: this arm has hold of it, whatever the others are doing.
+                    arm.Carry(bodyMoved);
+                    _cargoHands.Move(i, arm, _motor.Cargo, _motor.Jobs[i]);
+                    arm.Tick(dt);
+                    continue;
+                }
                 switch (_motor.State)
                 {
                     case ClaimantState.Leaping:
@@ -214,6 +222,7 @@ namespace Hotshot.Claimants
                         DoJob(i, arm, dt);
                         continue;
                     case ClaimantState.Thrown:
+                    case ClaimantState.JumpingOff:
                         arm.Carry(bodyMoved);
                         _cling.Tumble(i, arm, _motor, _core.rotation, dt);
                         break;

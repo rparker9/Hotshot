@@ -60,12 +60,15 @@ namespace Hotshot.Claimants
             set => Bits = (Bits & ~(15u << (arm * 4))) | (value.Code << (arm * 4));
         }
 
-        /// <summary>Every arm it still has holds on.</summary>
-        public ClaimantJobs AllHolding(int arms)
+        /// <summary>Every arm it still has holds on, apart from any that have the cargo.</summary>
+        public ClaimantJobs AllHolding(int arms, bool hasCargo)
         {
             ClaimantJobs jobs = default;
             for (int i = 0; i < arms; i++)
-                if (this[i].Kind == JobKind.Severed) jobs[i] = ArmJob.Severed;
+            {
+                JobKind kind = this[i].Kind;
+                if (kind == JobKind.Severed || (hasCargo && kind == JobKind.Carry)) jobs[i] = this[i];
+            }
             return jobs;
         }
 

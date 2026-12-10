@@ -18,7 +18,7 @@ namespace Hotshot.Claimants
         private readonly NetworkVariable<uint> _netJobs = new(0u);
         private readonly NetworkVariable<float> _netSpeed = new(0f);
         private readonly NetworkVariable<NetworkObjectReference> _netPrey = new();
-        private readonly NetworkVariable<Vector3> _netOffset = new();   // on the ground: from the vehicle, in world axes
+        private readonly NetworkVariable<Vector3> _netOffset = new();   // on the ground: from Anchor, in world axes
 
         public override void OnNetworkSpawn()
         {
@@ -72,7 +72,7 @@ namespace Hotshot.Claimants
                 _netJobs.Value = Jobs.Bits;
                 _netSpeed.Value = Mathf.Round(Speed * 2f) / 2f;
 
-                Vector3 offset = transform.position - Vehicle.position;
+                Vector3 offset = transform.position - Anchor;
                 if (OnGround && Vector3.Distance(offset, _netOffset.Value) > 0.25f) _netOffset.Value = offset;
                 return;
             }
@@ -81,8 +81,11 @@ namespace Hotshot.Claimants
             if (State != _netState.Value) Enter(_netState.Value);
             Jobs = new ClaimantJobs { Bits = _netJobs.Value };
             Speed = _netSpeed.Value;
-            if (State is ClaimantState.Running or ClaimantState.Gathering) LeanToward(Vehicle.position + _netOffset.Value);
+            if (WithVehicle || State == ClaimantState.Escaping) LeanToward(Anchor + _netOffset.Value);
         }
+
+        /// <summary>What its position on the ground is measured from: the vehicle or, escaping, its den.</summary>
+        private Vector3 Anchor => State == ClaimantState.Escaping ? den.position : Vehicle.position;
 
         /// <summary>Ease toward where the server has it. Too far out to ease (joined late): go straight there.</summary>
         private void LeanToward(Vector3 position)

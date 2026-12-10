@@ -21,6 +21,9 @@ namespace Hotshot.Claimants
     /// did it, in the cab, on the bed or on foot: it grabs them and throws them. If that takes too long it cuts its losses and
     /// goes back to the cargo, more urgent than before.
     ///
+    /// Once it has the cargo, that's all it cares about: it jumps off and runs for its den with it, and being thrown
+    /// off or frightened doesn't make it let go. Only beating it does.
+    ///
     /// Hurt badly enough in a short time (ClaimantWounds), it lets go, calms down and keeps its distance until the
     /// fright wears off. Beaten, it runs for good.
     ///
@@ -43,6 +46,9 @@ namespace Hotshot.Claimants
         private const float FallBackDistance = 14f;   // m out from the truck, keeping away from it
         private const float RetreatDistance = 70f;    // m out from the truck it heads for when it's beaten...
         private const float GoneDistance = 45f;       // ...and how far it gets before it's gone
+        private const float LiftTime = 0.5f;          // s to get the cargo up before it jumps off with it
+        private const float ArriveDistance = 5f;      // m from its den: it's got away
+        private const float RetreatTime = 3f;         // s it's seen running, at least, before it's gone
         private const float LeftBehind = 12f;      // m from the middle of the truck: it's getting away
         private const float SoreSize = 4f;         // m around where it was thrown off that it's wary of
         private const int WorkDirections = 8;      // how many places around the cargo it considers
@@ -64,6 +70,9 @@ namespace Hotshot.Claimants
 
         [Tooltip("How much slower it is when it's nearly beaten. 0.4 = 40% slower. Lost arms and lost health count equally.")]
         [SerializeField, Range(0f, 1f)] private float slowedByWounds = 0.4f;
+
+        [Tooltip("How fast it runs with the cargo, next to without it.")]
+        [SerializeField, Range(0.1f, 1f)] private float speedWithCargo = 0.75f;
 
         [Header("Being shot")]
         [Tooltip("How much damage to one arm makes it lose its grip.")]
@@ -124,6 +133,8 @@ namespace Hotshot.Claimants
         private float _sore;                       // 1 = just thrown off, fading to 0
 
         private ClaimantTemper.Person _prey;        // who it's after, or null: the cargo
+        private float _carriedFor;                 // s it has had the cargo
+        private float _beatenFor;                  // s
         private int _lessons;                      // falls it has learned from: extra hands it keeps on
         private float _huntedFor;                  // s
         private float _grabbedFor;                 // s, times hands
@@ -175,11 +186,19 @@ namespace Hotshot.Claimants
             state = _motor.State;
             if (_wounds.IsBeaten)
             {
-                Retreat();
+                Retreat(Time.deltaTime);
                 return;
             }
             if (state == ClaimantState.Clinging && _before != ClaimantState.Clinging) Land();
             _before = state;
+
+            if (_motor.HasCargo && _motor.HasDen)
+            {
+                Escape(Time.deltaTime);
+                ShowReadout();
+                return;
+            }
+            _carriedFor = 0f;
 
             Fear();
             GetUrgent(Time.deltaTime);
@@ -203,8 +222,61 @@ namespace Hotshot.Claimants
             bool gettingAway = state == ClaimantState.Running && Distance > LeftBehind;
             if (!fallingBack) urgency = Mathf.Min(1f, urgency + urgencyPerSecond * (gettingAway ? 2f : 1f) * dt);
 
+            SetSpeed(1f);
+        }
+
+        /// <summary>As fast as its urgency, its wounds and what it's carrying let it.</summary>
+        private void SetSpeed(float share)
+        {
             float fitness = 1f - slowedByWounds * (1f - _wounds.Fitness);
-            _motor.ServerSetSpeed(Mathf.Lerp(calmSpeed, desperateSpeed, urgency) * fitness);
+            _motor.ServerSetSpeed(Mathf.Lerp(calmSpeed, desperateSpeed, urgency) * fitness * share);
+        }
+
+        // ============================================================
+        // AWAY WITH THE CARGO
+        // ============================================================
+
+        /// <summary>It has the cargo, and nothing else matters: off the truck and away, however it gets off.</summary>
+        private void Escape(float dt)
+        {
+            _carriedFor += dt;
+            fallingBack = false;
+            _steadyFor = _nextOpening = _stepDistance = 0f;
+            SetPrey(null);
+            SetSpeed(speedWithCargo);
+            KeepCarrying();
+
+            switch (state)
+            {
+                case ClaimantState.Clinging:
+                    if (!HoldOn(dt)) Fall();   // thrown off first: the cargo goes with it
+                    else if (_carriedFor > LiftTime) _motor.ServerJumpOff();
+                    break;
+
+                case ClaimantState.Running:
+                    _motor.ServerEscape();
+                    break;
+
+                case ClaimantState.Escaping when _motor.DenDistance < ArriveDistance:
+                    Debug.Log($"[ClaimantMind] {name}: got away with {_motor.Cargo.name}.", this);
+                    _motor.Cargo.ServerSteal();
+                    _motor.ServerDespawn();
+                    break;
+            }
+        }
+
+        /// <summary>Two arms on the cargo while it can spare them, else one. Shoot one off and another takes over.</summary>
+        private void KeepCarrying()
+        {
+            int wanted = _wounds.ArmsLeft >= 4 ? 2 : 1;
+            int carriers = _motor.Jobs.Count(JobKind.Carry, Arms);
+            for (int i = Arms - 1; i >= 0 && carriers != wanted; i--)
+            {
+                JobKind kind = _motor.Jobs[i].Kind;
+                if (kind == JobKind.Severed || (kind == JobKind.Carry) == (carriers < wanted)) continue;
+                Give(i, carriers < wanted ? ArmJob.Carry : ArmJob.Hold);
+                carriers += carriers < wanted ? 1 : -1;
+            }
         }
 
         // ============================================================
@@ -229,14 +301,19 @@ namespace Hotshot.Claimants
         }
 
         /// <summary>Beaten: let go, run away from the truck, and be gone.</summary>
-        private void Retreat()
+        private void Retreat(float dt)
         {
+            _beatenFor += dt;
             SetPrey(null);
+            if (_motor.Cargo != null) _motor.Cargo.ServerDrop();   // only if it has it
             LetGo();
             _motor.ServerStopCharging();
-            if (state != ClaimantState.Running) return;
-            RunRoundTo(180f, RetreatDistance);
-            if (Distance > GoneDistance) _motor.ServerDespawn();
+
+            // Already on its way to its den: it keeps going, without the cargo.
+            bool atDen = state == ClaimantState.Escaping && _motor.DenDistance < ArriveDistance;
+            if (state == ClaimantState.Running) RunRoundTo(180f, RetreatDistance);
+            else if (state != ClaimantState.Escaping) return;
+            if (atDen || (_beatenFor > RetreatTime && Distance > GoneDistance)) _motor.ServerDespawn();
         }
 
         // ============================================================
@@ -246,8 +323,7 @@ namespace Hotshot.Claimants
         /// <summary>Stay after whoever it's after while there's a point, or pick whoever annoys it most.</summary>
         private void ChoosePrey(float dt)
         {
-            bool hasCargo = _motor.Cargo != null && _motor.Cargo.State == CargoState.Held;
-            if (fallingBack || hasCargo)
+            if (fallingBack || _motor.HasCargo)
             {
                 SetPrey(null);
                 return;
@@ -561,6 +637,8 @@ namespace Hotshot.Claimants
                     continue;
                 }
 
+                if (_motor.HasCargo && _motor.Jobs[i].Kind == JobKind.Carry) continue;   // it won't let go of that
+
                 // Effort squared: twice the load tires a hand four times as fast.
                 float effort = Grips(i) ? share / (handStrength * _strength[i]) : 0f;
                 _tired[i] = Mathf.Clamp01(_tired[i] + (effort * effort - Recovery) * dt);
@@ -575,7 +653,6 @@ namespace Hotshot.Claimants
         {
             CargoLoad cargo = _motor.Cargo;
             if (cargo == null) return;   // the motor reports it
-            if (_motor.Jobs.Count(JobKind.Carry, Arms) == 0) cargo.ServerDrop();   // the arms that had it were shot
 
             for (int i = 0; i < Arms; i++)
             {
@@ -689,11 +766,10 @@ namespace Hotshot.Claimants
             LetGo();
         }
 
-        /// <summary>Off the truck, without the cargo. Does nothing if it isn't on it.</summary>
+        /// <summary>Off the truck. If it has the cargo, that goes with it. Does nothing if it isn't on the truck.</summary>
         private void LetGo()
         {
             if (_motor.State != ClaimantState.Clinging) return;
-            if (_motor.Cargo != null) _motor.Cargo.ServerDrop();   // only if it's holding it
             _thrownFrom = _motor.Here;
             _sore = 1f;
             _motor.ServerFall();
