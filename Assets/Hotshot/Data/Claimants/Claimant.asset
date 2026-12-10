@@ -1,0 +1,64 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b1f6c0a94d7e4f7c9a35d2e8c7410f5a, type: 3}
+  m_Name: Claimant
+  m_EditorClassIdentifier: Hotshot.Claimants::Hotshot.Claimants.ClaimantProfile
+  build:
+    material: {fileID: 2100000, guid: d8e33f5dbf120f9409dacf8ccfc85b2d, type: 2}
+    arms: 7
+    armLength: 2.6
+    uneven: 0.36
+    cadence: 2.5
+    looseness: 0.5
+  running:
+    ground:
+      serializedVersion: 2
+      m_Bits: 1
+    calmSpeed: 24
+    desperateSpeed: 34
+    acceleration: 12
+    slowedByWounds: 0.4
+    speedWithCargo: 0.75
+  grip:
+    handStrength: 4
+    caution: 2
+    mostLessons: 2
+    nerve: 6
+    climbSpeed: 1.4
+    swingStiffness: 45
+    pullTime: 7
+  temperament:
+    reactionTime: 0.3
+    urgencyPerSecond: 0.02
+    urgencyPerFailure: 0.25
+    fearfulness: 4
+    calmDownTime: 7
+    calmedByFright: 0.5
+    steadyTime: 1
+    steadyLoad: 4
+    wariness: 2
+  people:
+    annoyingDamage: 150
+    tooClose: 2.5
+    tooLong: 8
+    forgiveTime: 40
+    blamePerThrow: 1.25
+    rememberTime: 180
+    grabTime: 0.8
+    giveUpAfter: 12
+    throwUp: 7
+    throwOut: 6
+  toughness:
+    armHealth: 200
+    severCost: 60
+    slipDamage: 60
+    fleeBelow: 0.25

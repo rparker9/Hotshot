@@ -1802,12 +1802,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: aef23d84cb3756748aaf8154cfcb6b0e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Hotshot.Claimants::Hotshot.Claimants.ClaimantBody
-  material: {fileID: 2100000, guid: d8e33f5dbf120f9409dacf8ccfc85b2d, type: 2}
-  armCount: 7
-  armLength: 2.6
-  uneven: 0.36
-  cadence: 2.5
-  looseness: 0.5
 --- !u!114 &644902132
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1821,18 +1815,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Hotshot.Claimants::Hotshot.Claimants.ClaimantMotor
   ShowTopMostFoldoutHeaderGroup: 1
+  profile: {fileID: 11400000, guid: e47a2d90c1b84e63b5d0f7a926c83d1e, type: 2}
   cargo: {fileID: 1024718828}
   den: {fileID: 1514503744}
-  catchUp: 1.6
-  acceleration: 12
-  groundLayers:
-    serializedVersion: 2
-    m_Bits: 1
-  leapTime: 0.6
-  leapHeight: 0.95
-  swingStiffness: 45
-  swingDamping: 5
-  climbSpeed: 1.4
 --- !u!4 &644902133
 Transform:
   m_ObjectHideFlags: 0
@@ -1860,36 +1845,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 59aeae60381a17d428e399fd21779b75, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Hotshot.Claimants::Hotshot.Claimants.ClaimantMind
-  steadyTime: 1
-  steadyLoad: 4
-  wariness: 2
-  calmSpeed: 24
-  desperateSpeed: 34
-  slowedByWounds: 0.4
-  speedWithCargo: 0.75
-  slipDamage: 60
-  calmedByFright: 0.5
-  temper:
-    annoyingDamage: 150
-    tooClose: 2.5
-    tooLong: 8
-    blamePerThrow: 1.25
-    rememberTime: 180
-    forgiveTime: 40
-  grabTime: 0.8
-  giveUpAfter: 12
-  urgencyPerGivingUp: 0.25
-  throwUp: 7
-  throwOut: 6
-  handStrength: 4
-  caution: 2
-  mostLessons: 2
-  reactionTime: 0.3
-  nerve: 6
-  pullTime: 7
   urgency: 0
-  urgencyPerSecond: 0.02
-  urgencyPerFall: 0.25
   state: 0
   load: 0
   steadyFor: 0
@@ -1941,11 +1897,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ff4f3a86fcafd224aa5f4b2dd738dc2b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Hotshot.Claimants::Hotshot.Claimants.ClaimantWounds
-  armHealth: 200
-  severCost: 60
-  fleeBelow: 0.25
-  fearfulness: 4
-  calmDownTime: 7
   total: 0
   arms: []
   fear: 0

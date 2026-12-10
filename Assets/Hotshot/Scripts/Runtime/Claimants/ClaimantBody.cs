@@ -13,19 +13,6 @@ namespace Hotshot.Claimants
     [RequireComponent(typeof(ClaimantMotor))]
     public sealed class ClaimantBody : MonoBehaviour
     {
-        [Header("Build (read when Play starts)")]
-        [SerializeField] private Material material;
-        [SerializeField, Range(4, 7)] private int armCount = 5;
-        [Unit("m")][SerializeField, Min(1f)] private float armLength = 2.6f;
-        [Tooltip("How different the arms are in length. 0 looks like a spider.")]
-        [SerializeField, Range(0f, 0.5f)] private float uneven = 0.36f;
-
-        [Header("Motion")]
-        [Tooltip("Bounds per second at full speed.")]
-        [SerializeField, Range(1f, 5f)] private float cadence = 2.5f;
-        [Tooltip("How much the lumps of the body trail behind its movement.")]
-        [SerializeField, Range(0f, 1f)] private float looseness = 0.5f;
-
         // How much longer or shorter each arm is, times Uneven.
         private static readonly float[] LengthVariation = { 0.3f, -1f, 0.75f, -0.35f, 1f, -0.7f, 0.1f };
 
@@ -40,6 +27,9 @@ namespace Hotshot.Claimants
         private const float SeatedChestHeight = 0.9f;
 
         private ClaimantMotor _motor;
+        private ClaimantProfile.Build _build;
+        private int _armCount;
+        private float _armLength;
         private ClaimantGait _gait;
         private ClaimantCling _cling;
         private readonly ClaimantCargoHands _cargoHands = new();
@@ -64,8 +54,11 @@ namespace Hotshot.Claimants
         private void Awake()
         {
             _motor = GetComponent<ClaimantMotor>();
-            if (material == null)
-                Debug.LogError($"[ClaimantBody] {name}: no Material.", this);
+            _build = _motor.Profile.build;
+            _armCount = _build.arms;   // once: the arms are only built once
+            _armLength = _build.armLength;
+            if (_build.material == null)
+                Debug.LogError($"[ClaimantBody] {name}: no Material in its Profile.", this);
 
             _core = new GameObject("Core").transform;
             _core.SetParent(transform, false);
@@ -78,7 +71,7 @@ namespace Hotshot.Claimants
             _hitbox = new ClaimantHitbox(_core, "Hitbox", 0.45f);
         }
 
-        public int ArmCount => armCount;
+        public int ArmCount => _armCount;
         public ClaimantArm Arm(int index) => _arms[index];
         /// <summary>Which arm this hitbox is on. False if it's none of them.</summary>
         public bool TryFindArm(Hitbox hitbox, out int index)
@@ -105,18 +98,18 @@ namespace Hotshot.Claimants
             }
         }
 
-        private float StandHeight => armLength * 0.42f + 0.1f;
+        private float StandHeight => _armLength * 0.42f + 0.1f;
 
         private void BuildArms()
         {
-            var shoulders = new Vector3[armCount];
-            _arms = new ClaimantArm[armCount];
-            _touching = new bool[armCount];
-            int pairs = (armCount + 1) / 2;
+            var shoulders = new Vector3[_armCount];
+            _arms = new ClaimantArm[_armCount];
+            _touching = new bool[_armCount];
+            int pairs = (_armCount + 1) / 2;
 
-            for (int i = 0; i < armCount; i++)
+            for (int i = 0; i < _armCount; i++)
             {
-                bool middle = armCount % 2 == 1 && i == armCount - 1;   // an odd arm grows from the top
+                bool middle = _armCount % 2 == 1 && i == _armCount - 1;   // an odd arm grows from the top
                 float side = i % 2 == 0 ? -1f : 1f;
                 shoulders[i] = middle
                     ? new Vector3(0f, 0.3f, -0.1f)
@@ -126,13 +119,13 @@ namespace Hotshot.Claimants
                 arm.transform.SetParent(_core, false);
                 arm.transform.localPosition = shoulders[i];
                 Vector3 bend = new((middle ? -0.4f : side) * 0.95f, 0.3f, -0.75f);   // out and back
-                arm.Setup(armLength * (1f + LengthVariation[i] * uneven), bend, material);
+                arm.Setup(_armLength * (1f + LengthVariation[i] * _build.uneven), bend, _build.material);
                 arm.AddHitboxes();
                 _arms[i] = arm;
             }
             _shoulders = shoulders;
             _gait = new ClaimantGait(shoulders);
-            _limp = new ClaimantLimp(armCount);
+            _limp = new ClaimantLimp(_armCount);
             _cling = new ClaimantCling(shoulders, _motor.Grips);
             if (_motor.Vehicle != null)
                 _vehiclePosition = _motor.Vehicle.position;
@@ -151,7 +144,7 @@ namespace Hotshot.Claimants
                 var sphere = lump.GetComponent<Collider>();
                 sphere.enabled = false;   // Destroy only happens at the end of the frame
                 Destroy(sphere);
-                lump.GetComponent<MeshRenderer>().sharedMaterial = material;
+                lump.GetComponent<MeshRenderer>().sharedMaterial = _build.material;
                 lump.transform.SetParent(_core, false);
                 lump.transform.localPosition = Lumps[i];
                 lump.transform.localScale = Vector3.one * (Lumps[i].w * 2f);
@@ -182,7 +175,7 @@ namespace Hotshot.Claimants
             if (!onGround && _wasOnGround) _cling.Release();
 
             float speed = _motor.Velocity.magnitude;
-            float rate = cadence * Mathf.Lerp(0.5f, 1f, speed / 15f);   // slower bounds at low speed
+            float rate = _build.cadence * Mathf.Lerp(0.5f, 1f, speed / 15f);   // slower bounds at low speed
             _phase = Mathf.Repeat(_phase + rate * dt, 1f);
 
             PoseCore(onGround, speed, dt);
@@ -251,7 +244,7 @@ namespace Hotshot.Claimants
             ClaimantArm arm = _arms[index];
             _touching[index] = false;
             _cling.Release(index);
-            if (_shown) SeveredArm.Drop(arm, _motor.Velocity, material, _motor.GroundLayers);
+            if (_shown) SeveredArm.Drop(arm, _motor.Velocity, _build.material, _motor.GroundLayers);
             arm.gameObject.SetActive(false);
         }
 
@@ -383,12 +376,12 @@ namespace Hotshot.Claimants
             _lastCore = _core.position;
             _lastCoreVelocity = velocity;
 
-            float stiffness = Mathf.Lerp(240f, 50f, looseness);
-            float damping = Mathf.Lerp(14f, 7f, looseness);
+            float stiffness = Mathf.Lerp(240f, 50f, _build.looseness);
+            float damping = Mathf.Lerp(14f, 7f, _build.looseness);
             for (int i = 0; i < _lumps.Length; i++)
             {
                 Vector3 pull = -_lumpOffset[i] * stiffness - _lumpVelocity[i] * damping
-                             - push * ((0.5f + Lumps[i].w) * looseness);
+                             - push * ((0.5f + Lumps[i].w) * _build.looseness);
                 _lumpVelocity[i] += pull * dt;
                 _lumpOffset[i] = Vector3.ClampMagnitude(_lumpOffset[i] + _lumpVelocity[i] * dt, 0.3f);
                 _lumps[i].localPosition = (Vector3)Lumps[i] + _lumpOffset[i];

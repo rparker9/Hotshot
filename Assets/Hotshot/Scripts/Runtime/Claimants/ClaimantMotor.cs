@@ -20,7 +20,11 @@ namespace Hotshot.Claimants
     {
         private const float TeleportDistance = 5f;   // moved further than this in a frame: placed, not driven
         private const float GrabDistance = 1.5f;     // m from someone on foot it stops to grab them
+        private const float CatchUp = 1.6f;          // per second: how eagerly it closes the last few metres to its place
         private const float GatherTime = 0.3f;
+        private const float LeapTime = 0.6f;
+        private const float LeapHeight = 0.95f;      // m
+        private const float SwingDamping = 5f;
         private const float ThrownTime = 1.6f;
         private const float LeapRange = 3.2f;        // m, flat, from where it would land
         private const float LandingHeight = 1.7f;    // m: it aims for the vehicle's nearest point to here
@@ -29,27 +33,12 @@ namespace Hotshot.Claimants
         private const float Clearance = 0.55f;       // m its body keeps from the vehicle's surface...
         private const float Reach = 0.9f;            // ...and the furthest it hangs from it
 
+        [Tooltip("What kind of claimant it is.")]
+        [SerializeField] private ClaimantProfile profile;
         [Tooltip("What it wants. It goes after whatever vehicle this is on.")]
         [SerializeField] private CargoLoad cargo;
         [Tooltip("Where it runs to with the cargo, or when it flees: an empty object somewhere on the map. It runs straight there, and stays.")]
         [SerializeField] private Transform den;
-
-        [Header("Running")]
-        [Tooltip("How eagerly it closes the last few metres to its place (per second).")]
-        [SerializeField, Min(0.1f)] private float catchUp = 1.6f;
-        [Tooltip("How quickly it can speed up, slow down and turn. Lower = overshoots more when the vehicle brakes or swerves.")]
-        [Unit("m/s²")][SerializeField, Min(1f)] private float acceleration = 12f;
-        [Tooltip("What it runs on. Leave vehicles out.")]
-        [SerializeField] private LayerMask groundLayers = 1;
-
-        [Header("Leaping and clinging")]
-        [Unit("s")][SerializeField, Min(0.1f)] private float leapTime = 0.6f;
-        [Unit("m")][SerializeField, Min(0f)] private float leapHeight = 0.95f;
-        [Tooltip("How firmly its arms hold its body in place. Lower = swings further.")]
-        [SerializeField, Min(1f)] private float swingStiffness = 45f;
-        [SerializeField, Min(0f)] private float swingDamping = 5f;
-        [Tooltip("How fast it climbs about with all its hands on. With fewer, it's slower.")]
-        [Unit("m/s")][SerializeField, Min(0f)] private float climbSpeed = 1.4f;
 
         private Vector3 _vehiclePosition;
         private Vector3 _vehicleVelocity;
@@ -64,10 +53,22 @@ namespace Hotshot.Claimants
         private ClaimantBody _body;
         private ClaimantGrips _grips;
 
+        /// <summary>What kind of claimant it is. Everything about it that can be tuned is in here.</summary>
+        public ClaimantProfile Profile
+        {
+            get
+            {
+                if (profile != null) return profile;
+                Debug.LogError($"[ClaimantMotor] {name}: no Profile, so it's using the defaults. Make one with " +
+                               "Create > Hotshot > Claimant Profile.", this);
+                return profile = ScriptableObject.CreateInstance<ClaimantProfile>();
+            }
+        }
+
         public ClaimantState State { get; private set; }
         /// <summary>Seconds in this state.</summary>
         public float StateTime { get; private set; }
-        public float LeapProgress => Mathf.Clamp01(StateTime / leapTime);
+        public float LeapProgress => Mathf.Clamp01(StateTime / LeapTime);
         public Vector3 Velocity { get; private set; }
         /// <summary>How far the body has swung from where it hangs (world).</summary>
         public Vector3 Sway { get; private set; }
@@ -79,7 +80,7 @@ namespace Hotshot.Claimants
         public CargoLoad Cargo => cargo;
         /// <summary>The person it's after instead of the cargo, or null. The server decides (ClaimantMind).</summary>
         public CharacterRoot Prey { get; private set; }
-        public LayerMask GroundLayers => groundLayers;
+        public LayerMask GroundLayers => Profile.running.ground;
         /// <summary>It has taken the cargo.</summary>
         public bool HasCargo => cargo != null && cargo.State == CargoState.Held;
         public bool IsCarrying => HasCargo && Jobs.Count(JobKind.Carry, _body.ArmCount) > 0;
@@ -279,11 +280,11 @@ namespace Hotshot.Claimants
 
             // Close the gap no faster than it could stop again when it gets there.
             Vector3 gap = Flat(place - transform.position);
-            float closing = Mathf.Min(gap.magnitude * catchUp, Mathf.Sqrt(acceleration * gap.magnitude));
+            float closing = Mathf.Min(gap.magnitude * CatchUp, Mathf.Sqrt(Profile.running.acceleration * gap.magnitude));
 
             // It would like to keep pace with the vehicle as well, but it can't run faster than it can run.
             Vector3 wanted = Vector3.ClampMagnitude(paceOf + gap.normalized * closing, Speed);
-            Velocity = Vector3.MoveTowards(Velocity, wanted, acceleration * dt);
+            Velocity = Vector3.MoveTowards(Velocity, wanted, Profile.running.acceleration * dt);
             transform.position = Ground(transform.position + Velocity * dt);
 
             // The way it's running or, standing still, at what it's after.
@@ -363,7 +364,7 @@ namespace Hotshot.Claimants
         {
             float t = LeapProgress;
             Vector3 position = Vehicle.TransformPoint(Vector3.Lerp(_leapFrom, _leapTo, t))
-                             + Vector3.up * (Mathf.Sin(Mathf.PI * t) * leapHeight);
+                             + Vector3.up * (Mathf.Sin(Mathf.PI * t) * LeapHeight);
             Velocity = (position - transform.position) / dt;
             transform.position = position;
             TurnToward(Vehicle.rotation * Lie, dt);
@@ -380,7 +381,7 @@ namespace Hotshot.Claimants
         /// </summary>
         private void Cling(float dt)
         {
-            _swayVelocity += (-Sway * swingStiffness - _swayVelocity * swingDamping) * dt;
+            _swayVelocity += (-Sway * Profile.grip.swingStiffness - _swayVelocity * SwingDamping) * dt;
             _swayVelocity -= _jolt;
             Sway = Vector3.ClampMagnitude(Sway + _swayVelocity * dt, 1.1f);
 
@@ -406,7 +407,7 @@ namespace Hotshot.Claimants
         private void Climb(float dt)
         {
             float pull = Mathf.Clamp01((_body.HandsFixed - 1f) / (_body.ArmCount - 1));
-            float step = climbSpeed * pull * dt;
+            float step = Profile.grip.climbSpeed * pull * dt;
             Vector3 next = Grips.KeepNear(Vector3.MoveTowards(_hang, Place, step), Clearance, Reach);
 
             // Straight into something, like the cab between it and the far door: go up and over.
@@ -513,7 +514,7 @@ namespace Hotshot.Claimants
         public Vector3 Ground(Vector3 point)
         {
             Vector3 from = new(point.x, transform.position.y + 3f, point.z);
-            return Physics.Raycast(from, Vector3.down, out RaycastHit hit, 12f, groundLayers, QueryTriggerInteraction.Ignore)
+            return Physics.Raycast(from, Vector3.down, out RaycastHit hit, 12f, GroundLayers, QueryTriggerInteraction.Ignore)
                 ? hit.point
                 : new Vector3(point.x, transform.position.y, point.z);
         }

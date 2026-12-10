@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using UnityEngine;
 using Hotshot.Characters;
@@ -17,25 +16,15 @@ namespace Hotshot.Claimants
     ///
     /// Who it goes after, and when it stops, is ClaimantMind's decision. Server only, like the mind.
     /// </summary>
-    [Serializable]
     public sealed class ClaimantTemper
     {
         private const float MostAnnoyed = 2f;
         private const float ShotBlame = 0.25f;   // blame from being shot, next to the annoyance
         private const float LookInterval = 1f;   // s between checks for people joining and leaving
 
-        [Tooltip("How much damage from one person makes it go after them.")]
-        [SerializeField, Min(1f)] private float annoyingDamage = 150f;
-        [Tooltip("Standing closer to it than this annoys it, while it's on the truck.")]
-        [Unit("m")][SerializeField, Min(0f)] private float tooClose = 2.5f;
-        [Tooltip("How long someone can stand that close before it goes after them.")]
-        [Unit("s")][SerializeField, Min(0.1f)] private float tooLong = 8f;
-        [Tooltip("How much it blames the driver each time the truck throws it off. Over 1 = once is enough to come back for them.")]
-        [SerializeField, Range(0f, 2f)] private float blamePerThrow = 1.25f;
-        [Tooltip("How long it remembers who to blame.")]
-        [Unit("s")][SerializeField, Min(1f)] private float rememberTime = 180f;
-        [Tooltip("How long it takes to forgive someone completely.")]
-        [Unit("s")][SerializeField, Min(0.1f)] private float forgiveTime = 40f;
+        private readonly ClaimantProfile _profile;
+
+        public ClaimantTemper(ClaimantProfile profile) => _profile = profile;
 
         public sealed class Person
         {
@@ -70,7 +59,7 @@ namespace Hotshot.Claimants
             {
                 _nextLook = Time.time + LookInterval;
                 _people.RemoveAll(person => person.Who == null || !person.Who.IsSpawned);
-                foreach (CharacterRoot who in UnityEngine.Object.FindObjectsByType<CharacterRoot>())
+                foreach (CharacterRoot who in Object.FindObjectsByType<CharacterRoot>())
                     if (who.IsSpawned && !_people.Exists(person => person.Who == who)) _people.Add(new Person { Who = who });
             }
 
@@ -96,8 +85,8 @@ namespace Hotshot.Claimants
             foreach (Person person in _people)
                 if (person.Who != null && person.Who.transform == attacker)
                 {
-                    Annoy(person, damage / annoyingDamage);
-                    BlameOn(person, ShotBlame * damage / annoyingDamage);
+                    Annoy(person, damage / _profile.people.annoyingDamage);
+                    BlameOn(person, ShotBlame * damage / _profile.people.annoyingDamage);
                 }
         }
 
@@ -106,7 +95,7 @@ namespace Hotshot.Claimants
         {
             foreach (Person person in _people)
                 if (person.InCab && person.Who != null && person.Who.Riding != null && person.Who.Riding.IsDriving)
-                    BlameOn(person, blamePerThrow);
+                    BlameOn(person, _profile.people.blamePerThrow);
         }
 
         /// <summary>Every frame: forgive everyone a little, and mind anyone standing too close.</summary>
@@ -114,10 +103,10 @@ namespace Hotshot.Claimants
         {
             foreach (Person person in _people)
             {
-                person.Blame = Mathf.Max(0f, person.Blame - dt / rememberTime);
-                bool crowding = working && !person.InCab && person.CanBeGrabbed && Vector3.Distance(person.Here, here) < tooClose;
-                if (crowding) Annoy(person, dt / tooLong);
-                else person.Annoyance = Mathf.Max(0f, person.Annoyance - dt / forgiveTime);
+                person.Blame = Mathf.Max(0f, person.Blame - dt / _profile.people.rememberTime);
+                bool crowding = working && !person.InCab && person.CanBeGrabbed && Vector3.Distance(person.Here, here) < _profile.people.tooClose;
+                if (crowding) Annoy(person, dt / _profile.people.tooLong);
+                else person.Annoyance = Mathf.Max(0f, person.Annoyance - dt / _profile.people.forgiveTime);
             }
         }
 
