@@ -365,8 +365,14 @@ namespace Hotshot.Claimants
         private void Climb(float dt)
         {
             float pull = Mathf.Clamp01((_body.HandsFixed - 1f) / (_body.ArmCount - 1));
-            Vector3 next = Vector3.MoveTowards(_hang, Place, climbSpeed * pull * dt);
-            _hang = Grips.KeepNear(next, Clearance, Reach);
+            float step = climbSpeed * pull * dt;
+            Vector3 next = Grips.KeepNear(Vector3.MoveTowards(_hang, Place, step), Clearance, Reach);
+
+            // Straight into something, like the cab between it and the far door: go up and over.
+            bool blocked = Vector3.Distance(next, _hang) < step * 0.3f && Vector3.Distance(Place, _hang) > step;
+            if (blocked) next = Grips.KeepNear(_hang + Vector3.up * step, Clearance, Reach);
+
+            _hang = next;
             LieAgainst(_hang, 1f - Mathf.Exp(-8f * dt));
         }
 

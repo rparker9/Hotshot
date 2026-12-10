@@ -14,7 +14,8 @@ namespace Hotshot.Vehicles
     /// CharacterRoot); every machine then places seated players locally (the Player's CharacterRiding).
     ///
     /// While a driver is seated, this is the vehicle's control source: it hands the
-    /// vehicle the driver's latest input. No driver = the vehicle parks.
+    /// vehicle the driver's latest input. No driver = the vehicle parks. Except when the driver was pulled out: then
+    /// it's a runaway, rolling on with nobody at the wheel until someone takes it or it comes to a stop.
     /// </summary>
     public sealed class VehicleSeating : NetBehaviour, IVehicleControlSource
     {
@@ -23,6 +24,11 @@ namespace Hotshot.Vehicles
         /// <summary>Client id in each seat (ulong.MaxValue = empty). Index matches the seats array.</summary>
         public NetworkList<ulong> Occupants { get; private set; }
 
+        /// <summary>The driver was pulled out and it's still rolling. Synced.</summary>
+        public bool IsRunaway => _runaway.Value;
+        private readonly NetworkVariable<bool> _runaway = new(false);
+
+        private const float StoppedSpeed = 0.5f;   // m/s: a runaway slower than this has stopped, and parks
         private const ulong Empty = ulong.MaxValue;
         private Vehicle _vehicle;
         private VehicleControls _driverControls;
@@ -103,6 +109,46 @@ namespace Hotshot.Vehicles
             occupant.ServerClearSeat();
         }
 
+        /// <summary>
+        /// SERVER: drag someone out of their seat. Like ServerExit, but a driver who's pulled out doesn't get to
+        /// brake: the vehicle keeps rolling.
+        /// </summary>
+        public void ServerPullOut(ISeatOccupant occupant)
+        {
+            if (!RequireServer()) return;
+            if (occupant == null) return;
+
+            int seat = occupant.CurrentSeatIndex;
+            if (seat >= 0 && seat < seats.Length && Occupants[seat] == occupant.OwnerClientId)
+            {
+                Occupants[seat] = Empty;
+                if (seats[seat].Role == VehicleSeat.SeatRole.Driver)
+                {
+                    _driverControls = default;   // no gas, no brake, wheels straight
+                    _runaway.Value = true;       // GetControls parks it once it has stopped
+                }
+            }
+
+            occupant.ServerClearSeat();
+        }
+
+        /// <summary>SERVER: a passenger slides over to the wheel of a runaway. False if it isn't one, or they can't.</summary>
+        public bool ServerTakeTheWheel(ISeatOccupant occupant)
+        {
+            if (!RequireServer()) return false;
+            if (occupant == null || !IsRunaway) return false;
+
+            int from = occupant.CurrentSeatIndex;
+            int wheel = System.Array.FindIndex(seats, seat => seat != null && seat.Role == VehicleSeat.SeatRole.Driver);
+            if (from < 0 || from == wheel || !IsFree(wheel)) return false;
+
+            Occupants[from] = Empty;
+            Occupants[wheel] = occupant.OwnerClientId;
+            occupant.ServerSetSeat(NetworkObject, wheel);
+            TakeControls();
+            return true;
+        }
+
         /// <summary>Driver input from the driver's machine (the Player's CharacterRiding). Ignored unless that client is in a driver seat.</summary>
         public void ServerDriverInput(ulong clientId, float throttle, float steer, bool brake, float handbrake, bool drift)
         {
@@ -148,7 +194,12 @@ namespace Hotshot.Vehicles
         }
 
         /// <summary>IVehicleControlSource: called by the vehicle every physics step.</summary>
-        public VehicleControls GetControls() => _driverControls;
+        public VehicleControls GetControls()
+        {
+            if (!IsRunaway || Mathf.Abs(_vehicle.ForwardSpeed) > StoppedSpeed) return _driverControls;
+            ReleaseControls();
+            return VehicleControls.Parked;
+        }
 
         // ============================================================
         // HELPERS
@@ -165,6 +216,7 @@ namespace Hotshot.Vehicles
         private void TakeControls()
         {
             _driverControls = default; // a new driver starts with no input
+            _runaway.Value = false;
             if (_vehicle != null) _vehicle.ServerSetControlSource(this);
         }
 
@@ -172,6 +224,7 @@ namespace Hotshot.Vehicles
         {
             // No source: the vehicle parks (brake on).
             _driverControls = default;
+            _runaway.Value = false;
             if (_vehicle != null) _vehicle.ServerClearControlSource(this);
         }
 

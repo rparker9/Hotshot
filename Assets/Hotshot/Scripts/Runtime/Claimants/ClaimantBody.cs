@@ -37,6 +37,7 @@ namespace Hotshot.Claimants
         };
 
         private const float ChestHeight = 1.1f;   // m up a person
+        private const float SeatedChestHeight = 0.9f;
 
         private ClaimantMotor _motor;
         private ClaimantGait _gait;
@@ -277,7 +278,7 @@ namespace Hotshot.Claimants
             CharacterRoot prey = _motor.Prey;
             if (prey != null)
             {
-                Vector3 chest = prey.transform.position + Vector3.up * ChestHeight;
+                Vector3 chest = prey.transform.position + Vector3.up * (prey.IsSeated ? SeatedChestHeight : ChestHeight);
                 Vector3 way = chest - arm.Root;
                 bool inReach = way.magnitude < arm.Length;
 

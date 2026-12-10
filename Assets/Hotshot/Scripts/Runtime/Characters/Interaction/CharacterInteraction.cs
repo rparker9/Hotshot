@@ -219,8 +219,9 @@ namespace Hotshot.Characters
 
             if (_player.IsSeated)
             {
-                Context = ModeContext.Seated;
-                _modeActions.Add(new ModeAction(PromptKey.Interact, "Get out"));
+                bool runaway = _player.SeatVehicle != null && _player.SeatVehicle.IsRunaway;
+                Context = runaway ? ModeContext.Runaway : ModeContext.Seated;
+                _modeActions.Add(new ModeAction(PromptKey.Interact, runaway ? "Take the wheel" : "Get out"));
             }
             else if (_held != null)
             {

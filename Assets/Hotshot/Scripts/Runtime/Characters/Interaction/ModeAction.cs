@@ -16,6 +16,7 @@ namespace Hotshot.Characters
         None,
         Seated,
         Holding,
+        Runaway,   // in a vehicle with nobody at the wheel
     }
 
     /// <summary>
