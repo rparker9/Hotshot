@@ -14,6 +14,10 @@ namespace Hotshot.Player
     ///
     /// First person only, and only the camera moves: the EyePoint never does, so shots, reach and what other
     /// players see are unaffected.
+    ///
+    /// Fades out while aiming down sights: the gun is placed from the eyes, so any bob would pull the sights off
+    /// the reticle. Off while knocked down or getting up, and the head's average starts over whenever you're
+    /// knocked down, get up, sit or stand, so the old pose doesn't leak into the bob afterwards.
     /// </summary>
     public sealed partial class PlayerCamera
     {
@@ -33,6 +37,8 @@ namespace Hotshot.Player
         private Vector3 _headMean;        // the head's slow-moving average, in the body's space
         private float _headTiltMean;
         private bool _hasHeadMean;
+        private bool _wasSeated;          // seat or ragdoll changed since last frame: the average starts over
+        private bool _wasDown;
 
         private float _landStart = -1f;   // Time.time the current dip started, or -1
         private float _landDip;           // depth of the current dip (m)
@@ -64,10 +70,14 @@ namespace Hotshot.Player
             Vector2 input = _player.IsSeated ? Vector2.zero : _player.MoveInput;
 
             // ---- Footstep bob ----
+            // Calmer at a sprint: from all of it at a run to Sprint Bob's share at full sprint.
             HeadMovement(dt, out Vector3 bobTarget, out float rollTarget);
+            float gait = _player.Locomotion != null ? _player.Locomotion.Gait : 0f;
+            float calm = Mathf.Lerp(1f, bobSettings.sprintBob, Mathf.Clamp01(gait - 2f));
+            float roll = Mathf.Clamp(rollTarget * bobSettings.rollStrength * calm, -bobSettings.maxRoll, bobSettings.maxRoll);
             float ease = 1f - Mathf.Exp(-bobSettings.smoothing * dt);
-            _bob = Vector3.Lerp(_bob, bobTarget * bobSettings.strength, ease);
-            _bobRoll = Mathf.Lerp(_bobRoll, rollTarget * bobSettings.strength, ease);
+            _bob = Vector3.Lerp(_bob, bobTarget * (bobSettings.strength * calm), ease);
+            _bobRoll = Mathf.Lerp(_bobRoll, roll, ease);
 
             // ---- Strafe lean ----
             _strafeRoll = Mathf.Lerp(_strafeRoll, -input.x * bobSettings.strafeRoll,
@@ -84,27 +94,50 @@ namespace Hotshot.Player
             float nod = bobSettings.maxDip > 0f ? dip / bobSettings.maxDip * bobSettings.pitchAtMaxDip : 0f;
 
             // Position in the yaw pivot's space (so "down" stays down when you look up or down); tilt in degrees.
-            _viewOffset = _bob + Vector3.down * dip;
-            _viewTilt = Quaternion.Euler(nod, 0f, _bobRoll + _strafeRoll);
+            // Fades out while aiming, so the sights stay on the reticle (the gun is placed from the eyes, not the camera).
+            float steady = 1f - AimAmount(out _);
+            _viewOffset = (_bob + Vector3.down * dip) * steady;
+            _viewTilt = Quaternion.Euler(nod * steady, 0f, (_bobRoll + _strafeRoll) * steady);
         }
 
         /// <summary>
         /// Your body's head movement, measured from its root (so walking and turning don't count), minus
         /// its slow-moving average (so leaning into a run or crouching lower doesn't count either). What's left is
-        /// the per-step bounce and sway, and the idle's breathing when still. Roll is the head's tilt, neck to head.
+        /// the per-step bounce and sway, and the idle's breathing when still.
+        /// Roll is the head's tilt on its neck: the neck-to-head line against the chest-to-neck line, both seen along
+        /// the body's facing. Leaning forward (sprinting) and twisting or rocking the chest (gun poses) move both lines
+        /// together, so they don't count. Measuring against the body's root instead read them as huge, jerky rolls.
         /// </summary>
         private void HeadMovement(float dt, out Vector3 offset, out float roll)
         {
             offset = Vector3.zero;
             roll = 0f;
+            // Knocked down or getting up: the bones are physics or blending out of the fallen pose, not walking.
+            // Seated and on foot hold the head differently. Either change starts the average over (below), so the
+            // old pose doesn't drain out of it for seconds as a tilt or offset.
+            bool down = _player.Ragdoll != null && _player.Ragdoll.IsDown;
+            bool seated = _player.IsSeated;
+            if (down != _wasDown || seated != _wasSeated) _hasHeadMean = false;
+            _wasDown = down;
+            _wasSeated = seated;
+            if (down) return;
+
             CharacterLocomotionAnimation body = _player.Locomotion;
             if (body == null) return;
             Transform root = body.ModelRoot, head = body.HeadBone, neck = body.NeckBone;
             if (root == null || head == null || neck == null) return;   // CharacterLocomotionAnimation already logged it
+            Transform chest = neck.parent;   // the bone the neck hangs from (chest or upper chest)
+            if (chest == null) return;
 
             Vector3 h = root.InverseTransformPoint(head.position);
-            Vector3 n = root.InverseTransformPoint(neck.position);
-            float tilt = Mathf.Atan2(h.x - n.x, h.y - n.y) * Mathf.Rad2Deg;   // + = head tipped right
+
+            // The head's tilt on its neck, around the body's facing (+ = tipped left, like camera roll).
+            Vector3 facing = root.forward;
+            Vector3 torsoUp = Vector3.ProjectOnPlane(neck.position - chest.position, facing);
+            Vector3 headUp = Vector3.ProjectOnPlane(head.position - neck.position, facing);
+            float tilt = torsoUp.sqrMagnitude > 1e-6f && headUp.sqrMagnitude > 1e-6f
+                ? Vector3.SignedAngle(torsoUp, headUp, facing)
+                : 0f;
 
             if (!_hasHeadMean)
             {
@@ -117,7 +150,7 @@ namespace Hotshot.Player
             _headTiltMean = Mathf.Lerp(_headTiltMean, tilt, k);
 
             offset = new Vector3(h.x - _headMean.x, h.y - _headMean.y, 0f);
-            roll = -(tilt - _headTiltMean);   // camera roll: positive z tips left
+            roll = tilt - _headTiltMean;   // camera roll follows the head: positive z tips left
         }
 
         /// <summary>From CharacterMovement (owner): we hit the ground falling at this speed (m/s).</summary>

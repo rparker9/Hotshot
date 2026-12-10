@@ -13,13 +13,25 @@ namespace Hotshot.Player
     public sealed class CameraBobSettings : ScriptableObject
     {
         [Header("Bob (from the body animation)")]
-        [Tooltip("Extra share of your body's head movement on top of CharacterSightline's head follow. Its size, timing " +
-                 "and shape for walking, running, strafing, backpedalling, crouching and standing still all come " +
-                 "from the animations.")]
+        [Tooltip("Extra share of your body's head movement (position) on top of CharacterSightline's head follow. Its " +
+                 "size, timing and shape for walking, running, strafing, backpedalling, crouching and standing still " +
+                 "all come from the animations. Roll has its own strength below.")]
         [FormerlySerializedAs("bodyBobStrength")]
         [Range(0f, 2f)] public float strength = 1f;
         [Tooltip("How quickly the camera follows the bob. Lower = softer, more floaty.")]
         [Min(0f)] public float smoothing = 14f;
+
+        [Header("Roll (head tilt)")]
+        [Tooltip("Share of the head's tilt on its neck that rolls the camera. Only a real tilt counts: leaning forward " +
+                 "and twisting the chest (sprinting, holding a gun) don't.")]
+        [Range(0f, 2f)] public float rollStrength = 0.6f;
+        [Tooltip("The footstep roll never goes past this, whatever the animation does")]
+        [Unit("°")][Min(0f)] public float maxRoll = 1.5f;
+
+        [Header("Sprint")]
+        [Tooltip("Share of the footstep bob and roll left at full sprint (1 = all of it, 0 = none). Eases in from run " +
+                 "to sprint. Strafe lean and landing dip are unaffected.")]
+        [Range(0f, 1f)] public float sprintBob = 0.5f;
 
         [Header("Strafe Tilt")]
         [Tooltip("Camera roll while moving sideways (leans away from the direction you move)")]

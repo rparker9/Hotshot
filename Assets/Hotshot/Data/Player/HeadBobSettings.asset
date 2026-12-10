@@ -12,15 +12,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 193fb93f92d57824a852b364d20d99d4, type: 3}
   m_Name: HeadBobSettings
   m_EditorClassIdentifier: Hotshot.Player::Hotshot.Player.HeadBobSettings
-  strength: 0.2
-  smoothing: 5
-  strafeRoll: 0.1
-  strafeRollSmoothing: 10
-  minLandingSpeed: 2.5
-  dipPerSpeed: 0.015
-  maxDip: 0.15
-  pitchAtMaxDip: 4
-  landingDuration: 0.4
+  strength: 0.25
+  smoothing: 8
+  rollStrength: 0.5
+  maxRoll: 1.2
+  sprintBob: 0.4
+  strafeRoll: 0.6
+  strafeRollSmoothing: 6
+  minLandingSpeed: 3
+  dipPerSpeed: 0.012
+  maxDip: 0.1
+  pitchAtMaxDip: 2
+  landingDuration: 0.35
   landingCurve:
     serializedVersion: 2
     m_Curve:
