@@ -3,7 +3,7 @@ using Hotshot.Core;
 
 namespace Hotshot.Cargo
 {
-    public enum CargoState { Strapped, Held, Loose, Stolen }
+    public enum CargoState { Strapped, Held, Loose }
 
     /// <summary>
     /// The cargo. It's always somewhere: strapped in its spot on the vehicle, held by someone (who places it,
@@ -37,7 +37,6 @@ namespace Hotshot.Cargo
         private Vector3 _fromPlace;        // where it was when this state began
         private Quaternion _fromTurn = Quaternion.identity;
         private float _lurch;              // 1 = just jolted, fades to 0
-        private Renderer[] _looks;         // everything you can see of it
         private float[] _undone;           // per strap: 0 = tight, 1 = off
         private Vector3[] _strapRest;      // where each strap sits when it's tight
 
@@ -77,7 +76,6 @@ namespace Hotshot.Cargo
             if (straps.Length > MaxStraps)
                 Debug.LogError($"[CargoLoad] {name}: {straps.Length} straps, but only {MaxStraps} can be synced.", this);
 
-            _looks = GetComponentsInChildren<Renderer>(true);
             _undone = new float[straps.Length];
             _strapRest = new Vector3[straps.Length];
             for (int i = 0; i < straps.Length; i++)
@@ -94,8 +92,6 @@ namespace Hotshot.Cargo
             _stateTime = 0f;
             _fromPlace = _place;
             _fromTurn = _turn;
-
-            foreach (Renderer look in _looks) look.enabled = state != CargoState.Stolen;
 
             if (state == CargoState.Strapped)
             {
@@ -200,13 +196,6 @@ namespace Hotshot.Cargo
         {
             if (!RequireServer()) return;
             Decide(CargoState.Held);
-        }
-
-        /// <summary>SERVER: whoever holds it has got away with it. It's gone for good.</summary>
-        public void ServerSteal()
-        {
-            if (!RequireServer()) return;
-            if (State == CargoState.Held) Decide(CargoState.Stolen);
         }
 
         /// <summary>SERVER: let go of it. For now it always finds its way back to its spot.</summary>

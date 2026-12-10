@@ -42,13 +42,6 @@ namespace Hotshot.Claimants
             _netPrey.Value = prey != null ? new NetworkObjectReference(prey.NetworkObject) : default;
         }
 
-        /// <summary>SERVER: it's gone, on every machine. The object stays in the scene, and ClaimantBody hides it.</summary>
-        public void ServerDespawn()
-        {
-            if (!RequireServer()) return;
-            NetworkObject.Despawn(false);   // it was placed in the scene, so it shouldn't be destroyed
-        }
-
         /// <summary>
         /// Change state. The movement calls this on every machine; only the server's counts, and the others
         /// follow it (NetTick).
@@ -73,7 +66,7 @@ namespace Hotshot.Claimants
                 _netSpeed.Value = Mathf.Round(Speed * 2f) / 2f;
 
                 Vector3 offset = transform.position - Anchor;
-                if (OnGround && Vector3.Distance(offset, _netOffset.Value) > 0.25f) _netOffset.Value = offset;
+                if ((OnGround || State == ClaimantState.Dead) && Vector3.Distance(offset, _netOffset.Value) > 0.25f) _netOffset.Value = offset;
                 return;
             }
             Place = _netPlace.Value;   // before the state: a leap needs to know where to land
@@ -81,18 +74,20 @@ namespace Hotshot.Claimants
             if (State != _netState.Value) Enter(_netState.Value);
             Jobs = new ClaimantJobs { Bits = _netJobs.Value };
             Speed = _netSpeed.Value;
-            if (WithVehicle || State == ClaimantState.Escaping) LeanToward(Anchor + _netOffset.Value);
+            if (WithVehicle || (AwayFromVehicle && HasDen)) LeanToward(Anchor + _netOffset.Value);
         }
 
-        /// <summary>What its position on the ground is measured from: the vehicle or, escaping, its den.</summary>
-        private Vector3 Anchor => State == ClaimantState.Escaping ? den.position : Vehicle.position;
+        /// <summary>What its position is measured from: the vehicle or, once it has left that, its den.</summary>
+        private Vector3 Anchor => AwayFromVehicle && HasDen ? den.position : Vehicle.position;
+        private bool AwayFromVehicle => State is ClaimantState.Escaping or ClaimantState.Dead;
 
         /// <summary>Ease toward where the server has it. Too far out to ease (joined late): go straight there.</summary>
         private void LeanToward(Vector3 position)
         {
             Vector3 shift = Flat(position - transform.position);
             if (shift.magnitude < 10f) shift *= 1f - Mathf.Exp(-3f * Time.deltaTime);
-            transform.position = Ground(transform.position + shift);
+            Vector3 eased = transform.position + shift;
+            transform.position = OnGround ? Ground(eased) : eased;
         }
     }
 }

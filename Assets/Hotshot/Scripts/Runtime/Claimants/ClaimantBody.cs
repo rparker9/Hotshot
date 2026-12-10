@@ -43,6 +43,7 @@ namespace Hotshot.Claimants
         private ClaimantGait _gait;
         private ClaimantCling _cling;
         private readonly ClaimantCargoHands _cargoHands = new();
+        private ClaimantLimp _limp;
         private Vector3[] _shoulders;
         private Vector3 _vehiclePosition;
         private bool _wasOnGround = true;
@@ -131,6 +132,7 @@ namespace Hotshot.Claimants
             }
             _shoulders = shoulders;
             _gait = new ClaimantGait(shoulders);
+            _limp = new ClaimantLimp(armCount);
             _cling = new ClaimantCling(shoulders, _motor.Grips);
             if (_motor.Vehicle != null)
                 _vehiclePosition = _motor.Vehicle.position;
@@ -159,7 +161,7 @@ namespace Hotshot.Claimants
 
         private void LateUpdate()
         {
-            // Only there while it's spawned: not before, and not once it has run off.
+            // Only there while it's spawned.
             if (_core.gameObject.activeSelf != _motor.IsSpawned) _core.gameObject.SetActive(_motor.IsSpawned);
             if (!_motor.IsSpawned)
             {
@@ -183,7 +185,7 @@ namespace Hotshot.Claimants
             float rate = cadence * Mathf.Lerp(0.5f, 1f, speed / 15f);   // slower bounds at low speed
             _phase = Mathf.Repeat(_phase + rate * dt, 1f);
 
-            PoseCore(onGround, Mathf.Clamp01(speed / 8f), dt);
+            PoseCore(onGround, speed, dt);
             Vector3 bodyMoved = _core.position - _lastCore;
             PoseLumps(dt);
             _hitbox.Span(_core.TransformPoint(0f, 0.05f, 0.25f), _core.TransformPoint(0f, 0.05f, -0.25f));
@@ -225,6 +227,9 @@ namespace Hotshot.Claimants
                     case ClaimantState.JumpingOff:
                         arm.Carry(bodyMoved);
                         _cling.Tumble(i, arm, _motor, _core.rotation, dt);
+                        break;
+                    case ClaimantState.Dead:
+                        _limp.Move(i, arm, _motor, dt);
                         break;
                     case ClaimantState.Charging when _motor.Jobs[i].Kind == JobKind.Grab:
                         arm.Carry(bodyMoved);
@@ -301,23 +306,35 @@ namespace Hotshot.Claimants
             arm.Tick(dt);   // they've just gone: the server gives it something else to do
         }
 
-        /// <summary>On the ground, elbows point out and back. On the truck, out from it and up.</summary>
+        /// <summary>
+        /// On the ground, elbows point out and back. On the truck, away from its surface and up. Dead, flat to one
+        /// side, so the arms lie on the ground instead of arching over it.
+        /// </summary>
         private Vector3 ElbowDirection(int index, bool onGround)
         {
             Vector3 shoulder = _shoulders[index];
             float side = Mathf.Abs(shoulder.x) < 0.01f ? -0.4f : Mathf.Sign(shoulder.x);
+            if (_motor.State == ClaimantState.Dead)
+            {
+                Vector3 flat = Vector3.Cross(Vector3.up, _arms[index].Hand - _arms[index].Root).normalized;
+                return _core.InverseTransformDirection(flat * Mathf.Sign(side));
+            }
             return onGround
                 ? new Vector3(side * 0.95f, 0.3f, -0.75f)
                 : _core.InverseTransformDirection(_motor.Outward) * 0.9f + new Vector3(shoulder.x, 0.75f, shoulder.z * 0.8f);
         }
 
-        private void PoseCore(bool onGround, float effort, float dt)
+        private void PoseCore(bool onGround, float speed, float dt)
         {
+            float effort = Mathf.Clamp01(speed / 8f);
             Vector3 place = Vector3.zero;   // off the ground, the motor is the middle of the body
             Quaternion tilt = Quaternion.identity;
-            _tumble = _motor.State == ClaimantState.Thrown
-                ? _tumble + Mathf.Lerp(520f, 60f, _motor.StateTime / 1.6f) * dt
-                : 0f;
+            _tumble = _motor.State switch
+            {
+                ClaimantState.Thrown => _tumble + Mathf.Lerp(520f, 60f, _motor.StateTime / 1.6f) * dt,
+                ClaimantState.Dead => _tumble + 40f * speed * dt,   // rolls as it slides, and stops when it does
+                _ => 0f,
+            };
 
             if (onGround)
             {

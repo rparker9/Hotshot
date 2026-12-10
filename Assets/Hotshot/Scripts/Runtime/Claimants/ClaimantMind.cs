@@ -22,10 +22,10 @@ namespace Hotshot.Claimants
     /// goes back to the cargo, more urgent than before.
     ///
     /// Once it has the cargo, that's all it cares about: it jumps off and runs for its den with it, and being thrown
-    /// off or frightened doesn't make it let go. Only beating it does.
+    /// off or frightened doesn't make it let go. Only killing it does. At its den, it just stays there.
     ///
     /// Hurt badly enough in a short time (ClaimantWounds), it lets go, calms down and keeps its distance until the
-    /// fright wears off. Beaten, it runs for good.
+    /// fright wears off. Nearly dead, it flees to its den for good. Dead, it goes limp and stays where it falls.
     ///
     /// Leave it unticked: the motor switches it on, on the server only.
     /// </summary>
@@ -44,11 +44,8 @@ namespace Hotshot.Claimants
         private const int GrabbingArms = 2;
         private const float WindowHeight = 1.7f;       // m
         private const float FallBackDistance = 14f;   // m out from the truck, keeping away from it
-        private const float RetreatDistance = 70f;    // m out from the truck it heads for when it's beaten...
-        private const float GoneDistance = 45f;       // ...and how far it gets before it's gone
+        private const float RetreatDistance = 70f;    // m out from the truck it flees to, if it has no den
         private const float LiftTime = 0.5f;          // s to get the cargo up before it jumps off with it
-        private const float ArriveDistance = 5f;      // m from its den: it's got away
-        private const float RetreatTime = 3f;         // s it's seen running, at least, before it's gone
         private const float LeftBehind = 12f;      // m from the middle of the truck: it's getting away
         private const float SoreSize = 4f;         // m around where it was thrown off that it's wary of
         private const int WorkDirections = 8;      // how many places around the cargo it considers
@@ -134,7 +131,6 @@ namespace Hotshot.Claimants
 
         private ClaimantTemper.Person _prey;        // who it's after, or null: the cargo
         private float _carriedFor;                 // s it has had the cargo
-        private float _beatenFor;                  // s
         private int _lessons;                      // falls it has learned from: extra hands it keeps on
         private float _huntedFor;                  // s
         private float _grabbedFor;                 // s, times hands
@@ -184,9 +180,9 @@ namespace Hotshot.Claimants
         private void Update()
         {
             state = _motor.State;
-            if (_wounds.IsBeaten)
+            if (_wounds.IsDead)
             {
-                Retreat(Time.deltaTime);
+                Die();
                 return;
             }
             if (state == ClaimantState.Clinging && _before != ClaimantState.Clinging) Land();
@@ -199,6 +195,12 @@ namespace Hotshot.Claimants
                 return;
             }
             _carriedFor = 0f;
+            if (_wounds.HasHadEnough)
+            {
+                Flee();
+                ShowReadout();
+                return;
+            }
 
             Fear();
             GetUrgent(Time.deltaTime);
@@ -256,12 +258,6 @@ namespace Hotshot.Claimants
                 case ClaimantState.Running:
                     _motor.ServerEscape();
                     break;
-
-                case ClaimantState.Escaping when _motor.DenDistance < ArriveDistance:
-                    Debug.Log($"[ClaimantMind] {name}: got away with {_motor.Cargo.name}.", this);
-                    _motor.Cargo.ServerSteal();
-                    _motor.ServerDespawn();
-                    break;
             }
         }
 
@@ -300,20 +296,32 @@ namespace Hotshot.Claimants
             if (fallingBack) LetGo();
         }
 
-        /// <summary>Beaten: let go, run away from the truck, and be gone.</summary>
-        private void Retreat(float dt)
+        /// <summary>It has had enough: off the truck, and away to its den for good. With no den, just well away.</summary>
+        private void Flee()
         {
-            _beatenFor += dt;
+            fallingBack = false;
+            SetPrey(null);
+            SetSpeed(1f);
+            _motor.ServerStopCharging();
+            if (_motor.HasDen)
+            {
+                _motor.ServerJumpOff();   // each of these only does anything in its own state
+                _motor.ServerEscape();
+                return;
+            }
+            LetGo();
+            if (state == ClaimantState.Running) RunRoundTo(180f, RetreatDistance);
+        }
+
+        /// <summary>Dead: it drops everything, and there's nothing left to decide.</summary>
+        private void Die()
+        {
             SetPrey(null);
             if (_motor.Cargo != null) _motor.Cargo.ServerDrop();   // only if it has it
-            LetGo();
-            _motor.ServerStopCharging();
-
-            // Already on its way to its den: it keeps going, without the cargo.
-            bool atDen = state == ClaimantState.Escaping && _motor.DenDistance < ArriveDistance;
-            if (state == ClaimantState.Running) RunRoundTo(180f, RetreatDistance);
-            else if (state != ClaimantState.Escaping) return;
-            if (atDen || (_beatenFor > RetreatTime && Distance > GoneDistance)) _motor.ServerDespawn();
+            _motor.ServerDie();
+            state = _motor.State;
+            ShowReadout();
+            enabled = false;
         }
 
         // ============================================================

@@ -67,15 +67,22 @@ namespace Hotshot.Claimants
 
         private void Move(ref Vector3 point, ref Vector3 velocity, float dt)
         {
+            if (FallToGround(ref point, ref velocity, _ground, dt))
+                point.y -= Mathf.Max(0f, _age - SinkAfter) * 0.2f;
+        }
+
+        /// <summary>One end of a limp arm: it falls, and drags along the ground. True while it's on the ground.</summary>
+        internal static bool FallToGround(ref Vector3 point, ref Vector3 velocity, LayerMask ground, float dt)
+        {
             velocity += Vector3.down * (Gravity * dt);
             point += velocity * dt;
 
-            if (!Physics.Raycast(point + Vector3.up * 2f, Vector3.down, out RaycastHit hit, 2f + GroundGap, _ground,
-                                 QueryTriggerInteraction.Ignore)) return;
-            float sunk = Mathf.Max(0f, _age - SinkAfter) * 0.2f;
-            point.y = hit.point.y + GroundGap - sunk;
+            if (!Physics.Raycast(point + Vector3.up * 2f, Vector3.down, out RaycastHit hit, 2f + GroundGap, ground,
+                                 QueryTriggerInteraction.Ignore)) return false;
+            point.y = hit.point.y + GroundGap;
             velocity.y = Mathf.Max(0f, velocity.y);
-            velocity *= Mathf.Exp(-3f * dt);   // drags along the ground
+            velocity *= Mathf.Exp(-3f * dt);
+            return true;
         }
 
         /// <summary>The two ends can't be further apart than the arm is long.</summary>

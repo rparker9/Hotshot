@@ -20,6 +20,9 @@ namespace Hotshot.Claimants
         [Tooltip("Extra damage to its total health when an arm comes off.")]
         [SerializeField, Min(0f)] private float severCost = 60f;
 
+        [Tooltip("Below this share of its health it gives up and flees for good.")]
+        [SerializeField, Range(0f, 1f)] private float fleeBelow = 0.25f;
+
         [Header("Fear (1 = it falls back)")]
         [Tooltip("How much losing health frightens it. 4 = losing a quarter of its health at once is enough to make it fall back.")]
         [SerializeField, Min(0f)] private float fearfulness = 4f;
@@ -44,9 +47,10 @@ namespace Hotshot.Claimants
         /// <summary>0 = calm, 1 = terrified.</summary>
         public float Fear => fear;
         public int ArmsLeft { get; private set; }
-        /// <summary>No health left, or too few arms to hold on with.</summary>
-        public bool IsBeaten => _health.IsDead || ArmsLeft < 2;
-        /// <summary>1 = unhurt, 0 = beaten. Half of it is arms, half is health.</summary>
+        public bool IsDead => _health.IsDead;
+        /// <summary>Little health left, or too few arms to hold on with. It never heals, so this is for good.</summary>
+        public bool HasHadEnough => _health.Current < _health.Max * fleeBelow || ArmsLeft < 2;
+        /// <summary>1 = unhurt, 0 = dead. Half of it is arms, half is health.</summary>
         public float Fitness => 0.5f * ArmsLeft / arms.Length + 0.5f * _health.Current / _health.Max;
 
         private void Awake()

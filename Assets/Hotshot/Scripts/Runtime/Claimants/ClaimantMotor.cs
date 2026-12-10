@@ -5,7 +5,7 @@ using Hotshot.Core;
 
 namespace Hotshot.Claimants
 {
-    public enum ClaimantState { Running, Gathering, Leaping, Clinging, Thrown, Charging, JumpingOff, Escaping }
+    public enum ClaimantState { Running, Gathering, Leaping, Clinging, Thrown, Charging, JumpingOff, Escaping, Dead }
 
     /// <summary>
     /// Moves the claimant: beside a vehicle, onto it, with it, and off it again. On the ground this object is
@@ -31,7 +31,7 @@ namespace Hotshot.Claimants
 
         [Tooltip("What it wants. It goes after whatever vehicle this is on.")]
         [SerializeField] private CargoLoad cargo;
-        [Tooltip("Where it runs to once it has the cargo: an empty object somewhere on the map. It runs straight there.")]
+        [Tooltip("Where it runs to with the cargo, or when it flees: an empty object somewhere on the map. It runs straight there, and stays.")]
         [SerializeField] private Transform den;
 
         [Header("Running")]
@@ -116,10 +116,8 @@ namespace Hotshot.Claimants
         /// <summary>On the ground, keeping to a place beside the vehicle.</summary>
         private bool WithVehicle => State is ClaimantState.Running or ClaimantState.Gathering;
 
-        /// <summary>It has somewhere to take the cargo.</summary>
+        /// <summary>It has somewhere to run to.</summary>
         public bool HasDen => den != null;
-        /// <summary>How far it is from its den (m, flat).</summary>
-        public float DenDistance => Flat(den.position - transform.position).magnitude;
 
         // ============================================================
         // STATES
@@ -142,7 +140,7 @@ namespace Hotshot.Claimants
             }
 
             if (den == null)
-                Debug.LogError($"[ClaimantMotor] {name}: no Den, so it has nowhere to take the cargo and will stay on the vehicle with it.", this);
+                Debug.LogError($"[ClaimantMotor] {name}: no Den, so it has nowhere to take the cargo or flee to.", this);
 
             _vehiclePosition = Vehicle.position;
             _vehicleBefore = Vehicle.localToWorldMatrix;
@@ -161,7 +159,7 @@ namespace Hotshot.Claimants
         /// <summary>Start a state. Everything it needs is set up here, whatever came before.</summary>
         private void Enter(ClaimantState state)
         {
-            bool wasOnGround = OnGround, wasLeaping = State == ClaimantState.Leaping;
+            bool wasOnGround = OnGround, wasLeaping = State == ClaimantState.Leaping, wasClinging = State == ClaimantState.Clinging;
             State = state;
             StateTime = 0f;
 
@@ -199,6 +197,17 @@ namespace Hotshot.Claimants
                              + Vector3.up * 4.5f;
                     break;
 
+                case ClaimantState.Dead when wasOnGround:
+                    Jobs = Jobs.AllHolding(_body.ArmCount, false);
+                    transform.position += Vector3.up * BodyHeight;
+                    Velocity = Flat(Velocity) * 0.8f + Vector3.up * 2f;
+                    break;
+
+                case ClaimantState.Dead when !wasClinging:
+                    Jobs = Jobs.AllHolding(_body.ArmCount, false);
+                    break;   // in the air: carry on falling
+
+                case ClaimantState.Dead:     // on the vehicle: it drops off it
                 case ClaimantState.Thrown:
                     Jobs = Jobs.AllHolding(_body.ArmCount, HasCargo);
                     Velocity = Flat(_vehicleVelocity) * 0.86f
@@ -235,7 +244,11 @@ namespace Hotshot.Claimants
                     break;
                 case ClaimantState.Leaping: Leap(dt); break;
                 case ClaimantState.Clinging: Cling(dt); break;
-                case ClaimantState.Thrown: Tumble(dt); break;
+                case ClaimantState.Thrown:
+                    Tumble(dt);
+                    if (StateTime >= ThrownTime) Decide(ClaimantState.Running);
+                    break;
+                case ClaimantState.Dead: Tumble(dt); break;   // and stay there
                 case ClaimantState.JumpingOff: JumpOff(dt); break;
             }
             NetTick();
@@ -427,7 +440,7 @@ namespace Hotshot.Claimants
         }
 
         // ============================================================
-        // AWAY WITH THE CARGO
+        // AWAY TO ITS DEN
         // ============================================================
 
         /// <summary>SERVER: jump off the vehicle, to run to its den.</summary>
@@ -437,7 +450,7 @@ namespace Hotshot.Claimants
             if (State == ClaimantState.Clinging && HasDen) Decide(ClaimantState.JumpingOff);
         }
 
-        /// <summary>SERVER: on the ground already (it was thrown off with the cargo): run to its den.</summary>
+        /// <summary>SERVER: on the ground already: run to its den.</summary>
         public void ServerEscape()
         {
             if (!RequireServer()) return;
@@ -466,6 +479,14 @@ namespace Hotshot.Claimants
             if (State == ClaimantState.Clinging) Decide(ClaimantState.Thrown);
         }
 
+        /// <summary>SERVER: dead. It goes limp where it is, and stays.</summary>
+        public void ServerDie()
+        {
+            if (!RequireServer()) return;
+            if (State != ClaimantState.Dead) Decide(ClaimantState.Dead);
+        }
+
+        /// <summary>Through the air, bouncing, sliding and coming to rest.</summary>
         private void Tumble(float dt)
         {
             Velocity += Vector3.down * (14f * dt);
@@ -479,7 +500,6 @@ namespace Hotshot.Claimants
                 Velocity = Flat(Velocity) * Mathf.Exp(-2.6f * dt) + Vector3.up * bounce;
             }
             transform.position = position;
-            if (StateTime >= ThrownTime) Decide(ClaimantState.Running);
         }
 
         // ============================================================
