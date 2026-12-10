@@ -149,6 +149,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Player
       objectReference: {fileID: 0}
+    - target: {fileID: 3831143557451726574, guid: 4119e415e0b09b243903ae4a90ab7804, type: 3}
+      propertyPath: smoothing
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 4644417573710800290, guid: 4119e415e0b09b243903ae4a90ab7804, type: 3}
       propertyPath: GlobalObjectIdHash
       value: 1578878903

@@ -58,7 +58,7 @@ MonoBehaviour:
     throwUp: 7
     throwOut: 6
   toughness:
-    armHealth: 200
+    armHealth: 20
     severCost: 60
     slipDamage: 60
     fleeBelow: 0.25

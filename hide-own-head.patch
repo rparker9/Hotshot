@@ -1,0 +1,115 @@
+diff --git a/Assets/Hotshot/Scripts/Runtime/Player/Camera/PlayerCamera.Head.cs b/Assets/Hotshot/Scripts/Runtime/Player/Camera/PlayerCamera.Head.cs
+new file mode 100644
+index 0000000..b7c9dff
+--- /dev/null
++++ b/Assets/Hotshot/Scripts/Runtime/Player/Camera/PlayerCamera.Head.cs
+@@ -0,0 +1,61 @@
++using UnityEngine;
++
++namespace Hotshot.Player
++{
++    /// <summary>
++    /// Head: hides your own head from your first-person camera, so the camera never ends up inside it.
++    ///
++    /// ┌──────────────────────────────────────────────────────────────────────────────────────────────┐
++    /// │ TODO(head): STOPGAP. The head bone is shrunk to nothing after the eyes are measured, for this │
++    /// │ frame's rendering, and put back at the start of the next frame (Update, before the Animator). │
++    /// │ Side effect: YOUR OWN SHADOW HAS NO HEAD (other players see you whole). Proper fix: a        │
++    /// │ shadows-only copy of the head, or a separate head mesh in CharacterLocomotionAnimation's     │
++    /// │ Shadows Only For Owner. Logs a warning once per play so it isn't forgotten.                  │
++    /// └──────────────────────────────────────────────────────────────────────────────────────────────┘
++    ///
++    /// Only in first person, and not while knocked down (the camera orbits the body then and should see it).
++    /// Safe because nothing reads the head's scale mid-frame: CharacterSightline measures the eyes before this
++    /// shrinks it, the ragdoll copied its colliders off the bones in Awake, and the hitbox isn't on the head.
++    /// </summary>
++    public sealed partial class PlayerCamera
++    {
++        /// <summary>Not zero: a zero scale makes the bone's matrix non-invertible.</summary>
++        private const float HiddenHeadScale = 0.001f;
++
++        private Transform _hiddenHead;     // the head bone while it's shrunk (null = it isn't)
++        private Vector3 _headScale;        // its real scale, to put back
++        private bool _warnedHeadless;
++
++        private void Update() => ShowHead();
++
++        /// <summary>End of LateTick, after the camera is placed: shrink the head for this frame's rendering.</summary>
++        private void HideHead()
++        {
++            ShowHead();   // never shrink twice (that would save the shrunk scale as the real one)
++            if (IsThirdPersonView) return;
++            if (_player.Ragdoll != null && _player.Ragdoll.IsLimp) return;
++
++            Transform head = _player.Locomotion != null ? _player.Locomotion.HeadBone : null;
++            if (head == null) return;   // CharacterLocomotionAnimation already logged it
++
++            if (!_warnedHeadless)
++            {
++                Debug.LogWarning($"[PlayerCamera] TODO(head): {name} hides its head by shrinking the head bone, so YOUR " +
++                                 "OWN SHADOW HAS NO HEAD. Stopgap until there's a shadows-only head (PlayerCamera.Head.cs).", this);
++                _warnedHeadless = true;
++            }
++
++            _hiddenHead = head;
++            _headScale = head.localScale;
++            head.localScale = _headScale * HiddenHeadScale;
++        }
++
++        /// <summary>Put the head back: the start of each frame, and whenever the camera switches off.</summary>
++        private void ShowHead()
++        {
++            if (_hiddenHead == null) return;
++            _hiddenHead.localScale = _headScale;
++            _hiddenHead = null;
++        }
++    }
++}
+diff --git a/Assets/Hotshot/Scripts/Runtime/Player/Camera/PlayerCamera.Head.cs.meta b/Assets/Hotshot/Scripts/Runtime/Player/Camera/PlayerCamera.Head.cs.meta
+new file mode 100644
+index 0000000..d07fef0
+--- /dev/null
++++ b/Assets/Hotshot/Scripts/Runtime/Player/Camera/PlayerCamera.Head.cs.meta
+@@ -0,0 +1,11 @@
++fileFormatVersion: 2
++guid: 8c4e1f7a2b9d4e63a5f0c7d1e2b3a495
++MonoImporter:
++  externalObjects: {}
++  serializedVersion: 2
++  defaultReferences: []
++  executionOrder: 0
++  icon: {instanceID: 0}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/Hotshot/Scripts/Runtime/Player/Camera/PlayerCamera.cs b/Assets/Hotshot/Scripts/Runtime/Player/Camera/PlayerCamera.cs
+index b52efd0..35b9ee0 100644
+--- a/Assets/Hotshot/Scripts/Runtime/Player/Camera/PlayerCamera.cs
++++ b/Assets/Hotshot/Scripts/Runtime/Player/Camera/PlayerCamera.cs
+@@ -11,7 +11,8 @@ namespace Hotshot.Player
+     ///   1. moves to your body's eyes (CharacterSightline), so you see from your own head;
+     ///   2. adds the head bob offset and tilt (PlayerCamera.Bob.cs);
+     ///   3. while aiming, slides onto the gun's sight line and zooms (the weapon's ADS Sight Position x/y and
+-    ///      ADS FOV Multiplier; CharacterWeaponPose keeps the gun itself where everyone sees it).
++    ///      ADS FOV Multiplier; CharacterWeaponPose keeps the gun itself where everyone sees it);
++    ///   4. hides your own head from this camera (PlayerCamera.Head.cs; TODO: stopgap, your shadow has no head).
+     /// Third person (some vehicle seats): behind a focus point along your aim, pulled in if something's in the
+     /// way. Switching between the two blends over View Blend Time. While driving, the speed effects
+     /// (PlayerCamera.Speed.cs) add FOV, pull-back, drop, shake and banking on top.
+@@ -129,6 +130,7 @@ namespace Hotshot.Player
+         private void OnDisable()
+         {
+             if (!_ready) return;
++            ShowHead();
+             DisableBob();
+             DisableSpeed();
+             // The camera object goes with the player; only the scene's fallback camera needs turning back on.
+@@ -247,6 +249,8 @@ namespace Hotshot.Player
+             cam.SetPositionAndRotation(targetPos, targetRot);
+             float fov = (_baseFov + _driveFov) * Mathf.Lerp(1f, CurrentAdsFov(), ads);
+             playerCamera.fieldOfView = Mathf.Clamp(fov, 1f, 170f);
++
++            HideHead();   // TODO(head): stopgap, your shadow has no head (PlayerCamera.Head.cs)
+         }
+ 
+         /// <summary>First person: rig pose, moved to the eyes, plus the head bob offset and the sight-line slide.</summary>

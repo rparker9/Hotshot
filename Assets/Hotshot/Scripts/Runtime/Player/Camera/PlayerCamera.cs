@@ -11,7 +11,8 @@ namespace Hotshot.Player
     ///   1. moves to your body's eyes (CharacterSightline), so you see from your own head;
     ///   2. adds the head bob offset and tilt (PlayerCamera.Bob.cs);
     ///   3. while aiming, slides onto the gun's sight line and zooms (the weapon's ADS Sight Position x/y and
-    ///      ADS FOV Multiplier; CharacterWeaponPose keeps the gun itself where everyone sees it).
+    ///      ADS FOV Multiplier; CharacterWeaponPose keeps the gun itself where everyone sees it);
+    ///   4. hides your own head from this camera (PlayerCamera.Head.cs; TODO: stopgap, your shadow has no head).
     /// Third person (some vehicle seats): behind a focus point along your aim, pulled in if something's in the
     /// way. Switching between the two blends over View Blend Time. While driving, the speed effects
     /// (PlayerCamera.Speed.cs) add FOV, pull-back, drop, shake and banking on top.
@@ -129,6 +130,7 @@ namespace Hotshot.Player
         private void OnDisable()
         {
             if (!_ready) return;
+            ShowHead();
             DisableBob();
             DisableSpeed();
             // The camera object goes with the player; only the scene's fallback camera needs turning back on.
@@ -247,6 +249,8 @@ namespace Hotshot.Player
             cam.SetPositionAndRotation(targetPos, targetRot);
             float fov = (_baseFov + _driveFov) * Mathf.Lerp(1f, CurrentAdsFov(), ads);
             playerCamera.fieldOfView = Mathf.Clamp(fov, 1f, 170f);
+
+            HideHead();   // TODO(head): stopgap, your shadow has no head (PlayerCamera.Head.cs)
         }
 
         /// <summary>First person: rig pose, moved to the eyes, plus the head bob offset and the sight-line slide.</summary>
