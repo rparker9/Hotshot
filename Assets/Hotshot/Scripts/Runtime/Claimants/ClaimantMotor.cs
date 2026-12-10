@@ -5,14 +5,18 @@ using Hotshot.Core;
 
 namespace Hotshot.Claimants
 {
-    public enum ClaimantState { Running, Gathering, Leaping, Clinging, Thrown, Charging, JumpingOff, Escaping, Dead }
+    /// <summary>What's physically true of it. What it wants is ClaimantGoal.</summary>
+    public enum ClaimantSituation { Ground, Air, Holding, Dead }
 
     /// <summary>
-    /// Moves the claimant: beside a vehicle, onto it, with it, and off it again. On the ground this object is
-    /// the point beneath the creature; off the ground it's the middle of its body. ClaimantBody poses the rest.
+    /// Gets the claimant to its goal, from whatever situation it's in: on the ground, in the air or holding on to the
+    /// vehicle. Update is the whole of it: what each situation does, and what ends it.
+    ///
+    /// On the ground this object is the point beneath the creature; off the ground it's the middle of its body.
+    /// ClaimantBody poses the rest.
     ///
     /// Written as if there were one machine: every machine runs this, and Decide (ClaimantMotor.Net.cs) makes
-    /// only the server's changes of state count.
+    /// only the server's changes of situation count.
     /// </summary>
     [DefaultExecutionOrder(50)]   // after the vehicle has moved this frame
     [DisallowMultipleComponent]
@@ -25,10 +29,12 @@ namespace Hotshot.Claimants
         private const float LeapTime = 0.6f;
         private const float LeapHeight = 0.95f;      // m
         private const float SwingDamping = 5f;
-        private const float ThrownTime = 1.6f;
+        private const float Gravity = 14f;
+        private const float TumbleTime = 1.6f;
         private const float LeapRange = 3.2f;        // m, flat, from where it would land
         private const float LandingHeight = 1.7f;    // m: it aims for the vehicle's nearest point to here
-        private const float BodyHeight = 1.1f;
+        private const float BodyHeight = 1.1f;       // m above the ground, on its hands...
+        private const float LyingHeight = 0.4f;      // ...and rolling on it
         private const float MaxInward = 0.3f;        // m the swing may carry it into the vehicle
         private const float Clearance = 0.55f;       // m its body keeps from the vehicle's surface...
         private const float Reach = 0.9f;            // ...and the furthest it hangs from it
@@ -50,6 +56,7 @@ namespace Hotshot.Claimants
         private Vector3 _outward = Vector3.right;   // away from the surface it's on, in the vehicle's space
         private Vector3 _along = Vector3.forward;   // the way its body lies along that surface, level, in the vehicle's space
         private Vector3 _load;
+        private float _crouched;                    // s
         private ClaimantBody _body;
         private ClaimantGrips _grips;
 
@@ -65,10 +72,19 @@ namespace Hotshot.Claimants
             }
         }
 
-        public ClaimantState State { get; private set; }
-        /// <summary>Seconds in this state.</summary>
-        public float StateTime { get; private set; }
-        public float LeapProgress => Mathf.Clamp01(StateTime / LeapTime);
+        public ClaimantSituation Situation { get; private set; }
+        /// <summary>Seconds in this situation.</summary>
+        public float SituationTime { get; private set; }
+        public bool OnGround => Situation == ClaimantSituation.Ground;
+        public bool IsHolding => Situation == ClaimantSituation.Holding;
+
+        /// <summary>Where it wants to be. The server decides (ClaimantMind).</summary>
+        public ClaimantGoal Goal { get; private set; } = ClaimantGoal.Beside(new Vector3(3.1f, 0f, -1.4f));
+        /// <summary>Gathering itself to leap.</summary>
+        public bool IsCrouching => OnGround && Goal.Kind == GoalKind.Aboard;
+        /// <summary>How it got into the air, while it's there.</summary>
+        public ClaimantFlight Flight { get; private set; }
+        public float LeapProgress => Mathf.Clamp01(SituationTime / LeapTime);
         public Vector3 Velocity { get; private set; }
         /// <summary>How far the body has swung from where it hangs (world).</summary>
         public Vector3 Sway { get; private set; }
@@ -89,13 +105,6 @@ namespace Hotshot.Claimants
         public Transform Vehicle => cargo != null ? cargo.Vehicle : null;
         public ClaimantGrips Grips => _grips ??= new ClaimantGrips(Vehicle);
 
-        /// <summary>
-        /// Where it wants its body, in the vehicle's space. The server decides (ClaimantMind); on the ground it
-        /// runs there, and on the vehicle it climbs there.
-        /// </summary>
-        public Vector3 Place { get; private set; } = StartPlace;
-        private static readonly Vector3 StartPlace = new(3.1f, 0f, -1.4f);
-
         /// <summary>The fastest it can run right now. The server decides (ClaimantMind).</summary>
         public float Speed { get; private set; }
         /// <summary>How fast the vehicle is going (world).</summary>
@@ -105,29 +114,25 @@ namespace Hotshot.Claimants
         /// <summary>Where this leap lands, in the vehicle's space.</summary>
         public Vector3 LeapTo => _leapTo;
         /// <summary>The way it's climbing, in the vehicle's space (0.6 m at most).</summary>
-        public Vector3 Heading => State == ClaimantState.Clinging ? Vector3.ClampMagnitude(Place - _hang, 0.6f) : Vector3.zero;
+        public Vector3 Heading => IsHolding ? Vector3.ClampMagnitude(Goal.Place - _hang, 0.6f) : Vector3.zero;
         /// <summary>It has climbed to where it wants to be, near enough.</summary>
-        public bool HasArrived => State == ClaimantState.Clinging && Vector3.Distance(Place, _hang) < 0.5f;
+        public bool HasArrived => IsHolding && Vector3.Distance(Goal.Place, _hang) < 0.5f;
         /// <summary>Away from the surface it's on: out from a side, up from the roof (world).</summary>
         public Vector3 Outward => Vehicle.TransformDirection(_outward);
         /// <summary>How its body lies on the vehicle, in the vehicle's space.</summary>
         public Quaternion Lie => Quaternion.LookRotation(_along, Vector3.up);
 
-        public bool OnGround => WithVehicle || State is ClaimantState.Charging or ClaimantState.Escaping;
-        /// <summary>On the ground, keeping to a place beside the vehicle.</summary>
-        private bool WithVehicle => State is ClaimantState.Running or ClaimantState.Gathering;
-
         /// <summary>It has somewhere to run to.</summary>
         public bool HasDen => den != null;
 
         // ============================================================
-        // STATES
+        // SITUATIONS
         // ============================================================
 
         private void Awake() => _body = GetComponent<ClaimantBody>();
 
-        /// <summary>Spawned: appear beside the vehicle, in this state.</summary>
-        private void Begin(ClaimantState state)
+        /// <summary>Spawned: appear beside the vehicle, in this situation.</summary>
+        private void Begin(ClaimantSituation situation)
         {
             if (cargo == null)
             {
@@ -147,7 +152,7 @@ namespace Hotshot.Claimants
             _vehicleBefore = Vehicle.localToWorldMatrix;
             Velocity = Vector3.zero;
             AppearBeside();
-            Enter(state);
+            Enter(situation);
             Here = Vehicle.InverseTransformPoint(transform.position);
         }
 
@@ -155,67 +160,6 @@ namespace Hotshot.Claimants
         {
             transform.position = PlaceBeside;
             transform.position = Ground(transform.position);
-        }
-
-        /// <summary>Start a state. Everything it needs is set up here, whatever came before.</summary>
-        private void Enter(ClaimantState state)
-        {
-            bool wasOnGround = OnGround, wasLeaping = State == ClaimantState.Leaping, wasClinging = State == ClaimantState.Clinging;
-            State = state;
-            StateTime = 0f;
-
-            switch (state)
-            {
-                case ClaimantState.Running:
-                case ClaimantState.Escaping:
-                    transform.position = Ground(transform.position);
-                    transform.rotation = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
-                    Velocity = Flat(Velocity);
-                    Jobs = Jobs.AllHolding(_body.ArmCount, HasCargo);
-                    break;
-
-                case ClaimantState.Leaping:
-                    // From the ground beneath it to the middle of its body.
-                    if (wasOnGround) transform.position += Vector3.up * BodyHeight;
-                    _leapFrom = Vehicle.InverseTransformPoint(transform.position);
-                    _leapTo = Grips.KeepNear(Place, Clearance, Reach);
-                    _along = Flat(Vehicle.InverseTransformDirection(transform.forward));
-                    LieAgainst(_leapTo, 1f);
-                    break;
-
-                case ClaimantState.Clinging:
-                    Jobs = Jobs.AllHolding(_body.ArmCount, HasCargo);
-                    Sway = Vector3.zero;
-                    _hang = wasLeaping ? _leapTo : Grips.KeepNear(Place, Clearance, Reach);   // joined late: already there
-                    LieAgainst(_hang, 1f);
-                    _swayVelocity = Outward * -3.4f + Vector3.down * 1.6f;   // it hits hard
-                    break;
-
-                case ClaimantState.JumpingOff:
-                    Jobs = Jobs.AllHolding(_body.ArmCount, HasCargo);
-                    Velocity = Flat(_vehicleVelocity) * 0.95f
-                             + Vehicle.right * (Mathf.Sign(Here.x) * 5f)   // clear of the side it's on
-                             + Vector3.up * 4.5f;
-                    break;
-
-                case ClaimantState.Dead when wasOnGround:
-                    Jobs = Jobs.AllHolding(_body.ArmCount, false);
-                    transform.position += Vector3.up * BodyHeight;
-                    Velocity = Flat(Velocity) * 0.8f + Vector3.up * 2f;
-                    break;
-
-                case ClaimantState.Dead when !wasClinging:
-                    Jobs = Jobs.AllHolding(_body.ArmCount, false);
-                    break;   // in the air: carry on falling
-
-                case ClaimantState.Dead:     // on the vehicle: it drops off it
-                case ClaimantState.Thrown:
-                    Jobs = Jobs.AllHolding(_body.ArmCount, HasCargo);
-                    Velocity = Flat(_vehicleVelocity) * 0.86f
-                             + Vehicle.TransformDirection(Flat(Here).normalized * 4f)   // away from its middle
-                             + Vector3.up * 3.2f;
-                    break;
-            }
         }
 
         private void Update()
@@ -228,51 +172,124 @@ namespace Hotshot.Claimants
             if (moved.magnitude > TeleportDistance)
             {
                 moved = Vector3.zero;
-                if (WithVehicle) AppearBeside();
+                if (OnGround && IsWithVehicle) AppearBeside();
             }
             _vehicleVelocity = moved / Time.deltaTime;
             FeelRide(dt);
 
-            StateTime += dt;
-            switch (State)
+            SituationTime += dt;
+            _crouched = IsCrouching ? _crouched + dt : 0f;
+            switch (Situation)
             {
-                case ClaimantState.Running:
-                case ClaimantState.Charging:
-                case ClaimantState.Escaping: Run(dt); break;
-                case ClaimantState.Gathering:
+                case ClaimantSituation.Ground:
                     Run(dt);
-                    if (StateTime >= GatherTime) Decide(ClaimantState.Leaping);
+                    if (_crouched >= GatherTime && CanLeap) Launch(new ClaimantFlight { Aimed = true });
                     break;
-                case ClaimantState.Leaping: Leap(dt); break;
-                case ClaimantState.Clinging: Cling(dt); break;
-                case ClaimantState.Thrown:
-                    Tumble(dt);
-                    if (StateTime >= ThrownTime) Decide(ClaimantState.Running);
+
+                case ClaimantSituation.Air:
+                    if (Flight.Aimed) Leap(dt);
+                    else Fall(dt);
                     break;
-                case ClaimantState.Dead: Tumble(dt); break;   // and stay there
-                case ClaimantState.JumpingOff: JumpOff(dt); break;
+
+                case ClaimantSituation.Holding:
+                    Cling(dt);
+                    if (Goal.Kind != GoalKind.Aboard) Launch(new ClaimantFlight { Push = JumpOffPush });
+                    break;
+
+                case ClaimantSituation.Dead:
+                    Roll(dt);
+                    break;
             }
             NetTick();
             Here = Vehicle.InverseTransformPoint(transform.position);
+        }
+
+        /// <summary>Start a situation. Everything it needs is set up here, whatever came before.</summary>
+        private void Enter(ClaimantSituation situation)
+        {
+            ClaimantSituation before = Situation;
+            Situation = situation;
+            SituationTime = 0f;
+
+            // On the ground this object is beneath the body, and off it it's the middle of it.
+            if (before == ClaimantSituation.Ground && situation != ClaimantSituation.Ground)
+                transform.position += Vector3.up * BodyHeight;
+
+            switch (situation)
+            {
+                case ClaimantSituation.Ground:
+                    transform.position = Ground(transform.position);
+                    transform.rotation = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
+                    Velocity = Flat(Velocity);
+                    break;
+
+                case ClaimantSituation.Air when Flight.Aimed:
+                    _leapFrom = Vehicle.InverseTransformPoint(transform.position);
+                    _leapTo = OnVehicle(Goal.Place);
+                    _along = Flat(Vehicle.InverseTransformDirection(transform.forward));
+                    LieAgainst(_leapTo, 1f);
+                    return;   // the arms keep the jobs they have
+
+                case ClaimantSituation.Air:
+                    Velocity = Flat(_vehicleVelocity) + Flight.Push;
+                    break;
+
+                case ClaimantSituation.Holding:
+                    Sway = Vector3.zero;
+                    _hang = before == ClaimantSituation.Air ? _leapTo : OnVehicle(Goal.Place);   // joined late: already there
+                    LieAgainst(_hang, 1f);
+                    _swayVelocity = Outward * -3.4f + Vector3.down * 1.6f;   // it hits hard
+                    break;
+
+                case ClaimantSituation.Dead:
+                    if (before == ClaimantSituation.Holding) Velocity = Flat(_vehicleVelocity) + ThrownPush;
+                    if (before == ClaimantSituation.Ground) Velocity = Flat(Velocity) * 0.8f + Vector3.up * 2f;
+                    break;   // in the air already: it carries on falling
+            }
+            Jobs = Jobs.AllHolding(_body.ArmCount, HasCargo && situation != ClaimantSituation.Dead);
+        }
+
+        /// <summary>SERVER: where it wants to be. Say it as often as you like: only changes are sent.</summary>
+        public void ServerGo(ClaimantGoal goal)
+        {
+            if (!RequireServer()) return;
+            Goal = goal;
+        }
+
+        /// <summary>SERVER: nothing is holding it any more.</summary>
+        public void ServerLoseHold()
+        {
+            if (!RequireServer() || !IsHolding) return;
+            Goal = ClaimantGoal.Beside(Flat(Here));   // it'll have to think again
+            Launch(new ClaimantFlight { Push = ThrownPush, Tumbling = true });
+        }
+
+        /// <summary>SERVER: dead. It goes limp where it is, and stays.</summary>
+        public void ServerDie()
+        {
+            if (!RequireServer()) return;
+            if (Situation != ClaimantSituation.Dead) Decide(ClaimantSituation.Dead);
         }
 
         // ============================================================
         // ON THE GROUND
         // ============================================================
 
-        private Vector3 PlaceBeside => Vehicle.position + Quaternion.Euler(0f, Vehicle.eulerAngles.y, 0f) * Flat(Place);
+        private Vector3 PlaceBeside => Vehicle.position + Quaternion.Euler(0f, Vehicle.eulerAngles.y, 0f) * Flat(Goal.Place);
+        /// <summary>Its goal is somewhere by the vehicle, so it moves with it.</summary>
+        private bool IsWithVehicle => Goal.Kind is GoalKind.Beside or GoalKind.Aboard;
 
         private void Run(float dt)
         {
             Vector3 place = PlaceBeside, paceOf = Flat(_vehicleVelocity), lookAt = Vehicle.position;
-            if (State == ClaimantState.Charging && Prey != null)
+            if (Goal.Kind == GoalKind.Prey && Prey != null)
             {
                 // At someone on foot: up to them, whatever the vehicle is doing.
                 lookAt = Prey.transform.position;
                 place = lookAt + Flat(transform.position - lookAt).normalized * GrabDistance;
                 paceOf = Vector3.zero;
             }
-            else if (State == ClaimantState.Escaping)
+            else if (Goal.Kind == GoalKind.Den && den != null)
             {
                 place = lookAt = den.position;
                 paceOf = Vector3.zero;
@@ -317,46 +334,17 @@ namespace Hotshot.Claimants
             Speed = speed;
         }
 
-        /// <summary>SERVER: where it wants its body, in the vehicle's space.</summary>
-        public void ServerSetPlace(Vector3 place)
-        {
-            if (!RequireServer()) return;
-            Place = place;
-        }
-
-        /// <summary>SERVER: run straight at its prey, who is on foot.</summary>
-        public void ServerCharge()
-        {
-            if (!RequireServer()) return;
-            if (State == ClaimantState.Running && Prey != null) Decide(ClaimantState.Charging);
-        }
-
-        /// <summary>SERVER: back to running with the vehicle.</summary>
-        public void ServerStopCharging()
-        {
-            if (!RequireServer()) return;
-            if (State == ClaimantState.Charging) Decide(ClaimantState.Running);
-        }
-
         /// <summary>The nearest spot to a point where its body fits on the outside of the vehicle (the vehicle's space).</summary>
         public Vector3 OnVehicle(Vector3 point) => Grips.KeepNear(point, Clearance, Reach);
 
         /// <summary>Near enough to the vehicle to leap onto it from where it is.</summary>
-        public bool CanLeap => State == ClaimantState.Running && Flat(Landing - Here).magnitude < LeapRange;
+        public bool CanLeap => OnGround && Flat(Landing - Here).magnitude < LeapRange;
 
-        /// <summary>The nearest part of the vehicle to where it is now.</summary>
-        private Vector3 Landing => Grips.KeepNear(new Vector3(Here.x, LandingHeight, Here.z), Clearance, Clearance + 0.05f);
-
-        /// <summary>SERVER: gather and leap onto the nearest part of the vehicle.</summary>
-        public void ServerLeap()
-        {
-            if (!RequireServer() || !CanLeap) return;
-            Place = Landing;
-            Decide(ClaimantState.Gathering);
-        }
+        /// <summary>The nearest part of the vehicle to where it is now (the vehicle's space).</summary>
+        public Vector3 Landing => Grips.KeepNear(new Vector3(Here.x, LandingHeight, Here.z), Clearance, Clearance + 0.05f);
 
         // ============================================================
-        // LEAPING
+        // IN THE AIR
         // ============================================================
 
         /// <summary>An arc worked out in the vehicle's space, so it lands however the vehicle moves meanwhile.</summary>
@@ -368,11 +356,50 @@ namespace Hotshot.Claimants
             Velocity = (position - transform.position) / dt;
             transform.position = position;
             TurnToward(Vehicle.rotation * Lie, dt);
-            if (t >= 1f) Decide(ClaimantState.Clinging);
+            if (t >= 1f) Decide(ClaimantSituation.Holding);
+        }
+
+        /// <summary>Clear of the side it's on, under control.</summary>
+        private Vector3 JumpOffPush =>
+            Flat(_vehicleVelocity) * -0.05f + Vehicle.right * (Mathf.Sign(Here.x) * 5f) + Vector3.up * 4.5f;
+
+        /// <summary>Away from the middle of the vehicle, however it comes.</summary>
+        private Vector3 ThrownPush =>
+            Flat(_vehicleVelocity) * -0.14f + Vehicle.TransformDirection(Flat(Here).normalized * 4f) + Vector3.up * 3.2f;
+
+        /// <summary>Under control it lands on its hands. Tumbling, it rolls until it has got itself together.</summary>
+        private void Fall(float dt)
+        {
+            if (Flight.Tumbling)
+            {
+                Roll(dt);
+                if (SituationTime >= TumbleTime) Decide(ClaimantSituation.Ground);
+                return;
+            }
+            if (Drop(BodyHeight, dt)) Decide(ClaimantSituation.Ground);
+        }
+
+        /// <summary>Through the air, bouncing, sliding and coming to rest.</summary>
+        private void Roll(float dt)
+        {
+            float falling = Mathf.Max(0f, -Velocity.y);
+            if (Drop(LyingHeight, dt)) Velocity = Flat(Velocity) * Mathf.Exp(-2.6f * dt) + Vector3.up * (falling * 0.38f);
+        }
+
+        /// <summary>Falls for one frame, stopping this far above the ground. True if it's on it.</summary>
+        private bool Drop(float height, float dt)
+        {
+            Velocity += Vector3.down * (Gravity * dt);
+            Vector3 position = transform.position + Velocity * dt;
+            float floor = Ground(position).y + height;
+            bool down = position.y <= floor && Velocity.y <= 0f;
+            if (down) position.y = floor;
+            transform.position = position;
+            return down;
         }
 
         // ============================================================
-        // CLINGING
+        // HOLDING ON
         // ============================================================
 
         /// <summary>
@@ -401,17 +428,17 @@ namespace Hotshot.Claimants
         }
 
         /// <summary>
-        /// Toward its place, round the outside of the vehicle. Only hands that have hold of something can move
+        /// Toward its goal, round the outside of the vehicle. Only hands that have hold of something can move
         /// it, so it slows each time one lets go to reach ahead, and with one hand on it can't move at all.
         /// </summary>
         private void Climb(float dt)
         {
             float pull = Mathf.Clamp01((_body.HandsFixed - 1f) / (_body.ArmCount - 1));
             float step = Profile.grip.climbSpeed * pull * dt;
-            Vector3 next = Grips.KeepNear(Vector3.MoveTowards(_hang, Place, step), Clearance, Reach);
+            Vector3 next = Grips.KeepNear(Vector3.MoveTowards(_hang, Goal.Place, step), Clearance, Reach);
 
             // Straight into something, like the cab between it and the far door: go up and over.
-            bool blocked = Vector3.Distance(next, _hang) < step * 0.3f && Vector3.Distance(Place, _hang) > step;
+            bool blocked = Vector3.Distance(next, _hang) < step * 0.3f && Vector3.Distance(Goal.Place, _hang) > step;
             if (blocked) next = Grips.KeepNear(_hang + Vector3.up * step, Clearance, Reach);
 
             _hang = next;
@@ -438,69 +465,6 @@ namespace Hotshot.Claimants
             ClaimantJobs jobs = Jobs;
             jobs[arm] = job;
             Jobs = jobs;
-        }
-
-        // ============================================================
-        // AWAY TO ITS DEN
-        // ============================================================
-
-        /// <summary>SERVER: jump off the vehicle, to run to its den.</summary>
-        public void ServerJumpOff()
-        {
-            if (!RequireServer()) return;
-            if (State == ClaimantState.Clinging && HasDen) Decide(ClaimantState.JumpingOff);
-        }
-
-        /// <summary>SERVER: on the ground already: run to its den.</summary>
-        public void ServerEscape()
-        {
-            if (!RequireServer()) return;
-            if (State == ClaimantState.Running && HasDen) Decide(ClaimantState.Escaping);
-        }
-
-        private void JumpOff(float dt)
-        {
-            Velocity += Vector3.down * (14f * dt);
-            Vector3 position = transform.position + Velocity * dt;
-            float floor = Ground(position).y + BodyHeight;
-            bool landed = position.y <= floor && Velocity.y < 0f;
-            if (landed) position.y = floor;
-            transform.position = position;
-            if (landed) Decide(ClaimantState.Escaping);
-        }
-
-        // ============================================================
-        // THROWN OFF
-        // ============================================================
-
-        /// <summary>SERVER: nothing is holding it any more.</summary>
-        public void ServerFall()
-        {
-            if (!RequireServer()) return;
-            if (State == ClaimantState.Clinging) Decide(ClaimantState.Thrown);
-        }
-
-        /// <summary>SERVER: dead. It goes limp where it is, and stays.</summary>
-        public void ServerDie()
-        {
-            if (!RequireServer()) return;
-            if (State != ClaimantState.Dead) Decide(ClaimantState.Dead);
-        }
-
-        /// <summary>Through the air, bouncing, sliding and coming to rest.</summary>
-        private void Tumble(float dt)
-        {
-            Velocity += Vector3.down * (14f * dt);
-            Vector3 position = transform.position + Velocity * dt;
-
-            float floor = Ground(position).y + 0.4f;
-            if (position.y < floor)
-            {
-                position.y = floor;
-                float bounce = Mathf.Max(0f, -Velocity.y) * 0.38f;
-                Velocity = Flat(Velocity) * Mathf.Exp(-2.6f * dt) + Vector3.up * bounce;
-            }
-            transform.position = position;
         }
 
         // ============================================================

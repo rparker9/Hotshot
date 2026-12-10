@@ -55,7 +55,8 @@ namespace Hotshot.Claimants
         [SerializeField, Range(0f, 1f)] private float urgency;
 
         [Header("Readout (changing these does nothing)")]
-        [SerializeField] private ClaimantState state;
+        [SerializeField] private ClaimantSituation situation;
+        [SerializeField] private GoalKind goal;
         [SerializeField] private float load, steadyFor, speed, distance;
         [SerializeField] private int holding, pulling, slipped;
         [SerializeField] private bool fallingBack;
@@ -68,7 +69,7 @@ namespace Hotshot.Claimants
         private ClaimantMotor _motor;
         private ClaimantBody _body;
         private ClaimantWounds _wounds;
-        private ClaimantState _before;
+        private bool _wasHolding;
         private float _steadyFor;                  // s
         private float _opening;                    // where round the truck it wants to leap from (degrees, 0 = ahead)
         private float _nextOpening;                // when it looks for another one
@@ -129,14 +130,15 @@ namespace Hotshot.Claimants
 
         private void Update()
         {
-            state = _motor.State;
+            if (_motor.Vehicle == null) return;   // the motor reports it
             if (_wounds.IsDead)
             {
                 Die();
                 return;
             }
-            if (state == ClaimantState.Clinging && _before != ClaimantState.Clinging) Land();
-            _before = state;
+            if (_motor.IsHolding && !_wasHolding) Land();
+            _wasHolding = _motor.IsHolding;
+            if (!_motor.OnGround) _steadyFor = _nextOpening = _stepDistance = 0f;   // back on the ground, it starts afresh
 
             if (_motor.HasCargo && _motor.HasDen)
             {
@@ -154,12 +156,13 @@ namespace Hotshot.Claimants
 
             Fear();
             GetUrgent(Time.deltaTime);
-            _temper.Tick(_motor.Here, state == ClaimantState.Clinging, Time.deltaTime);
+            _temper.Tick(_motor.Here, _motor.IsHolding, Time.deltaTime);
             ChoosePrey(Time.deltaTime);
-            if (state == ClaimantState.Running) AroundTheTruck(Time.deltaTime);
-            else _steadyFor = _nextOpening = _stepDistance = 0f;   // back on the ground, start afresh
-            if (state == ClaimantState.Charging) Charge(Time.deltaTime);
-            if (state == ClaimantState.Clinging) OnTheTruck(Time.deltaTime);
+
+            if (fallingBack) KeepAway();
+            else if (_motor.IsHolding) OnTheTruck(Time.deltaTime);
+            else if (_motor.OnGround && PreyIsOnFoot) Hunt(Time.deltaTime);
+            else if (_motor.OnGround) AroundTheTruck(Time.deltaTime);
             ShowReadout();
         }
 
@@ -171,7 +174,7 @@ namespace Hotshot.Claimants
         /// <summary>It wants it more the longer this takes, and runs faster for it.</summary>
         private void GetUrgent(float dt)
         {
-            bool gettingAway = state == ClaimantState.Running && Distance > LeftBehind;
+            bool gettingAway = _motor.OnGround && Distance > LeftBehind;
             if (!fallingBack) urgency = Mathf.Min(1f, urgency + _profile.temperament.urgencyPerSecond * (gettingAway ? 2f : 1f) * dt);
 
             SetSpeed(1f);
@@ -193,22 +196,12 @@ namespace Hotshot.Claimants
         {
             _carriedFor += dt;
             fallingBack = false;
-            _steadyFor = _nextOpening = _stepDistance = 0f;
             SetPrey(null);
             SetSpeed(_profile.running.speedWithCargo);
             KeepCarrying();
 
-            switch (state)
-            {
-                case ClaimantState.Clinging:
-                    if (!HoldOn(dt)) Fall();   // thrown off first: the cargo goes with it
-                    else if (_carriedFor > LiftTime) _motor.ServerJumpOff();
-                    break;
-
-                case ClaimantState.Running:
-                    _motor.ServerEscape();
-                    break;
-            }
+            if (_motor.IsHolding && !HoldOn(dt)) LoseHold();   // thrown off first: the cargo goes with it
+            if (!_motor.IsHolding || _carriedFor > LiftTime) _motor.ServerGo(ClaimantGoal.Den);
         }
 
         /// <summary>Two arms on the cargo while it can spare them, else one. Shoot one off and another takes over.</summary>
@@ -234,33 +227,28 @@ namespace Hotshot.Claimants
 
         private void OnArmLost(int arm) => _motor.ServerSetJob(arm, ArmJob.Severed);
 
-        /// <summary>Terrified: let go and fall back, and stay back until the fright has worn off.</summary>
+        /// <summary>Terrified: it wants to be well away, and stays away until the fright has worn off.</summary>
         private void Fear()
         {
             if (!fallingBack && _wounds.Fear >= 1f)
             {
                 fallingBack = true;
                 urgency = Mathf.Max(0f, urgency - _profile.temperament.calmedByFright);
+                if (_motor.IsHolding) RememberThisSpot();
             }
             if (_wounds.Fear <= 0f) fallingBack = false;
-            if (fallingBack) LetGo();
         }
 
-        /// <summary>It has had enough: off the truck, and away to its den for good. With no den, just well away.</summary>
+        private void KeepAway() => RunRoundTo(180f, FallBackDistance);
+
+        /// <summary>It has had enough: away to its den for good. With no den, just well away.</summary>
         private void Flee()
         {
             fallingBack = false;
             SetPrey(null);
             SetSpeed(1f);
-            _motor.ServerStopCharging();
-            if (_motor.HasDen)
-            {
-                _motor.ServerJumpOff();   // each of these only does anything in its own state
-                _motor.ServerEscape();
-                return;
-            }
-            LetGo();
-            if (state == ClaimantState.Running) RunRoundTo(180f, RetreatDistance);
+            if (_motor.HasDen) _motor.ServerGo(ClaimantGoal.Den);
+            else RunRoundTo(180f, RetreatDistance);
         }
 
         /// <summary>Dead: it drops everything, and there's nothing left to decide.</summary>
@@ -269,7 +257,6 @@ namespace Hotshot.Claimants
             SetPrey(null);
             if (_motor.Cargo != null) _motor.Cargo.ServerDrop();   // only if it has it
             _motor.ServerDie();
-            state = _motor.State;
             ShowReadout();
             enabled = false;
         }
@@ -289,7 +276,7 @@ namespace Hotshot.Claimants
 
             if (_prey != null && CanHunt(_prey))
             {
-                if (state is ClaimantState.Clinging or ClaimantState.Charging) _huntedFor += dt;
+                if (_motor.IsHolding || _motor.Goal.Kind == GoalKind.Prey) _huntedFor += dt;
                 if (_huntedFor < _profile.people.giveUpAfter) return;
 
                 // Cut its losses, and get on with it.
@@ -333,14 +320,17 @@ namespace Hotshot.Claimants
             }
         }
 
-        /// <summary>At someone on foot: run right up to them and grab.</summary>
-        private void Charge(float dt)
+        private bool PreyIsOnFoot => _prey != null && !_prey.OnTruck;
+
+        /// <summary>After someone on foot: right up to them, or round the truck first if it's in the way. Then grab.</summary>
+        private void Hunt(float dt)
         {
-            if (_prey == null || _prey.OnTruck || !ClearRunTo(_prey.Here))
+            if (!ClearRunTo(_prey.Here))
             {
-                _motor.ServerStopCharging();
+                RunRoundTo(WayRound(_prey.Here, RunDistance), RunDistance);
                 return;
             }
+            _motor.ServerGo(ClaimantGoal.Prey);
 
             TireHands(0f, dt);   // a shot hand lets go of them here too
             if (Time.time >= _nextThought)
@@ -387,23 +377,8 @@ namespace Hotshot.Claimants
         /// <summary>Run round to an opening, wait there for a steady moment, and leap at whatever is nearest.</summary>
         private void AroundTheTruck(float dt)
         {
-            if (_motor.Vehicle == null) return;   // the motor reports it
             _sore *= Mathf.Exp(-dt / ForgetTime);
-            if (fallingBack)
-            {
-                RunRoundTo(180f, FallBackDistance);
-                _steadyFor = _nextOpening = 0f;
-                return;
-            }
-
-            if (_prey != null && !_prey.OnTruck)
-            {
-                // Someone on foot: straight at them, or round the truck first.
-                _steadyFor = 0f;
-                if (ClearRunTo(_prey.Here)) _motor.ServerCharge();
-                else RunRoundTo(WayRound(_prey.Here, RunDistance), RunDistance);
-                return;
-            }
+            if (_motor.IsCrouching && _motor.CanLeap) return;   // about to leap: no second thoughts
 
             // The more urgent it is, the rougher a ride it will leap into and the less it waits. At full urgency it
             // just goes, the moment it's close enough.
@@ -415,7 +390,7 @@ namespace Hotshot.Claimants
             bool goodChance = RunToOpening() && _motor.CanLeap && _motor.Load < tooRough;
             _steadyFor = Mathf.Max(0f, _steadyFor + (goodChance ? dt : -4f * dt));
 
-            if (goodChance && _steadyFor >= patience) _motor.ServerLeap();
+            if (goodChance && _steadyFor >= patience) _motor.ServerGo(ClaimantGoal.Aboard(_motor.Landing));
         }
 
         /// <summary>Round the truck to where it wants to leap from. True once it's there.</summary>
@@ -448,8 +423,8 @@ namespace Hotshot.Claimants
             {
                 _step = now + Mathf.Clamp(left, -StepAngle, StepAngle);
                 _stepDistance = distance;
-                _motor.ServerSetPlace(RoamSpot(_step, distance));
             }
+            _motor.ServerGo(ClaimantGoal.Beside(RoamSpot(_step, distance)));
             return Mathf.Abs(left);
         }
 
@@ -523,7 +498,7 @@ namespace Hotshot.Claimants
             if (_prey != null && _prey.InCab)
             {
                 // Someone in the cab: outside their door, level with the window.
-                _motor.ServerSetPlace(_motor.OnVehicle(new Vector3(_prey.Door.x, WindowHeight, _prey.Door.z)));
+                _motor.ServerGo(ClaimantGoal.Aboard(_motor.OnVehicle(new Vector3(_prey.Door.x, WindowHeight, _prey.Door.z))));
                 return;
             }
 
@@ -548,7 +523,7 @@ namespace Hotshot.Claimants
                 bestDistance = away;
                 best = fits;
             }
-            if (bestDistance < float.MaxValue) _motor.ServerSetPlace(best);
+            if (bestDistance < float.MaxValue) _motor.ServerGo(ClaimantGoal.Aboard(best));
         }
 
         private void OnTheTruck(float dt)
@@ -557,7 +532,7 @@ namespace Hotshot.Claimants
 
             if (!HoldOn(dt))
             {
-                Fall();
+                LoseHold();
                 return;
             }
             Work(dt);
@@ -576,7 +551,7 @@ namespace Hotshot.Claimants
                 if (Grips(i)) gripping++;
 
             _unheld = gripping == 0 ? _unheld + dt : 0f;
-            if (_motor.StateTime > LandingTime && _unheld > FallDelay) return false;
+            if (_motor.SituationTime > LandingTime && _unheld > FallDelay) return false;
 
             TireHands(_motor.Load / Mathf.Max(1, gripping), dt);
             return true;
@@ -715,22 +690,21 @@ namespace Hotshot.Claimants
             return job.Kind == JobKind.Pull;
         }
 
-        /// <summary>Thrown off. It wants it all the more.</summary>
-        private void Fall()
+        /// <summary>Thrown off. It wants it all the more, and whatever it has hold of goes with it.</summary>
+        private void LoseHold()
         {
             urgency = Mathf.Min(1f, urgency + _profile.temperament.urgencyPerFailure);
             _temper.ThrownOff();
             _lessons = Mathf.Min(_profile.grip.mostLessons, _lessons + 1);
-            LetGo();
+            RememberThisSpot();
+            _motor.ServerLoseHold();
         }
 
-        /// <summary>Off the truck. If it has the cargo, that goes with it. Does nothing if it isn't on the truck.</summary>
-        private void LetGo()
+        /// <summary>Something bad happened here.</summary>
+        private void RememberThisSpot()
         {
-            if (_motor.State != ClaimantState.Clinging) return;
             _thrownFrom = _motor.Here;
             _sore = 1f;
-            _motor.ServerFall();
         }
 
         // ============================================================
@@ -756,6 +730,8 @@ namespace Hotshot.Claimants
 
         private void ShowReadout()
         {
+            situation = _motor.Situation;
+            goal = _motor.Goal.Kind;
             load = _motor.Load;
             steadyFor = _steadyFor;
             speed = _motor.Speed;

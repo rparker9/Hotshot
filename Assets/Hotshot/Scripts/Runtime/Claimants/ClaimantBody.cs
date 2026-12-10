@@ -198,7 +198,7 @@ namespace Hotshot.Claimants
                 }
                 arm.BendToward(ElbowDirection(i, onGround), dt);
                 _touching[i] = false;
-                if (_motor.IsCarrying && _motor.Jobs[i].Kind == JobKind.Carry && _motor.State != ClaimantState.Clinging)
+                if (_motor.IsCarrying && _motor.Jobs[i].Kind == JobKind.Carry && !_motor.IsHolding)
                 {
                     // Off the truck with the cargo: this arm has hold of it, whatever the others are doing.
                     arm.Carry(bodyMoved);
@@ -206,25 +206,21 @@ namespace Hotshot.Claimants
                     arm.Tick(dt);
                     continue;
                 }
-                switch (_motor.State)
+                switch (_motor.Situation)
                 {
-                    case ClaimantState.Leaping:
+                    case ClaimantSituation.Air:
                         arm.Carry(bodyMoved);
-                        _cling.Leap(i, arm, _motor);
+                        if (_motor.Flight.Aimed) _cling.Leap(i, arm, _motor);
+                        else _cling.Tumble(i, arm, _motor, _core.rotation, dt);
                         break;
-                    case ClaimantState.Clinging:
+                    case ClaimantSituation.Holding:
                         arm.Carry(vehicleMoved);
                         DoJob(i, arm, dt);
                         continue;
-                    case ClaimantState.Thrown:
-                    case ClaimantState.JumpingOff:
-                        arm.Carry(bodyMoved);
-                        _cling.Tumble(i, arm, _motor, _core.rotation, dt);
-                        break;
-                    case ClaimantState.Dead:
+                    case ClaimantSituation.Dead:
                         _limp.Move(i, arm, _motor, dt);
                         break;
-                    case ClaimantState.Charging when _motor.Jobs[i].Kind == JobKind.Grab:
+                    case ClaimantSituation.Ground when _motor.Jobs[i].Kind == JobKind.Grab:
                         arm.Carry(bodyMoved);
                         ReachForPrey(i, arm, dt);
                         continue;
@@ -307,7 +303,7 @@ namespace Hotshot.Claimants
         {
             Vector3 shoulder = _shoulders[index];
             float side = Mathf.Abs(shoulder.x) < 0.01f ? -0.4f : Mathf.Sign(shoulder.x);
-            if (_motor.State == ClaimantState.Dead)
+            if (_motor.Situation == ClaimantSituation.Dead)
             {
                 Vector3 flat = Vector3.Cross(Vector3.up, _arms[index].Hand - _arms[index].Root).normalized;
                 return _core.InverseTransformDirection(flat * Mathf.Sign(side));
@@ -322,10 +318,10 @@ namespace Hotshot.Claimants
             float effort = Mathf.Clamp01(speed / 8f);
             Vector3 place = Vector3.zero;   // off the ground, the motor is the middle of the body
             Quaternion tilt = Quaternion.identity;
-            _tumble = _motor.State switch
+            _tumble = _motor.Situation switch
             {
-                ClaimantState.Thrown => _tumble + Mathf.Lerp(520f, 60f, _motor.StateTime / 1.6f) * dt,
-                ClaimantState.Dead => _tumble + 40f * speed * dt,   // rolls as it slides, and stops when it does
+                ClaimantSituation.Air when _motor.Flight.Tumbling => _tumble + Mathf.Lerp(520f, 60f, _motor.SituationTime / 1.6f) * dt,
+                ClaimantSituation.Dead => _tumble + 40f * speed * dt,   // rolls as it slides, and stops when it does
                 _ => 0f,
             };
 
@@ -333,7 +329,7 @@ namespace Hotshot.Claimants
             {
                 float wave = _phase * 2f * Mathf.PI;
                 float bounce = 0.42f * Mathf.Max(-0.45f, Mathf.Sin(wave)) * effort;
-                float crouch = _motor.State == ClaimantState.Gathering ? 0.45f : 0f;
+                float crouch = _motor.IsCrouching ? 0.45f : 0f;
 
                 // The height is a spring, so the body has weight instead of following the wave exactly.
                 float pull = (StandHeight + bounce - crouch - _height) * 190f - _heightVelocity * 19f;
@@ -343,11 +339,11 @@ namespace Hotshot.Claimants
                 place = new Vector3(0f, _height, -0.18f * Mathf.Cos(wave + 0.6f) * effort);
                 tilt = Quaternion.Euler(-24f * Mathf.Cos(wave) * effort, 0f, 0f);
             }
-            else if (_motor.State == ClaimantState.Leaping)
+            else if (_motor.Situation == ClaimantSituation.Air && _motor.Flight.Aimed)
             {
                 tilt = Quaternion.Euler(_motor.LeapProgress < 0.5f ? -28f : 14f, 0f, 0f);   // nose up, then down
             }
-            else if (_motor.State == ClaimantState.Clinging)
+            else if (_motor.IsHolding)
             {
                 // Heaving: the more hands pulling, the harder the whole body works at it.
                 float effortShown = (float)_motor.Jobs.Count(JobKind.Pull, _arms.Length) / _arms.Length;
