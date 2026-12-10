@@ -1780,6 +1780,8 @@ GameObject:
   - component: {fileID: 644902132}
   - component: {fileID: 644902131}
   - component: {fileID: 644902134}
+  - component: {fileID: 644902137}
+  - component: {fileID: 644902136}
   m_Layer: 0
   m_Name: Claimant
   m_TagString: Untagged
@@ -1861,6 +1863,9 @@ MonoBehaviour:
   wariness: 2
   calmSpeed: 24
   desperateSpeed: 34
+  slowedByWounds: 0.4
+  slipDamage: 60
+  calmedByFright: 0.5
   handStrength: 4
   caution: 2
   reactionTime: 0.3
@@ -1877,6 +1882,7 @@ MonoBehaviour:
   holding: 0
   pulling: 0
   slipped: 0
+  fallingBack: 0
 --- !u!114 &644902135
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1904,6 +1910,40 @@ MonoBehaviour:
   AutoObjectParentSync: 1
   SyncOwnerTransformWhenParented: 1
   AllowOwnerToParent: 0
+--- !u!114 &644902136
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 644902130}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ff4f3a86fcafd224aa5f4b2dd738dc2b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.Claimants::Hotshot.Claimants.ClaimantWounds
+  armHealth: 120
+  severCost: 60
+  fearfulness: 4
+  calmDownTime: 7
+  total: 0
+  arms: []
+  fear: 0
+--- !u!114 &644902137
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 644902130}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dbd08f1c9bf41f342bc2c5940d515c1b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.Combat::Hotshot.Combat.Health
+  ShowTopMostFoldoutHeaderGroup: 1
+  maxHealth: 700
+  damagedByPlayers: 1
 --- !u!1 &646681423
 GameObject:
   m_ObjectHideFlags: 0

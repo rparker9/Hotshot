@@ -110,7 +110,8 @@ namespace Hotshot.Characters
 
             // The shooter sees targets slightly in the past, so allow some slack around the hitbox.
             Vector3 closest = hitbox.Collider.ClosestPoint(hit.Point);
-            if (!((closest - hit.Point).sqrMagnitude <= _hitTolerance * _hitTolerance)) return false;
+            float tolerance = _hitTolerance + hitbox.ExtraTolerance;
+            if (!((closest - hit.Point).sqrMagnitude <= tolerance * tolerance)) return false;
 
             // No shooting through walls.
             Vector3 direction = toHit / distance;
@@ -122,6 +123,7 @@ namespace Hotshot.Characters
                 Point = hit.Point,
                 Direction = direction,
                 AttackerClientId = attackerClientId,
+                Hitbox = hitbox,
             };
             return true;
         }

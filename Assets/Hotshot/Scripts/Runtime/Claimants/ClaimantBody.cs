@@ -1,4 +1,5 @@
 using UnityEngine;
+using Hotshot.Combat;
 using Hotshot.Core;
 
 namespace Hotshot.Claimants
@@ -7,6 +8,7 @@ namespace Hotshot.Claimants
     /// Builds the creature (a knot of lumps and some arms) and poses it every frame: the body first, then
     /// the arms, which start from it. Visual only: every machine does this for itself.
     /// </summary>
+    [DefaultExecutionOrder(-10)]   // Awake: the hitboxes have to be there before Health looks for them
     [RequireComponent(typeof(ClaimantMotor))]
     public sealed class ClaimantBody : MonoBehaviour
     {
@@ -45,6 +47,8 @@ namespace Hotshot.Claimants
         private Transform _core;             // the body, above the motor's point on the ground
         private ClaimantArm[] _arms;
         private bool[] _touching;
+        private ClaimantHitbox _hitbox;      // the knot in the middle; the arms have their own
+        private bool _shown;                 // it has been on screen since it spawned
         private Transform[] _lumps;
         private Vector3[] _lumpOffset, _lumpVelocity;
 
@@ -66,10 +70,18 @@ namespace Hotshot.Claimants
 
             BuildArms();
             BuildLumps();
+            _hitbox = new ClaimantHitbox(_core, "Hitbox", 0.45f);
         }
 
         public int ArmCount => armCount;
         public ClaimantArm Arm(int index) => _arms[index];
+        /// <summary>Which arm this hitbox is on. False if it's none of them.</summary>
+        public bool TryFindArm(Hitbox hitbox, out int index)
+        {
+            for (index = 0; index < _arms.Length; index++)
+                if (hitbox != null && hitbox.transform.IsChildOf(_arms[index].transform)) return true;
+            return false;
+        }
         /// <summary>The hand is where its job needs it: gripping the truck, or on the strap or the cargo.</summary>
         public bool IsTouching(int index) => _touching[index];
 
@@ -107,6 +119,7 @@ namespace Hotshot.Claimants
                 arm.transform.localPosition = shoulders[i];
                 Vector3 bend = new((middle ? -0.4f : side) * 0.95f, 0.3f, -0.75f);   // out and back
                 arm.Setup(armLength * (1f + LengthVariation[i] * uneven), bend, material);
+                arm.AddHitboxes();
                 _arms[i] = arm;
             }
             _shoulders = shoulders;
@@ -139,6 +152,14 @@ namespace Hotshot.Claimants
 
         private void LateUpdate()
         {
+            // Only there while it's spawned: not before, and not once it has run off.
+            if (_core.gameObject.activeSelf != _motor.IsSpawned) _core.gameObject.SetActive(_motor.IsSpawned);
+            if (!_motor.IsSpawned)
+            {
+                _shown = false;
+                return;
+            }
+
             float dt = Mathf.Min(Time.deltaTime, 0.05f);   // a long hitch would blow up the springs
             if (dt <= 0f || _motor.Vehicle == null) return;   // the motor reports it
 
@@ -158,6 +179,7 @@ namespace Hotshot.Claimants
             PoseCore(onGround, Mathf.Clamp01(speed / 8f), dt);
             Vector3 bodyMoved = _core.position - _lastCore;
             PoseLumps(dt);
+            _hitbox.Span(_core.TransformPoint(0f, 0.05f, 0.25f), _core.TransformPoint(0f, 0.05f, -0.25f));
 
             // Whoever holds the cargo places it: above the body, swinging with it.
             if (_motor.IsCarrying) _motor.Cargo.PlaceAt(_core.TransformPoint(new Vector3(0f, 0.75f, 0f)), _core.rotation);
@@ -167,6 +189,11 @@ namespace Hotshot.Claimants
             for (int i = 0; i < _arms.Length; i++)
             {
                 ClaimantArm arm = _arms[i];
+                if (_motor.Jobs[i].Kind == JobKind.Severed)
+                {
+                    if (arm.gameObject.activeSelf) Sever(i);
+                    continue;
+                }
                 arm.BendToward(ElbowDirection(i, onGround), dt);
                 _touching[i] = false;
                 switch (_motor.State)
@@ -190,6 +217,17 @@ namespace Hotshot.Claimants
                 arm.Tick(dt);
             }
             _wasOnGround = onGround;
+            _shown = true;
+        }
+
+        /// <summary>The arm comes off. Already gone when we first saw it (joined late): it's just not there.</summary>
+        private void Sever(int index)
+        {
+            ClaimantArm arm = _arms[index];
+            _touching[index] = false;
+            _cling.Release(index);
+            if (_shown) SeveredArm.Drop(arm, _motor.Velocity, material, _motor.GroundLayers);
+            arm.gameObject.SetActive(false);
         }
 
         /// <summary>On the truck: the arm does its job, and notes whether the hand is where the job needs it.</summary>

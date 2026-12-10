@@ -11,6 +11,9 @@ namespace Hotshot.Combat
         public Vector3 Point;
         public Vector3 Direction;
         public ulong AttackerClientId;
+
+        /// <summary>The part that was hit. Null if it wasn't one part in particular.</summary>
+        public Hitbox Hitbox;
     }
 
     /// <summary>

@@ -27,6 +27,18 @@ namespace Hotshot.Claimants
             Begin(_netState.Value);   // joined late: start in whatever it's doing
         }
 
+        public override void OnNetworkDespawn()
+        {
+            if (TryGetComponent(out ClaimantMind mind)) mind.enabled = false;
+        }
+
+        /// <summary>SERVER: it's gone, on every machine. The object stays in the scene, and ClaimantBody hides it.</summary>
+        public void ServerDespawn()
+        {
+            if (!RequireServer()) return;
+            NetworkObject.Despawn(false);   // it was placed in the scene, so it shouldn't be destroyed
+        }
+
         /// <summary>
         /// Change state. The movement calls this on every machine; only the server's counts, and the others
         /// follow it (NetTick).

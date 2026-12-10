@@ -15,6 +15,8 @@ namespace Hotshot.Combat
         public int Index { get; private set; }
         public Collider Collider { get; private set; }
         public float Multiplier => damageMultiplier;
+        /// <summary>the server allows on top of its usual tolerance, for parts that don't move exactly alike on every machine.</summary>
+        public float ExtraTolerance { get; set; }
 
         internal void Bind(Health owner, int index)
         {

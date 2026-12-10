@@ -73,6 +73,7 @@ namespace Hotshot.Claimants
         public ClaimantJobs Jobs { get; private set; }
 
         public CargoLoad Cargo => cargo;
+        public LayerMask GroundLayers => groundLayers;
         public bool IsCarrying => cargo != null && cargo.State == CargoState.Held
                                && Jobs.Count(JobKind.Carry, _body.ArmCount) > 0;
 
@@ -163,7 +164,7 @@ namespace Hotshot.Claimants
                     break;
 
                 case ClaimantState.Clinging:
-                    Jobs = default;   // every hand holds on
+                    Jobs = Jobs.AllHolding(_body.ArmCount);
                     Sway = Vector3.zero;
                     _hang = wasLeaping ? _leapTo : Grips.KeepNear(Place, Clearance, Reach);   // joined late: already there
                     LieAgainst(_hang, 1f);
@@ -171,7 +172,7 @@ namespace Hotshot.Claimants
                     break;
 
                 case ClaimantState.Thrown:
-                    Jobs = default;
+                    Jobs = Jobs.AllHolding(_body.ArmCount);
                     Velocity = Flat(_vehicleVelocity) * 0.86f
                              + Vehicle.TransformDirection(Flat(Here).normalized * 4f)   // away from its middle
                              + Vector3.up * 3.2f;

@@ -15,6 +15,8 @@ namespace Hotshot.Claimants
         private const float RootRadius = 0.14f;
         private const float HandRadius = 0.05f;
         private const int Rings = 13;
+        private const int RingsPerHitbox = 3;      // an arm is curved, so it takes a few straight ones
+        private const float HitboxRadius = 0.17f;  // a bit kinder than the arm looks
 
         private readonly Vector3[] _points = new Vector3[Rings];
         private readonly float[] _radii = new float[Rings];
@@ -24,6 +26,7 @@ namespace Hotshot.Claimants
         private Vector3 _goal;
         private float _rate;
         private bool _reaching;
+        private ClaimantHitbox[] _hitboxes = new ClaimantHitbox[0];
 
         public float Length { get; private set; } = 1f;
         public Vector3 Root => transform.position;
@@ -48,6 +51,14 @@ namespace Hotshot.Claimants
             _bend = bend;
             GetComponent<MeshRenderer>().sharedMaterial = material;
             Hand = Root + Vector3.down * (length * 0.5f);
+        }
+
+        /// <summary>Let bullets hit it.</summary>
+        public void AddHitboxes()
+        {
+            _hitboxes = new ClaimantHitbox[(Rings - 1) / RingsPerHitbox];
+            for (int i = 0; i < _hitboxes.Length; i++)
+                _hitboxes[i] = new ClaimantHitbox(transform, $"Hitbox {i + 1}", HitboxRadius);
         }
 
         /// <summary>Put the hand exactly here.</summary>
@@ -116,6 +127,10 @@ namespace Hotshot.Claimants
                 _radii[i] = Mathf.Lerp(RootRadius, HandRadius, t) + knuckle;
             }
             _tube.Set(_points, _radii);
+
+            for (int i = 0; i < _hitboxes.Length; i++)
+                _hitboxes[i].Span(transform.TransformPoint(_points[i * RingsPerHitbox]),
+                                  transform.TransformPoint(_points[(i + 1) * RingsPerHitbox]));
         }
 
         private void OnDrawGizmos()

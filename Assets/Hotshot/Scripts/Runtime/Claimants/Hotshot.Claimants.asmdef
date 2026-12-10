@@ -2,9 +2,10 @@
     "name": "Hotshot.Claimants",
     "rootNamespace": "",
     "references": [
+        "GUID:1491147abca9d7d4bb7105af628b223e",
         "GUID:5fc091946a2dd47499e57b04d9192b07",
         "GUID:14255aaaeef7ac34585053a45b817ab2",
-        "GUID:1491147abca9d7d4bb7105af628b223e"
+        "GUID:dd66cd4dca434de49aec3f1029f01a08"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
