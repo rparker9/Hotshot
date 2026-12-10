@@ -1943,6 +1943,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Hotshot.Claimants::Hotshot.Claimants.ClaimantWounds
   armHealth: 200
   severCost: 60
+  fleeBelow: 0.25
   fearfulness: 4
   calmDownTime: 7
   total: 0
