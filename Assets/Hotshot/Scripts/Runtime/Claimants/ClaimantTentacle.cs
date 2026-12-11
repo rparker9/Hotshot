@@ -1,0 +1,158 @@
+using UnityEngine;
+
+namespace Hotshot.Claimants
+{
+    /// <summary>
+    /// One tentacle of a ClaimantMass: what it's holding (or reaching for), and how it looks: a soft chain from its root
+    /// on the knot to its tip, drawn as a tapering tube. ClaimantMass decides everything; this only keeps the state
+    /// and moves the chain.
+    /// </summary>
+    public sealed class ClaimantTentacle
+    {
+        public const int Nodes = 12;
+
+        public enum State { Free, Reaching, Holding }
+
+        // ---- What it is (fixed when built) ----
+        public readonly Vector3 Root;     // which way it grows from the knot (world axes; the knot doesn't turn)
+        public readonly float Length;     // m
+        public readonly float Width;      // m, at the root
+        public readonly float Phase;      // where its ripple starts
+        private readonly Vector3 _bend;   // which way it ripples (with the other way at right angles)
+
+        // ---- What it's doing ----
+        public State Now = State.Free;
+        public Collider Collider;         // what it holds or is reaching for
+        public Vector3 Local;             // the hold, in the collider's space
+        public Vector3 LocalNormal;
+        public Vector3 From;              // where the tip set off from, relative to the knot
+        public float Start, Duration;     // reaching: Time.time it set off, and how long it takes
+        public float Cool;                // s before it reaches again
+        public float Rope;                // holding: how long its rope is now (m, from the knot)
+
+        public ClaimantTentacle(Vector3 root, float length, float width, Transform parent, Material material)
+        {
+            Root = root.normalized;
+            Length = length;
+            Width = width;
+            Phase = Random.Range(0f, 7f);
+            _bend = Vector3.Cross(Root, Mathf.Abs(Root.y) < 0.9f ? Vector3.up : Vector3.right).normalized;
+
+            var view = new GameObject("Tentacle");
+            view.transform.SetParent(parent, false);
+            _tube = new TubeMesh(Nodes);
+            view.AddComponent<MeshFilter>().sharedMesh = _tube.Mesh;
+            view.AddComponent<MeshRenderer>().sharedMaterial = material;
+            _view = view.transform;
+        }
+
+        /// <summary>The hold (world). Only while reaching or holding.</summary>
+        public Vector3 Hold => Collider.transform.TransformPoint(Local);
+        public Vector3 HoldNormal => Collider.transform.TransformDirection(LocalNormal).normalized;
+        /// <summary>How fast the hold is moving (world): a vehicle's point velocity, or nothing for the ground.</summary>
+        public Vector3 HoldVelocity
+        {
+            get
+            {
+                Rigidbody body = Collider.attachedRigidbody;
+                return body != null ? body.GetPointVelocity(Hold) : Vector3.zero;
+            }
+        }
+        /// <summary>Whatever it was holding is still there to hold.</summary>
+        public bool HoldIsThere => Collider != null && Collider.enabled && Collider.gameObject.activeInHierarchy;
+
+        public void LetGo(float cool)
+        {
+            Now = State.Free;
+            Cool = cool;
+        }
+
+        public void Destroy()
+        {
+            if (_view != null) Object.Destroy(_view.gameObject);
+            if (_tube != null) Object.Destroy(_tube.Mesh);
+        }
+
+        // ============================================================
+        // LOOKS
+        // ============================================================
+
+        private readonly Vector3[] _nodes = new Vector3[Nodes], _previous = new Vector3[Nodes];
+        private readonly Vector3[] _points = new Vector3[Nodes];
+        private readonly float[] _radii = new float[Nodes];
+        private readonly TubeMesh _tube;
+        private readonly Transform _view;
+        private bool _placed;
+
+        /// <summary>The tip, as drawn (world).</summary>
+        public Vector3 Tip => _nodes[Nodes - 1];
+
+        /// <summary>
+        /// Every frame: the chain. Pinned at its root; at its tip too while it holds or reaches. Free, it ripples and
+        /// floats out from the knot, trailing as the knot moves. Holding, it draws taut and short, and thickens.
+        /// </summary>
+        /// <param name="root">Where it grows from (world).</param>
+        /// <param name="tip">Where its tip has to be, or null if it's free.</param>
+        /// <param name="knotVelocity">How fast the knot is moving (world).</param>
+        public void Draw(Vector3 root, Vector3? tip, Vector3 knotVelocity, float dt)
+        {
+            if (!_placed)
+            {
+                for (int i = 0; i < Nodes; i++) _nodes[i] = _previous[i] = root + Root * (Length * i / (Nodes - 1));
+                _placed = true;
+            }
+
+            float span = tip.HasValue ? Vector3.Distance(root, tip.Value) : Length;
+            bool taut = Now == State.Holding;
+            float segment = (taut ? Mathf.Min(Length, span * 1.03f) : Length) / (Nodes - 1);
+            float squeeze = taut ? Mathf.Min(1.6f, Mathf.Sqrt(Length / Mathf.Max(0.3f, span))) : 1f;
+            float time = Time.time;
+
+            // Soft chain: carried on, a little gravity, and always a ripple running down it (smaller while it holds).
+            for (int i = 1; i < Nodes; i++)
+            {
+                Vector3 node = _nodes[i];
+                Vector3 velocity = (node - _previous[i]) * 0.9f;
+                _previous[i] = node;
+                node += velocity + Physics.gravity * (dt * dt * 0.3f);
+
+                float k = i / (Nodes - 1f);
+                Vector3 along = (node - _nodes[i - 1]).normalized;
+                Vector3 a = Vector3.Cross(along, _bend).normalized, b = Vector3.Cross(along, a);
+                float amp = (Now == State.Free ? 0.022f : 0.006f) * k;
+                float wave = time * 7f - i * 0.9f + Phase;
+                _nodes[i] = node + a * (Mathf.Sin(wave) * amp) + b * (Mathf.Cos(wave * 0.8f) * amp * 0.6f);
+            }
+
+            if (!tip.HasValue)
+            {
+                // Nothing to hold: it floats out from the knot, trailing behind its motion.
+                Vector3 rest = root + Root * (0.55f * Length) - knotVelocity * 0.03f;
+                _nodes[Nodes - 1] += (rest - _nodes[Nodes - 1]) * 0.12f;
+            }
+
+            for (int pass = 0; pass < 8; pass++)
+            {
+                _nodes[0] = root;
+                if (tip.HasValue) _nodes[Nodes - 1] = tip.Value;
+                for (int i = 0; i < Nodes - 1; i++)
+                {
+                    Vector3 delta = _nodes[i + 1] - _nodes[i];
+                    float distance = delta.magnitude;
+                    if (distance < 1e-6f) continue;
+                    Vector3 fix = delta * ((distance - segment) / distance * 0.5f);
+                    if (i > 0) _nodes[i] += fix;
+                    if (!(tip.HasValue && i + 1 == Nodes - 1)) _nodes[i + 1] -= fix;
+                }
+            }
+
+            for (int i = 0; i < Nodes; i++)
+            {
+                float k = i / (Nodes - 1f);
+                _points[i] = _view.InverseTransformPoint(_nodes[i]);
+                _radii[i] = Width * squeeze * (1f - 0.85f * k);
+            }
+            _tube.Set(_points, _radii);
+        }
+    }
+}

@@ -1,0 +1,94 @@
+using UnityEngine;
+
+namespace Hotshot.Claimants
+{
+    /// <summary>
+    /// Looks: the knot is a few lumps, each on its own spring so it squashes and trails; each tentacle is a soft chain
+    /// (ClaimantTentacle). A reaching tentacle cocks back toward the knot, then strikes at its hold in an arc off the
+    /// surface. Drawn from the interpolated knot every frame.
+    /// </summary>
+    public sealed partial class ClaimantMass
+    {
+        // Where each lump sits on the knot, and how big (x, y, z, radius), as a share of the knot's radius.
+        private static readonly Vector4[] Lumps =
+        {
+            new(0f, 0f, 0f, 0.95f), new(0.5f, 0.38f, 0.1f, 0.62f), new(-0.53f, 0.22f, -0.2f, 0.65f),
+            new(0.34f, -0.44f, -0.3f, 0.56f), new(-0.28f, -0.5f, 0.35f, 0.56f), new(0.05f, 0.65f, -0.35f, 0.5f),
+        };
+
+        private Transform _looks;
+        private Transform[] _lumps;
+        private Vector3[] _lumpOffset, _lumpVelocity;
+        private Vector3 _lastKnot, _lastKnotVelocity;
+
+        private void BuildLooks()
+        {
+            _looks = new GameObject("Looks").transform;
+            _looks.SetParent(transform, false);
+
+            _lumps = new Transform[Lumps.Length];
+            _lumpOffset = new Vector3[Lumps.Length];
+            _lumpVelocity = new Vector3[Lumps.Length];
+            for (int i = 0; i < Lumps.Length; i++)
+            {
+                GameObject lump = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                lump.name = $"Lump {i + 1}";
+                Collider c = lump.GetComponent<Collider>();
+                c.enabled = false;
+                Destroy(c);
+                if (material != null) lump.GetComponent<MeshRenderer>().sharedMaterial = material;
+                lump.transform.SetParent(_looks, false);
+                lump.transform.localScale = Vector3.one * (Lumps[i].w * radius * 2f);
+                _lumps[i] = lump.transform;
+            }
+            _lastKnot = transform.position;
+        }
+
+        private void LateUpdate()
+        {
+            if (!_built) return;
+            float dt = Mathf.Min(Time.deltaTime, 0.05f);
+            if (dt <= 0f) return;
+
+            Vector3 knot = transform.position;   // interpolated
+            Vector3 velocity = (knot - _lastKnot) / dt;
+            Vector3 push = Vector3.ClampMagnitude((velocity - _lastKnotVelocity) / dt, 60f);
+            _lastKnot = knot;
+            _lastKnotVelocity = velocity;
+
+            // Each lump on its own spring.
+            float stiffness = Mathf.Lerp(240f, 50f, looseness), damping = Mathf.Lerp(14f, 7f, looseness);
+            for (int i = 0; i < _lumps.Length; i++)
+            {
+                Vector3 shove = -_lumpOffset[i] * stiffness - _lumpVelocity[i] * damping - push * ((0.5f + Lumps[i].w) * looseness * 0.5f);
+                _lumpVelocity[i] += shove * dt;
+                _lumpOffset[i] = Vector3.ClampMagnitude(_lumpOffset[i] + _lumpVelocity[i] * dt, radius * 0.5f);
+                _lumps[i].localPosition = (Vector3)Lumps[i] * radius + _lumpOffset[i];
+            }
+
+            float now = Time.time;
+            foreach (ClaimantTentacle tentacle in _tentacles)
+            {
+                Vector3 root = RootOf(tentacle, knot);
+                Vector3? tip = tentacle.Now switch
+                {
+                    ClaimantTentacle.State.Holding when tentacle.HoldIsThere => tentacle.Hold,
+                    ClaimantTentacle.State.Reaching when tentacle.HoldIsThere => Strike(tentacle, root, knot, now),
+                    _ => null,
+                };
+                tentacle.Draw(root, tip, velocity, dt);
+            }
+        }
+
+        /// <summary>Where a reaching tip is now: cocked back toward the knot first, then an arc onto its hold.</summary>
+        private static Vector3 Strike(ClaimantTentacle tentacle, Vector3 root, Vector3 knot, float now)
+        {
+            float s = Mathf.Clamp01((now - tentacle.Start) / tentacle.Duration);
+            Vector3 from = knot + tentacle.From;
+            Vector3 cocked = root + (from - root) * 0.55f;
+            if (s < 0.22f) return Vector3.Lerp(from, cocked, s / 0.22f);
+            float u = (s - 0.22f) / 0.78f, e = u * u * (3f - 2f * u);
+            return Vector3.Lerp(cocked, tentacle.Hold, e) + tentacle.HoldNormal * (Mathf.Sin(Mathf.PI * u) * 0.35f);
+        }
+    }
+}
