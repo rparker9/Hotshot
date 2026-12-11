@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Hotshot.Claimants::Hotshot.Claimants.ClaimantProfile
   build:
     material: {fileID: 2100000, guid: d8e33f5dbf120f9409dacf8ccfc85b2d, type: 2}
-    arms: 6
+    arms: 7
     armLength: 2.5
     uneven: 0.1
     cadence: 2.5
@@ -69,7 +69,7 @@ MonoBehaviour:
     throwUp: 7
     throwOut: 6
   toughness:
-    armHealth: 20
+    armHealth: 120
     severCost: 60
     slipDamage: 60
     fleeBelow: 0.25
