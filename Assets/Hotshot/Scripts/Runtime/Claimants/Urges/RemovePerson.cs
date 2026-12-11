@@ -69,7 +69,7 @@ namespace Hotshot.Claimants
             }
 
             if (Me.Motor.IsHolding) ClimbToThem();
-            else if (_after.OnTruck) Me.Routes.GetAboard(dt, _after);
+            else if (_after.OnTruck) Me.Routes.GetAboard(_after);
             else if (Me.Motor.OnGround) Me.Routes.RunUpTo(_after.Here);
             Grab(dt);
         }

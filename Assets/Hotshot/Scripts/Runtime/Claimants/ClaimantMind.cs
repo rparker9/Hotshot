@@ -21,6 +21,7 @@ namespace Hotshot.Claimants
     {
         private const float Stubbornness = 0.1f;   // how much more it wants what it's already doing, so it doesn't dither
         private const float LeftBehind = 12f;      // m from the middle of the truck: it's getting away
+        private const float MissedGrab = 0.5f;     // s: held on for less than this, it never really got on
 
         [SerializeField] private ClaimantFeelings feelings = new();
 
@@ -89,6 +90,7 @@ namespace Hotshot.Claimants
             Wounds.ArmHurt += Hands.Hurt;
             Wounds.ArmLost += Hands.Lost;
             Motor.HandTorn += Hands.Torn;
+            Motor.LostHold += OnLostHold;
         }
 
         private void OnDisable()
@@ -98,6 +100,7 @@ namespace Hotshot.Claimants
             Wounds.ArmHurt -= Hands.Hurt;
             Wounds.ArmLost -= Hands.Lost;
             Motor.HandTorn -= Hands.Torn;
+            Motor.LostHold -= OnLostHold;
         }
 
         private void Update()
@@ -113,7 +116,7 @@ namespace Hotshot.Claimants
             // What has happened.
             if (Motor.IsHolding && !_wasHolding) Landed();
             _wasHolding = Motor.IsHolding;
-            if (!Hands.HoldOn(dt)) ThrownOff();
+            if (!Hands.HoldOn(dt)) Motor.ServerLoseHold();   // too tired to hold on: thrown clear (OnLostHold)
 
             // How it feels about it.
             feelings.Tick(gettingAway: Motor.OnGround && Distance > LeftBehind, dt);
@@ -175,14 +178,17 @@ namespace Hotshot.Claimants
             _nextThought = 0f;
         }
 
-        /// <summary>Nothing is holding any more. Whatever it has in its other hands goes with it.</summary>
-        private void ThrownOff()
+        /// <summary>
+        /// Nothing is holding any more: torn off, shaken off or too tired. Whatever it has in its other hands goes with it.
+        /// A hand that caught the truck for a moment and lost it isn't being thrown off: it never really got on.
+        /// </summary>
+        private void OnLostHold(float heldFor)
         {
+            if (heldFor < MissedGrab) return;
             feelings.Failed();
             Temper.ThrownOff();
             Hands.LearnFromFall();
             Routes.RememberThisSpot();
-            Motor.ServerLoseHold();
 
             // That didn't work: whatever it was after has to win it over again.
             Current?.End();

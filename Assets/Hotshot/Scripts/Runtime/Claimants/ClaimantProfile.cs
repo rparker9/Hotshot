@@ -77,8 +77,10 @@ namespace Hotshot.Claimants
             [Range(0f, 2f)] public float dampingRatio = 0.9f;
             [Tooltip("How close its hands reel its body in to what they hold (from the middle of its body).")]
             [Unit("m")][Min(0f)] public float restLength = 0.9f;
-            [Tooltip("How fast its hands reel it in. Only as hard as the other hands allow.")]
-            [Unit("m/s")][Min(0f)] public float reelSpeed = 1.5f;
+            [Tooltip("How fast its hands reel it in, and haul it up off the ground. Only as hard as the other hands allow.")]
+            [Unit("m/s")][Min(0f)] public float reelSpeed = 3f;
+            [Tooltip("Holding the vehicle with its body still down by the ground, how hard its other arms push it up off it.")]
+            [Unit("m/s²")][Min(0f)] public float pushOff = 10f;
             [Tooltip("Hand speed reaching for a new hold, calmly.")]
             [Unit("m/s")][Min(0.5f)] public float handSpeed = 6f;
             [Tooltip("Hand speed with fewer than two hands holding.")]
@@ -123,12 +125,6 @@ namespace Hotshot.Claimants
             [Unit("s")][Min(0.1f)] public float calmDownTime = 7f;
             [Tooltip("How much hunger a full fright takes away.")]
             [Range(0f, 1f)] public float calmedByFright = 0.5f;
-            [Tooltip("At its opening, it waits for the truck to be steady for this long before it leaps. Hunger cuts this short, down to nothing.")]
-            [Unit("s")][Min(0f)] public float steadyTime = 2f;
-            [Tooltip("The ride is steady while the truck is speeding up, braking and turning less hard than this. Hunger raises it.")]
-            [Unit("m/s²")][Min(0f)] public float steadyLoad = 4f;
-            [Tooltip("How much longer it waits near where it was last thrown off. 2 = three times as long.")]
-            [Min(0f)] public float wariness = 2f;
         }
 
         [Serializable]

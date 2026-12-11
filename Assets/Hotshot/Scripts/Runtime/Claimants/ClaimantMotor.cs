@@ -15,12 +15,13 @@ namespace Hotshot.Claimants
     /// people), simulated on the server and moved only by forces:
     ///
     ///   Ground:  it drives itself toward its place, up to its running speed, held at standing height above the ground.
-    ///            Crouched long enough beside the vehicle, it leaps: one push toward where the vehicle will be.
-    ///   Air:     it falls. Leaping at the vehicle, its Hold hands grab whatever part of it they touch (ClaimantHolds).
-    ///            Tumbling, it can't grab until it has got itself together.
-    ///   Holding: only its hands hold it, pulling it toward where it wants to be. Wanting to be anywhere else, it jumps off.
+    ///   Air:     it falls. Tumbling, it can't grab anything until it has got itself together.
+    ///   Holding: any hand has hold of the vehicle. Its hands pull it toward where it wants to be; near the ground, its
+    ///            other arms push it up off it. Wanting to be anywhere else, it jumps off.
     ///   Dead:    it lets go of everything and lies where it falls.
-    /// A vehicle hitting it hard on the ground sends it tumbling.
+    /// There's no leap. Wanting to be aboard only lets its Hold hands grab the vehicle, from wherever it is (ClaimantHolds):
+    /// running alongside, in the air, already on it. A hand that catches hauls it in; several at once haul it up and on.
+    /// Too fast for it, and the hand is torn off. A vehicle hitting it hard on the ground or in the air sends it tumbling.
     ///
     /// This object is always the middle of its body. ClaimantBody poses the rest, turned to Facing.
     /// FixedUpdate is the physics; Update is what every machine works out for itself (where it is on the vehicle,
@@ -36,11 +37,7 @@ namespace Hotshot.Claimants
         private const float TeleportDistance = 5f;   // the vehicle moved further than this in a frame: placed, not driven
         private const float GrabDistance = 1.5f;     // m from someone on foot it stops to grab them
         private const float CatchUp = 1.6f;          // per second: how eagerly it closes the last few metres to its place
-        private const float GatherTime = 0.3f;
-        private const float LeapTime = 0.6f;         // s from leaving the ground to reaching the vehicle
         private const float TumbleTime = 1.6f;
-        private const float LeapRange = 3.2f;        // m, flat, from where it would land
-        private const float LandingHeight = 1.7f;    // m: it aims for the vehicle's nearest point to here
         private const float Clearance = 0.55f;       // m its body keeps from the vehicle's surface...
         private const float Reach = 0.9f;            // ...and the furthest it hangs from it
         private const float ArriveDistance = 0.8f;   // m from its place on the vehicle: there
@@ -48,6 +45,8 @@ namespace Hotshot.Claimants
         private const float StandDamping = 0.8f;     // ...and how little it bounces
         private const float GroundProbe = 0.6f;      // m below standing height the ground still counts as under it
         private const float FallDelay = 0.2f;        // s with no ground under it before it's falling
+        private const float Touchdown = 0.15f;       // m above standing height: down on the ground again
+        private const float PushReach = 0.6f;        // m above standing height its other arms can still push off the ground
         private const string PhysicsLayer = "Ragdoll";
 
         [Tooltip("What kind of claimant it is.")]
@@ -61,11 +60,9 @@ namespace Hotshot.Claimants
         private Vector3 _vehicleVelocity;
         private Matrix4x4 _vehicleBefore;           // the vehicle, last frame
         private Vector3 _rideVelocity, _jolt;       // how fast the vehicle moves where the body is, and how that just changed
-        private Vector3 _leapTo;                    // in the vehicle's space
         private Vector3 _outward = Vector3.right;   // away from the surface it's on, in the vehicle's space
         private Vector3 _along = Vector3.forward;   // the way its body lies along that surface, level, in the vehicle's space
         private Vector3 _load;
-        private float _crouched;                    // s
         private ClaimantBody _body;
         private ClaimantGrips _grips;
 
@@ -91,6 +88,8 @@ namespace Hotshot.Claimants
 
         /// <summary>SERVER: a hand was torn off its hold (the arm, 0-based).</summary>
         public event Action<int> HandTorn;
+        /// <summary>SERVER: it was holding on and now nothing is (not by choice): how long it had held on (s).</summary>
+        public event Action<float> LostHold;
 
         public ClaimantSituation Situation { get; private set; }
         /// <summary>Seconds in this situation.</summary>
@@ -100,11 +99,8 @@ namespace Hotshot.Claimants
 
         /// <summary>Where it wants to be. The server decides (ClaimantMind).</summary>
         public ClaimantGoal Goal { get; private set; } = ClaimantGoal.Beside(new Vector3(3.1f, 0f, -1.4f));
-        /// <summary>Gathering itself to leap.</summary>
-        public bool IsCrouching => OnGround && Goal.Kind == GoalKind.Aboard;
         /// <summary>How it got into the air, while it's there.</summary>
         public ClaimantFlight Flight { get; private set; }
-        public float LeapProgress => Mathf.Clamp01(SituationTime / LeapTime);
         /// <summary>How fast its body is moving (world). On the others, played back from the server.</summary>
         public Vector3 Velocity { get; private set; }
         /// <summary>Which way its body faces (ClaimantBody turns to this).</summary>
@@ -246,13 +242,12 @@ namespace Hotshot.Claimants
             FeelRide(dt);
 
             SituationTime += dt;
-            _crouched = IsCrouching ? _crouched + dt : 0f;
             if (IsHolding) LieAgainst(Here, 1f - Mathf.Exp(-8f * dt));
             Face(dt);
             NetTick();
         }
 
-        /// <summary>Running: the way it runs, or standing, at what it's after. On or leaping at the vehicle: lying along it.</summary>
+        /// <summary>Running: the way it runs, or standing, at what it's after. On the vehicle: lying along it.</summary>
         private void Face(float dt)
         {
             Quaternion wanted = _facing;
@@ -263,7 +258,6 @@ namespace Hotshot.Claimants
                     if (facing.sqrMagnitude > 0.01f) wanted = Quaternion.LookRotation(facing, Vector3.up);
                     break;
                 case ClaimantSituation.Holding:
-                case ClaimantSituation.Air when Flight.Aimed:
                     wanted = Vehicle.rotation * Lie;
                     break;
             }
@@ -280,14 +274,10 @@ namespace Hotshot.Claimants
 
             switch (situation)
             {
-                case ClaimantSituation.Air when Flight.Aimed:
-                    _leapTo = OnVehicle(Goal.Place);
-                    _along = Flat(Vehicle.InverseTransformDirection(_facing * Vector3.forward));
-                    LieAgainst(_leapTo, 1f);
-                    return;   // the arms keep the jobs they have
-
                 case ClaimantSituation.Holding:
+                    _along = Flat(Vehicle.InverseTransformDirection(_facing * Vector3.forward));
                     LieAgainst(Here, 1f);
+                    if (before is ClaimantSituation.Ground or ClaimantSituation.Air) return;   // the arms keep their jobs
                     break;
 
                 case ClaimantSituation.Dead:
@@ -307,13 +297,25 @@ namespace Hotshot.Claimants
             Goal = goal;
         }
 
-        /// <summary>SERVER: nothing is holding it any more (ClaimantMind decides). Still half on, it's thrown clear.</summary>
+        /// <summary>SERVER: its hands are too tired to hold on (ClaimantMind decides). Still half on, it's thrown clear.</summary>
         public void ServerLoseHold()
         {
             if (!RequireServer() || !IsHolding) return;
+            float heldFor = SituationTime;
             Goal = ClaimantGoal.Beside(Flat(Here));   // it'll have to think again
-            if (_holds.Count > 0) Fling(ThrownPush);
+            Fling(ThrownPush);
             Launch(new ClaimantFlight { Push = ThrownPush, Tumbling = true });
+            LostHold?.Invoke(heldFor);
+        }
+
+        /// <summary>SERVER: the last hand let go or was torn off. Down near the ground it's on its feet, else falling.</summary>
+        private void LoseHold(Vector3 body)
+        {
+            float heldFor = SituationTime;
+            Goal = ClaimantGoal.Beside(Flat(Here));   // it'll have to think again
+            if (_grounded && body.y - _floor <= BodyHeight + Touchdown) Decide(ClaimantSituation.Ground);
+            else Launch(new ClaimantFlight());
+            LostHold?.Invoke(heldFor);
         }
 
         /// <summary>SERVER: dead. It goes limp where it is, and stays.</summary>
@@ -334,8 +336,9 @@ namespace Hotshot.Claimants
             bool server = IsServer;
             Vector3 body = server ? _rb.position : transform.position;
 
-            bool handsOn = Situation == ClaimantSituation.Holding ||
-                           (Situation == ClaimantSituation.Air && Goal.Kind == GoalKind.Aboard && !Flight.Tumbling);
+            // Wanting to be aboard lets its Hold hands grab the vehicle, from wherever it is. Not tumbling, not dead.
+            bool handsOn = Situation != ClaimantSituation.Dead && !(Situation == ClaimantSituation.Air && Flight.Tumbling) &&
+                           (Goal.Kind == GoalKind.Aboard || Situation == ClaimantSituation.Holding);
             _holds.Step(dt, body, server ? _rb : null, _vehicleBody, handsOn, Vehicle.TransformPoint(Goal.Place),
                         server ? HandTorn : null);
             if (!server) return;
@@ -346,20 +349,21 @@ namespace Hotshot.Claimants
             switch (Situation)
             {
                 case ClaimantSituation.Ground:
-                    Run(dt);
-                    if (_crouched >= GatherTime && CanLeap) LeapAboard();
+                    if (_holds.Count > 0) Decide(ClaimantSituation.Holding);   // a hand caught the vehicle
                     else if (_ungrounded > FallDelay) Launch(new ClaimantFlight());   // off an edge, or knocked flying
+                    else Run(dt);
                     break;
 
                 case ClaimantSituation.Air:
                     if (_holds.Count > 0) Decide(ClaimantSituation.Holding);
-                    else if (_grounded && _rb.linearVelocity.y <= 0.5f && SituationTime > 0.15f &&
-                             (!Flight.Tumbling || SituationTime >= TumbleTime))
+                    else if (IsDown(body) && (!Flight.Tumbling || SituationTime >= TumbleTime))
                         Decide(ClaimantSituation.Ground);
                     break;
 
                 case ClaimantSituation.Holding:
                     if (Goal.Kind != GoalKind.Aboard) JumpOff();
+                    else if (_holds.Count == 0) LoseHold(body);
+                    else PushOff(body);
                     break;
             }
         }
@@ -426,6 +430,19 @@ namespace Hotshot.Claimants
             _rb.AddForce(accel, ForceMode.Acceleration);
         }
 
+        /// <summary>
+        /// SERVER: holding the vehicle with its body still down by the ground, its other arms push it up and toward its
+        /// hands, so it's hauled up instead of dragged along the road.
+        /// </summary>
+        private void PushOff(Vector3 body)
+        {
+            if (!_grounded || body.y - _floor > BodyHeight + PushReach) return;
+            float omega = 2f * Mathf.PI * StandFrequency;
+            float stand = (_floor + BodyHeight - body.y) * omega * omega - _rb.linearVelocity.y * 2f * StandDamping * omega;
+            float up = Mathf.Max(0f, stand - Physics.gravity.y) + Profile.physical.pushOff;
+            _rb.AddForce(Vector3.up * Mathf.Min(up, 60f), ForceMode.Acceleration);
+        }
+
         /// <summary>The ground under the body, within reach of standing on it.</summary>
         private bool FindGround(Vector3 body, out float floor)
         {
@@ -437,6 +454,13 @@ namespace Hotshot.Claimants
             floor = hit.point.y;
             return true;
         }
+
+        /// <summary>
+        /// Down on the ground again: falling, with its body at standing height or lower. Not just ground somewhere below:
+        /// at the top of a leap onto the vehicle the road is within reach too.
+        /// </summary>
+        private bool IsDown(Vector3 body) =>
+            _grounded && _rb.linearVelocity.y <= 0.5f && SituationTime > 0.15f && body.y - _floor <= BodyHeight + Touchdown;
 
         /// <summary>SERVER: how fast it can run.</summary>
         public void ServerSetSpeed(float speed)
@@ -466,25 +490,9 @@ namespace Hotshot.Claimants
         /// <summary>The nearest spot to a point where its body fits on the outside of the vehicle (the vehicle's space).</summary>
         public Vector3 OnVehicle(Vector3 point) => Grips.KeepNear(point, Clearance, Reach);
 
-        /// <summary>Near enough to the vehicle to leap onto it from where it is.</summary>
-        public bool CanLeap => OnGround && Flat(Landing - Here).magnitude < LeapRange;
-
-        /// <summary>The nearest part of the vehicle to where it is now (the vehicle's space).</summary>
-        public Vector3 Landing => Grips.KeepNear(new Vector3(Here.x, LandingHeight, Here.z), Clearance, Clearance + 0.05f);
-
         // ============================================================
         // INTO THE AIR (server)
         // ============================================================
-
-        /// <summary>One push, so it reaches where its landing spot will be by then. Its hands do the rest.</summary>
-        private void LeapAboard()
-        {
-            Vector3 target = Vehicle.TransformPoint(OnVehicle(Goal.Place));
-            Vector3 targetVelocity = _vehicleBody != null ? _vehicleBody.GetPointVelocity(target) : _vehicleVelocity;
-            Vector3 there = target + targetVelocity * LeapTime;
-            _rb.linearVelocity = (there - _rb.position) / LeapTime - Physics.gravity * (0.5f * LeapTime);
-            Launch(new ClaimantFlight { Aimed = true });
-        }
 
         /// <summary>Let go and push off, clear of the side it's on, under control.</summary>
         private void JumpOff()

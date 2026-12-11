@@ -8,8 +8,8 @@ namespace Hotshot.Claimants
 
     /// <summary>
     /// Where it wants to be. The mind only ever says this: the motor works out what that takes from where it is now.
-    /// Wanting to be aboard while it's on the ground makes it leap, and wanting to be anywhere else while it's
-    /// holding on makes it jump off.
+    /// Wanting to be aboard lets its hands grab the vehicle from wherever it is (there's no leap: it's hauled up by them),
+    /// and wanting to be anywhere else while it's holding on makes it jump off.
     /// </summary>
     public struct ClaimantGoal : INetworkSerializable, IEquatable<ClaimantGoal>
     {
@@ -51,19 +51,17 @@ namespace Hotshot.Claimants
     public struct ClaimantFlight : INetworkSerializable, IEquatable<ClaimantFlight>
     {
         public Vector3 Push;     // m/s, on top of the vehicle's own speed
-        public bool Aimed;       // leaping at the vehicle: it goes with it, and lands on it
         public bool Tumbling;    // out of control: it bounces and rolls before it's back on its hands
 
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
         {
             serializer.SerializeValue(ref Push);
-            serializer.SerializeValue(ref Aimed);
             serializer.SerializeValue(ref Tumbling);
         }
 
         public bool Equals(ClaimantFlight other) =>
-            Push == other.Push && Aimed == other.Aimed && Tumbling == other.Tumbling;
+            Push == other.Push && Tumbling == other.Tumbling;
         public override bool Equals(object obj) => obj is ClaimantFlight other && Equals(other);
-        public override int GetHashCode() => HashCode.Combine(Push, Aimed, Tumbling);
+        public override int GetHashCode() => HashCode.Combine(Push, Tumbling);
     }
 }

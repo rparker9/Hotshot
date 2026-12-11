@@ -219,6 +219,9 @@ namespace Hotshot.Claimants
                     case ClaimantSituation.Dead:
                         _limp.Move(i, arm, _motor, dt);
                         break;
+                    case ClaimantSituation.Ground when _motor.Jobs[i].Kind == JobKind.Hold && _motor.Holds.IsBusy(i):
+                        _motor.Holds.Pose(i, arm, dt);   // reaching for the vehicle as it runs alongside
+                        break;
                     case ClaimantSituation.Ground when _motor.Jobs[i].Kind == JobKind.Grab:
                         arm.Carry(bodyMoved);
                         ReachForPrey(i, arm, dt);
@@ -332,20 +335,15 @@ namespace Hotshot.Claimants
             {
                 float wave = _phase * 2f * Mathf.PI;
                 float bounce = 0.42f * Mathf.Max(-0.45f, Mathf.Sin(wave)) * effort;
-                float crouch = _motor.IsCrouching ? 0.45f : 0f;
 
                 // The height is a spring, so the body has weight instead of following the wave exactly.
-                float pull = (StandHeight + bounce - crouch - _height) * 190f - _heightVelocity * 19f;
+                float pull = (StandHeight + bounce - _height) * 190f - _heightVelocity * 19f;
                 _heightVelocity += pull * dt;
                 _height += _heightVelocity * dt;
 
                 // The motor holds the middle of the body at its standing height; this is the bounce around that.
                 place = new Vector3(0f, _height - ClaimantMotor.BodyHeight, -0.18f * Mathf.Cos(wave + 0.6f) * effort);
                 tilt = Quaternion.Euler(-24f * Mathf.Cos(wave) * effort, 0f, 0f);
-            }
-            else if (_motor.Situation == ClaimantSituation.Air && _motor.Flight.Aimed)
-            {
-                tilt = Quaternion.Euler(_motor.LeapProgress < 0.5f ? -28f : 14f, 0f, 0f);   // nose up, then down
             }
             else if (_motor.IsHolding)
             {

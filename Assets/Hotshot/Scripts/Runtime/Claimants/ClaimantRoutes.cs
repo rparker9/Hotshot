@@ -3,8 +3,8 @@ using UnityEngine;
 namespace Hotshot.Claimants
 {
     /// <summary>
-    /// How it gets to things: round the truck without cutting through it, up onto it from an opening when the moment is
-    /// right, and along it to whatever it wants. The urges say what to get to; this says where to go for that now.
+    /// How it gets to things: round the truck without cutting through it, up against it at an opening (its hands do
+    /// the rest), and along it to whatever it wants. The urges say what to get to; this says where to go for that now.
     /// Server only, like the mind.
     /// </summary>
     public sealed class ClaimantRoutes
@@ -20,16 +20,12 @@ namespace Hotshot.Claimants
         private float _stepDistance;               // m out from the truck
         private float _opening;                    // where round the truck it wants to leap from (degrees)
         private float _nextOpening;                // when it looks for another one
+        private const float CloseIn = 0.9f;        // m out from the truck: within its hands' reach
         private Vector3 _soreSpot;                 // in the truck's space
         private float _sore;                       // 1 = just happened, fading to 0
         private bool _looking;                     // it was looking for a way aboard last frame
 
         public ClaimantRoutes(ClaimantMind me) => _me = me;
-
-        /// <summary>How long it has had a good chance to leap (s).</summary>
-        public float Nerve { get; private set; }
-        /// <summary>How long that has to be before it goes (s).</summary>
-        public float Patience { get; private set; }
 
         private ClaimantMotor Motor => _me.Motor;
 
@@ -37,7 +33,7 @@ namespace Hotshot.Claimants
         public void Tick(float dt)
         {
             _sore *= Mathf.Exp(-dt / ForgetTime);
-            if (!_looking) Nerve = _nextOpening = 0f;   // it starts afresh each time
+            if (!_looking) _nextOpening = 0f;   // it starts afresh each time
             if (!Motor.OnGround) _stepDistance = 0f;
             _looking = false;
         }
@@ -105,32 +101,26 @@ namespace Hotshot.Claimants
         // ============================================================
 
         /// <summary>
-        /// Run round to an opening, wait there for a steady moment, and leap at whatever is nearest. After someone, the
-        /// opening is on their side. Hunger makes it wait less, for less, and go less far out of its way.
+        /// Run round to an opening, then in against the truck there: wanting to be aboard lets its hands grab it, and
+        /// whatever they catch hauls it up (ClaimantMotor). After someone, the opening is on their side. Hunger makes it
+        /// go less far out of its way, and close in from further round.
         /// </summary>
-        public void GetAboard(float dt, ClaimantTemper.Person after = null)
+        public void GetAboard(ClaimantTemper.Person after = null)
         {
-            if (!Motor.OnGround) return;
+            if (Motor.IsHolding) return;
             _looking = true;
-            if (Motor.IsCrouching && Motor.CanLeap) return;   // about to leap: no second thoughts
-
-            float hunger = _me.Feelings.Hunger, calm = 1f - hunger;
-            ClaimantProfile.Temperament temperament = _me.Profile.temperament;
+            float hunger = _me.Feelings.Hunger;
 
             if (after != null) _opening = WayRound(after.Here, RunDistance);
-            else if (Time.time >= _nextOpening && Nerve <= 0f)   // no luck here, so try somewhere else
+            else if (Time.time >= _nextOpening)   // no luck here, so try somewhere else
             {
                 _nextOpening = Time.time + Random.Range(8f, 14f);
                 _opening = PickOpening(hunger);
             }
-            bool atOpening = RunRoundTo(_opening, RunDistance) < Mathf.Lerp(15f, after != null ? 60f : 180f, hunger);
 
-            // Rough driving uses up its nerve faster than steady driving builds it, so one bump isn't a fresh start.
-            float tooRough = temperament.steadyLoad / Mathf.Max(calm, 0.01f);
-            bool goodChance = atOpening && Motor.CanLeap && Motor.Load < tooRough;
-            Nerve = Mathf.Max(0f, Nerve + (goodChance ? dt : -4f * dt));
-            Patience = temperament.steadyTime * calm * (1f + temperament.wariness * Soreness(Motor.Here));
-            if (goodChance && Nerve >= Patience) Motor.ServerGo(ClaimantGoal.Aboard(Motor.Landing));
+            float left = Mathf.Abs(Mathf.DeltaAngle(WayRound(Motor.Here, RunDistance), _opening));
+            if (left > Mathf.Lerp(25f, after != null ? 60f : 180f, hunger)) RunRoundTo(_opening, RunDistance);
+            else Motor.ServerGo(ClaimantGoal.Aboard(Motor.OnVehicle(Spot(WayRound(Motor.Here, CloseIn), CloseIn) + Vector3.up * 1.2f)));
         }
 
         /// <summary>

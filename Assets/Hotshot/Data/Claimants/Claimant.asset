@@ -36,7 +36,8 @@ MonoBehaviour:
     frequency: 4
     dampingRatio: 0.9
     restLength: 0.9
-    reelSpeed: 1.5
+    reelSpeed: 3
+    pushOff: 10
     handSpeed: 6
     panicHandSpeed: 16
     lift: 0.35
@@ -56,9 +57,6 @@ MonoBehaviour:
     fearfulness: 4
     calmDownTime: 7
     calmedByFright: 0.5
-    steadyTime: 1
-    steadyLoad: 4
-    wariness: 2
   people:
     annoyingDamage: 150
     tooClose: 2.5

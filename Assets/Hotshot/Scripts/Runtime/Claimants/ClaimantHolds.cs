@@ -4,7 +4,8 @@ using UnityEngine;
 namespace Hotshot.Claimants
 {
     /// <summary>
-    /// The hands that hold it on: every arm whose job is Hold, while it's on the vehicle or leaping at it.
+    /// The hands that hold it on: every arm whose job is Hold, whenever it wants to be on the vehicle (or already is):
+    /// from the ground as it runs alongside, in the air, on it. Catching hold is how it gets on.
     /// Each hand is free, reaching or holding.
     ///
     ///   Free: it looks for a hold. A few rays out from its side of the body, leaning toward where it wants to be;
@@ -61,6 +62,8 @@ namespace Hotshot.Claimants
         public float WorstLoad { get; private set; }
 
         public bool IsHolding(int arm) => arm < _hands.Length && _hands[arm].State == State.Holding;
+        /// <summary>Holding something, or on its way to.</summary>
+        public bool IsBusy(int arm) => arm < _hands.Length && _hands[arm].State != State.Free;
 
         public void ReleaseAll()
         {

@@ -10,6 +10,12 @@ namespace Hotshot.Claimants
 
         public StealCargo(ClaimantMind me) : base(me) { }
 
+        /// <summary>
+        /// A hand starts on a strap as soon as one is within its reach, wherever the body has got to; the others keep
+        /// climbing. Its body can't be parked on an exact spot, and with arms this long it doesn't need to be.
+        /// </summary>
+        public override bool WorksOnTheWay => true;
+
         /// <summary>Always there, stronger with hunger, and hardest to turn away from when it nearly has it.</summary>
         public override float Want()
         {
@@ -23,7 +29,7 @@ namespace Hotshot.Claimants
         {
             if (!Me.Motor.IsHolding)
             {
-                Me.Routes.GetAboard(dt);
+                Me.Routes.GetAboard();
                 return;
             }
 
