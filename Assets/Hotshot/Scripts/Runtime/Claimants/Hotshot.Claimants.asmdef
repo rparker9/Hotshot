@@ -7,7 +7,8 @@
         "GUID:14255aaaeef7ac34585053a45b817ab2",
         "GUID:dd66cd4dca434de49aec3f1029f01a08",
         "GUID:0ee6c94d876263c4e810018f3f014bc0",
-        "GUID:34e45348abb9ea44c946dc793f3ef180"
+        "GUID:34e45348abb9ea44c946dc793f3ef180",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

@@ -35,10 +35,9 @@ namespace Hotshot.Claimants
 
         [Tooltip("What kind of claimant it is.")]
         [SerializeField] private ClaimantProfile profile;
-        [Tooltip("What it wants. It goes after whatever vehicle this is on.")]
-        [SerializeField] private CargoLoad cargo;
-        [Tooltip("Where it takes the cargo, or flees to: an empty object somewhere on the map.")]
-        [SerializeField] private Transform den;
+        // What it's after, and where it goes home to: given by whoever spawns it (ServerSetUp).
+        private CargoLoad cargo;
+        private Transform den;
 
         private ClaimantMass _mass;
         private Rigidbody _vehicleBody;
@@ -105,6 +104,21 @@ namespace Hotshot.Claimants
         // SETUP
         // ============================================================
 
+        /// <summary>
+        /// SERVER, before it spawns: the cargo it's after (it goes after whatever vehicle that's on) and its den (where it
+        /// takes the cargo, or flees to; null: it runs off and stays away).
+        /// </summary>
+        public void ServerSetUp(CargoLoad cargoLoad, Transform home)
+        {
+            if (IsSpawned)
+            {
+                Debug.LogError($"[ClaimantMotor] {name}: ServerSetUp has to come before it spawns.", this);
+                return;
+            }
+            cargo = cargoLoad;
+            den = home;
+        }
+
         private void Awake()
         {
             _mass = GetComponent<ClaimantMass>();
@@ -116,7 +130,7 @@ namespace Hotshot.Claimants
         {
             if (cargo == null)
             {
-                Debug.LogError($"[ClaimantMotor] {name}: no Cargo, so there's nothing for it to go after.", this);
+                Debug.LogError($"[ClaimantMotor] {name}: no Cargo (ServerSetUp before spawning it), so there's nothing for it to go after.", this);
                 return;
             }
             if (Vehicle == null || !Vehicle.TryGetComponent(out _vehicleBody))
@@ -124,7 +138,7 @@ namespace Hotshot.Claimants
                 Debug.LogError($"[ClaimantMotor] {name}: the Cargo's Spot isn't on a vehicle with a Rigidbody.", this);
                 return;
             }
-            if (den == null)
+            if (IsServer && den == null)   // only the server goes anywhere
                 Debug.LogError($"[ClaimantMotor] {name}: no Den, so it has nowhere to take the cargo or flee to.", this);
 
             _bounds = MeasureBounds(Vehicle);
@@ -185,7 +199,7 @@ namespace Hotshot.Claimants
         private void LateUpdate()
         {
             if (_ready && IsSpawned && IsCarrying)
-                cargo.PlaceAt(_mass.transform.position + Vector3.up * (_mass.radius + CarryHeight), Quaternion.identity);
+                cargo.PlaceAt(_mass.transform.position + Vector3.up * (_mass.Radius + CarryHeight), Quaternion.identity);
         }
 
         /// <summary>SERVER: what its body is doing, from the physics.</summary>
@@ -211,7 +225,7 @@ namespace Hotshot.Claimants
         /// <summary>SERVER: where it wants to be and how fast it can go, as the body understands it.</summary>
         private void TellBody()
         {
-            _mass.topSpeed = Mathf.Max(1f, Speed);
+            _mass.TopSpeed = Mathf.Max(1f, Speed);
             switch (Goal.Kind)
             {
                 case GoalKind.Aboard:

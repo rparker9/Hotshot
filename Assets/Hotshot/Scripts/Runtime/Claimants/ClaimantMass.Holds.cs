@@ -38,7 +38,7 @@ namespace Hotshot.Claimants
             float now = Time.time;
 
             Arrived = goalDistance <= Arriving;
-            Grounded = Physics.Raycast(knot, Vector3.down, radius + 0.3f, GroundMask, QueryTriggerInteraction.Ignore);
+            Grounded = Physics.Raycast(knot, Vector3.down, Radius + 0.3f, GroundMask, QueryTriggerInteraction.Ignore);
             if (_dead) return;
 
             // Hands land; count what's holding. Tentacles given other work (or slipped) let go of what they held.
@@ -206,7 +206,7 @@ namespace Hotshot.Claimants
                 {
                     // Out from its side of the knot, leaning toward its goal.
                     Vector3 way = (tentacle.Root * 0.5f + goalWay * 0.6f + Random.onUnitSphere * 0.9f).normalized;
-                    if (!Physics.Raycast(knot, way, out hit, radius + tentacle.Length, _mask, QueryTriggerInteraction.Ignore))
+                    if (!Physics.Raycast(knot, way, out hit, Radius + tentacle.Length, _mask, QueryTriggerInteraction.Ignore))
                         continue;
                     if (Vector3.Dot(hit.normal, -way) < 0.15f) continue;   // only grazed it
                 }

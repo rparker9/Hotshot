@@ -38,7 +38,7 @@ namespace Hotshot.Claimants
                 Destroy(c);
                 if (material != null) lump.GetComponent<MeshRenderer>().sharedMaterial = material;
                 lump.transform.SetParent(_looks, false);
-                lump.transform.localScale = Vector3.one * (Lumps[i].w * radius * 2f);
+                lump.transform.localScale = Vector3.one * (Lumps[i].w * Radius * 2f);
                 _lumps[i] = lump.transform;
             }
             _lastKnot = transform.position;
@@ -62,11 +62,11 @@ namespace Hotshot.Claimants
             {
                 Vector3 shove = -_lumpOffset[i] * stiffness - _lumpVelocity[i] * damping - push * ((0.5f + Lumps[i].w) * looseness * 0.5f);
                 _lumpVelocity[i] += shove * dt;
-                _lumpOffset[i] = Vector3.ClampMagnitude(_lumpOffset[i] + _lumpVelocity[i] * dt, radius * 0.5f);
-                _lumps[i].localPosition = (Vector3)Lumps[i] * radius + _lumpOffset[i];
+                _lumpOffset[i] = Vector3.ClampMagnitude(_lumpOffset[i] + _lumpVelocity[i] * dt, Radius * 0.5f);
+                _lumps[i].localPosition = (Vector3)Lumps[i] * Radius + _lumpOffset[i];
             }
 
-            _hitbox?.Span(knot + Vector3.left * (radius * 0.3f), knot + Vector3.right * (radius * 0.3f));
+            _hitbox?.Span(knot + Vector3.left * (Radius * 0.3f), knot + Vector3.right * (Radius * 0.3f));
 
             float now = Time.time;
             bool dead = _dead || (_motor != null && _motor.Situation == ClaimantSituation.Dead);

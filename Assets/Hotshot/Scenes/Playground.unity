@@ -1768,162 +1768,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1024718829}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &644902130
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 644902133}
-  - component: {fileID: 644902135}
-  - component: {fileID: 644902132}
-  - component: {fileID: 644902131}
-  - component: {fileID: 644902134}
-  - component: {fileID: 644902137}
-  - component: {fileID: 644902136}
-  m_Layer: 0
-  m_Name: Claimant
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &644902131
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 644902130}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 1ec9a6b82a34485a9b4a3b1fd8116671, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Hotshot.Claimants::Hotshot.Claimants.ClaimantMass
-  ShowTopMostFoldoutHeaderGroup: 1
-  mass: 60
-  radius: 0.32
-  count: 8
-  length: 2.8
-  uneven: 0.3
-  thickness: 0.15
-  strength: 2.4
-  reelSpeed: 14
-  topSpeed: 25
-  pump: 0.15
-  handSpeed: 7
-  maxMoving: 3
-  material: {fileID: 2100000, guid: d8e33f5dbf120f9409dacf8ccfc85b2d, type: 2}
-  looseness: 0.5
---- !u!114 &644902132
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 644902130}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d7a6508854161974bbf7fec49c20df79, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Hotshot.Claimants::Hotshot.Claimants.ClaimantMotor
-  ShowTopMostFoldoutHeaderGroup: 1
-  profile: {fileID: 11400000, guid: e47a2d90c1b84e63b5d0f7a926c83d1e, type: 2}
-  cargo: {fileID: 1024718828}
-  den: {fileID: 1514503744}
---- !u!4 &644902133
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 644902130}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -5.28, y: 1.5, z: -6.77923}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &644902134
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 644902130}
-  m_Enabled: 0
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 59aeae60381a17d428e399fd21779b75, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Hotshot.Claimants::Hotshot.Claimants.ClaimantMind
-  feelings:
-    hunger: 0
-    fear: 0
-  wants: 
-  urges: []
-  situation: 0
-  goal: 0
-  lessons: 0
---- !u!114 &644902135
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 644902130}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 3351508140
-  InScenePlacedSourceGlobalObjectIdHash: 0
-  m_InScenePlacedDisabledByDefault: 0
-  DeferredDespawnTick: 0
-  Ownership: 1
-  AlwaysReplicateAsRoot: 0
-  SynchronizeTransform: 1
-  m_InScenePlaced: 1
-  ActiveSceneSynchronization: 0
-  SceneMigrationSynchronization: 0
-  SpawnWithObservers: 1
-  DontDestroyWithOwner: 0
-  AutoObjectParentSync: 1
-  SyncOwnerTransformWhenParented: 1
-  AllowOwnerToParent: 0
---- !u!114 &644902136
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 644902130}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ff4f3a86fcafd224aa5f4b2dd738dc2b, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Hotshot.Claimants::Hotshot.Claimants.ClaimantWounds
-  total: 0
-  arms: []
---- !u!114 &644902137
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 644902130}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: dbd08f1c9bf41f342bc2c5940d515c1b, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Hotshot.Combat::Hotshot.Combat.Health
-  ShowTopMostFoldoutHeaderGroup: 1
-  maxHealth: 700
-  damagedByPlayers: 1
 --- !u!1 &646681423
 GameObject:
   m_ObjectHideFlags: 0
@@ -3674,6 +3518,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1514503744}
+  - component: {fileID: 1514503745}
   m_Layer: 0
   m_Name: ClaimantDen
   m_TagString: Untagged
@@ -3696,6 +3541,18 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1514503745
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1514503743}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f15f8676bde940569a26ea8c25a91036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.Claimants::Hotshot.Claimants.ClaimantDen
 --- !u!1 &1549060711
 GameObject:
   m_ObjectHideFlags: 0
@@ -4188,6 +4045,5 @@ SceneRoots:
   - {fileID: 725360287}
   - {fileID: 1090633151}
   - {fileID: 2130945465}
-  - {fileID: 644902133}
   - {fileID: 1024718829}
   - {fileID: 1514503744}

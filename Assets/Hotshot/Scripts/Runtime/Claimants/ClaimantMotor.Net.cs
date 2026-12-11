@@ -1,5 +1,6 @@
 using Unity.Netcode;
 using UnityEngine;
+using Hotshot.Cargo;
 using Hotshot.Characters;
 
 namespace Hotshot.Claimants
@@ -15,13 +16,19 @@ namespace Hotshot.Claimants
         private readonly NetworkVariable<ulong> _netJobs = new(0ul);
         private readonly NetworkVariable<float> _netSpeed = new(0f);
         private readonly NetworkVariable<NetworkObjectReference> _netPrey = new();
+        private readonly NetworkVariable<NetworkObjectReference> _netCargo = new();
 
         public override void OnNetworkSpawn()
         {
             if (TryGetComponent(out ClaimantMind mind)) mind.enabled = IsServer;   // only the server decides
             else Debug.LogError($"[ClaimantMotor] {name}: no ClaimantMind, so it won't want anything.", this);
 
-            if (IsServer) _netGoal.Value = Goal.Rounded();
+            if (IsServer)
+            {
+                _netGoal.Value = Goal.Rounded();
+                _netCargo.Value = cargo != null ? new NetworkObjectReference(cargo.NetworkObject) : default;
+            }
+            else if (_netCargo.Value.TryGet(out NetworkObject on)) cargo = on.GetComponent<CargoLoad>();   // the others need it to draw
             Goal = _netGoal.Value;
             Situation = _netSituation.Value;   // joined late: whatever it's doing
             Begin();

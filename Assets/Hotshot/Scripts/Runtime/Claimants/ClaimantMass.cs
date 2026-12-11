@@ -17,10 +17,9 @@ namespace Hotshot.Claimants
     /// The knot is a real physics body (a sphere on the Ragdoll layer: it hits the world and vehicles, not people or
     /// bullets). It doesn't turn: only where it is matters.
     ///
-    /// With a ClaimantMotor beside it (the claimant), the mind drives it through the motor: where to be, what each
-    /// tentacle is for (Hold tentacles hold on; Pull, Carry and Grab ones reach for their work), how fast it can go.
-    /// On its own (Prefabs/ClaimantMass, the test keys in Spikes/ClaimantMassTestSpawner) every tentacle holds and it
-    /// wants whatever ServerSetGoal says. Tuning is here for now, to change in the Inspector while it plays.
+    /// The mind drives it through the ClaimantMotor beside it: where to be, what each tentacle is for (Hold tentacles
+    /// hold on; Pull, Carry and Grab ones reach for their work), how fast it can go. All its tuning is in the claimant's
+    /// Profile (build: read when it spawns; tentacles: read as it goes, so it can be changed while it plays).
     /// </summary>
     [DefaultExecutionOrder(-10)]   // Awake: its hitbox has to be there before Health looks for it
     [DisallowMultipleComponent]
@@ -28,37 +27,25 @@ namespace Hotshot.Claimants
     {
         private const string PhysicsLayer = "Ragdoll";
 
-        [Header("Knot (read when built)")]
-        [Unit("kg")][Min(1f)] public float mass = 60f;
-        [Unit("m")][Min(0.05f)] public float radius = 0.32f;
-
-        [Header("Tentacles (read when built)")]
-        [Range(3, 16)] public int count = 10;
-        [Unit("m")][Min(0.5f)] public float length = 2.8f;
-        [Tooltip("How different the tentacles are in length: each is its share either side of Length.")]
-        [Range(0f, 0.6f)] public float uneven = 0.35f;
-        [Tooltip("Thickness at the root.")]
-        [Unit("m")][Min(0.01f)] public float thickness = 0.12f;
-
-        [Header("Pulling")]
-        [Tooltip("How hard one tentacle can pull, as a multiple of the whole creature's weight.")]
-        [Min(0f)] public float strength = 2.4f;
-        [Tooltip("How fast a useful tentacle reels in, on top of keeping up with how fast it's already closing in.")]
-        [Unit("m/s")][Min(0f)] public float reelSpeed = 14f;
-        [Tooltip("It won't reel in faster than this toward a hold: its top speed.")]
-        [Unit("m/s")][Min(1f)] public float topSpeed = 30f;
-        [Tooltip("Stuck, how much its ropes pump (shorter as it sweeps past, longer at the ends of its swing).")]
-        [Range(0f, 0.4f)] public float pump = 0.15f;
-
-        [Header("Reaching")]
-        [Tooltip("How fast a tentacle strikes at a new hold, on top of how fast it's moving past it.")]
-        [Unit("m/s")][Min(0.5f)] public float handSpeed = 14f;
-        [Tooltip("Tentacles reaching at once while it has a steady hold.")]
-        [Range(1, 8)] public int maxMoving = 3;
-
-        [Header("Looks (read when built)")]
-        public Material material;
-        [Range(0f, 1f)] public float looseness = 0.5f;
+        // ---- Tuning: all in the claimant's Profile (build, tentacles) ----
+        private ClaimantProfile.Build Shape => _motor.Profile.build;
+        private ClaimantProfile.Tentacles Pulling => _motor.Profile.tentacles;
+        private float mass => Shape.mass;
+        /// <summary>The knot's radius (m).</summary>
+        public float Radius => Shape.radius;
+        private int count => Mathf.Min(Shape.count, ClaimantJobs.Most);
+        private float length => Shape.length;
+        private float uneven => Shape.uneven;
+        private float thickness => Shape.thickness;
+        private Material material => Shape.material;
+        private float looseness => Shape.looseness;
+        private float strength => Pulling.strength;
+        private float reelSpeed => Pulling.reelSpeed;
+        private float pump => Pulling.pump;
+        private float handSpeed => Pulling.strikeSpeed;
+        private int maxMoving => Pulling.reachingAtOnce;
+        /// <summary>It won't reel in faster than this toward a hold: its top speed right now (the mind sets it).</summary>
+        public float TopSpeed { get; set; } = 30f;
 
         // ---- Readout ----
         /// <summary>Tentacles holding something.</summary>
@@ -108,7 +95,7 @@ namespace Hotshot.Claimants
 
         private Rigidbody _rb;
         private SphereCollider _shape;
-        private ClaimantMotor _motor;        // the mind's front door, or null on its own
+        private ClaimantMotor _motor;        // the mind's front door, and where its Profile is
         private ClaimantHitbox _hitbox;      // the knot
         private ClaimantHitbox[,] _parts = new ClaimantHitbox[0, 0];   // each tentacle's, root to tip
         private bool[] _severed = new bool[0];  // already dropped off (on this machine)
@@ -157,7 +144,7 @@ namespace Hotshot.Claimants
             if (layer >= 0) shape.layer = layer;
             else Debug.LogError($"[ClaimantMass] {name}: no '{PhysicsLayer}' layer, so it will hit people too.", this);
             _shape = shape.AddComponent<SphereCollider>();
-            _shape.radius = radius;
+            _shape.radius = Radius;
             _shape.sharedMaterial = new PhysicsMaterial("Claimant")
             {
                 dynamicFriction = 0.2f, staticFriction = 0.2f, bounciness = 0f,
@@ -187,14 +174,18 @@ namespace Hotshot.Claimants
         private void Awake()
         {
             _motor = GetComponent<ClaimantMotor>();
-            if (count > ClaimantJobs.Most)
+            if (_motor == null)
             {
-                Debug.LogError($"[ClaimantMass] {name}: {count} tentacles, but jobs fit {ClaimantJobs.Most}. Using {ClaimantJobs.Most}.", this);
-                count = ClaimantJobs.Most;
+                Debug.LogError($"[ClaimantMass] {name}: no ClaimantMotor beside it, so it has no Profile and no mind. Disabled.", this);
+                enabled = false;
+                return;
             }
+            if (Shape.count > ClaimantJobs.Most)
+                Debug.LogError($"[ClaimantMass] {name}: {Shape.count} tentacles in its Profile, but jobs fit {ClaimantJobs.Most}. " +
+                               $"Using {ClaimantJobs.Most}.", this);
             // Hitboxes now (Health finds them in its Awake): the knot, and a few along each tentacle.
             if (!TryGetComponent(out Hotshot.Combat.Health _)) return;
-            _hitbox = new ClaimantHitbox(transform, "Hitbox", radius * 1.3f);
+            _hitbox = new ClaimantHitbox(transform, "Hitbox", Radius * 1.3f);
             _parts = new ClaimantHitbox[count, PartRadii.Length];
             for (int i = 0; i < count; i++)
                 for (int p = 0; p < PartRadii.Length; p++)
@@ -242,7 +233,7 @@ namespace Hotshot.Claimants
         }
 
         /// <summary>Where a tentacle grows from on the knot (world, physics position).</summary>
-        private Vector3 RootOf(ClaimantTentacle tentacle, Vector3 knot) => knot + tentacle.Root * (radius * 0.8f);
+        private Vector3 RootOf(ClaimantTentacle tentacle, Vector3 knot) => knot + tentacle.Root * (Radius * 0.8f);
 
         /// <summary>How fast what it's after is moving where the knot is.</summary>
         private Vector3 VehicleVelocity(Vector3 at) => _vehicle != null ? _vehicle.GetPointVelocity(at) : Vector3.zero;

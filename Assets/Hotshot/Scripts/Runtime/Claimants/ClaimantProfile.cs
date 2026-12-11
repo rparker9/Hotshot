@@ -15,12 +15,12 @@ namespace Hotshot.Claimants
     [CreateAssetMenu(menuName = "Hotshot/Claimant Profile")]
     public sealed class ClaimantProfile : ScriptableObject
     {
-        [Tooltip("How it's made. Read when it spawns.")]
+        [Tooltip("How it's made: its knot and its tentacles. Read when it spawns.")]
         public Build build = new();
-        [Tooltip("Getting around on the ground.")]
+        [Tooltip("How its tentacles take hold and pull. Read as it goes.")]
+        public Tentacles tentacles = new();
+        [Tooltip("How fast it goes, and what it stands on.")]
         public Running running = new();
-        [Tooltip("Its physics body, and the hands that hold it on. Read when it spawns (mass, size) or as it goes (the rest).")]
-        public Physical physical = new();
         [Tooltip("Holding on to the truck, and working there.")]
         public Grip grip = new();
         [Tooltip("How it feels about things, and how quickly that changes.")]
@@ -34,65 +34,50 @@ namespace Hotshot.Claimants
         public sealed class Build
         {
             public Material material;
-            [Range(4, 7)] public int arms = 5;
-            [Unit("m")][Min(1f)] public float armLength = 2.6f;
-            [Tooltip("How different the arms are in length. 0 looks like a spider.")]
-            [Range(0f, 0.5f)] public float uneven = 0.36f;
-            [Tooltip("Bounds per second at full speed.")]
-            [Range(1f, 5f)] public float cadence = 2.5f;
-            [Tooltip("How much the lumps of the body trail behind its movement.")]
+            [Tooltip("How many tentacles it has (16 at most).")]
+            [FormerlySerializedAs("arms")][Range(3, 16)] public int count = 10;
+            [Tooltip("How long its tentacles are, on average.")]
+            [FormerlySerializedAs("armLength")][Unit("m")][Min(0.5f)] public float length = 2.8f;
+            [Tooltip("How different the tentacles are in length: each is up to this share either side of Length.")]
+            [Range(0f, 0.6f)] public float uneven = 0.35f;
+            [Tooltip("How thick a tentacle is at its root.")]
+            [Unit("m")][Min(0.01f)] public float thickness = 0.12f;
+            [Tooltip("The knot: the physics sphere it collides with (its lumps are only looks).")]
+            [Unit("m")][Min(0.05f)] public float radius = 0.32f;
+            [Unit("kg")][Min(1f)] public float mass = 60f;
+            [Tooltip("How much the lumps of the knot trail behind its movement.")]
             [Range(0f, 1f)] public float looseness = 0.5f;
+        }
+
+        [Serializable]
+        public sealed class Tentacles
+        {
+            [Tooltip("How hard one tentacle can pull, as a multiple of the whole creature's weight. Ten tentacles at 2.4 " +
+                     "hold it on through hard braking; lower to let driving shake it off.")]
+            [Min(0f)] public float strength = 2.4f;
+            [Tooltip("How fast a useful tentacle reels in, on top of keeping up with how fast it's already closing in.")]
+            [Unit("m/s")][Min(0f)] public float reelSpeed = 14f;
+            [Tooltip("Stuck, how much its ropes pump (shorter as it sweeps past, longer at the ends of its swing).")]
+            [Range(0f, 0.4f)] public float pump = 0.15f;
+            [Tooltip("How fast a tentacle strikes at a new hold, on top of how fast it's moving past it.")]
+            [Unit("m/s")][Min(0.5f)] public float strikeSpeed = 14f;
+            [Tooltip("Tentacles reaching for new holds at once while it has a steady hold.")]
+            [Range(1, 8)] public int reachingAtOnce = 3;
         }
 
         [Serializable]
         public sealed class Running
         {
-            [Tooltip("What it runs on. Leave vehicles out.")]
+            [Tooltip("What counts as ground under it (for being on the ground, and where dead tentacles lie). Leave vehicles out.")]
             public LayerMask ground = 1;
-            [Tooltip("How fast it runs when it isn't in a hurry.")]
+            [Tooltip("Its top speed when it isn't in a hurry: its tentacles won't reel it toward a hold faster than this.")]
             [Unit("m/s")][Min(1f)] public float calmSpeed = 24f;
-            [Tooltip("How fast it runs when it's desperate.")]
+            [Tooltip("Its top speed when it's desperate.")]
             [Unit("m/s")][Min(1f)] public float desperateSpeed = 34f;
-            [Tooltip("How quickly it can speed up, slow down and turn. Lower = overshoots more when the vehicle brakes or swerves.")]
-            [Unit("m/s²")][Min(1f)] public float acceleration = 12f;
             [Tooltip("How much slower it is when it's nearly dead. 0.4 = 40% slower. Lost arms and lost health count equally.")]
             [Range(0f, 1f)] public float slowedByWounds = 0.4f;
             [Tooltip("How fast it runs with the cargo, next to without it.")]
             [Range(0.1f, 1f)] public float speedWithCargo = 0.75f;
-        }
-
-        [Serializable]
-        public sealed class Physical
-        {
-            [Unit("kg")][Min(1f)] public float mass = 60f;
-            [Tooltip("The physics sphere it collides with (the lumps are only looks). Read when it spawns.")]
-            [Unit("m")][Min(0.05f)] public float radius = 0.45f;
-            [Tooltip("A vehicle hitting it this hard on the ground or in the air sends it tumbling.")]
-            [Unit("m/s")][Min(0f)] public float knockSpeed = 7f;
-            [Tooltip("Most force one hand can take before it's torn off its hold.")]
-            [Unit("N")][Min(0f)] public float armStrength = 1200f;
-            [Tooltip("How stiffly its hands hold it, together, as a frequency. Higher = swings less.")]
-            [Unit("Hz")][Min(0.1f)] public float frequency = 4f;
-            [Tooltip("1 = no bounce, lower = springier.")]
-            [Range(0f, 2f)] public float dampingRatio = 0.9f;
-            [Tooltip("How close its hands reel its body in to what they hold (from the middle of its body).")]
-            [Unit("m")][Min(0f)] public float restLength = 0.9f;
-            [Tooltip("How fast its hands reel it in, and haul it up off the ground. Only as hard as the other hands allow.")]
-            [Unit("m/s")][Min(0f)] public float reelSpeed = 3f;
-            [Tooltip("Holding the vehicle with its body still down by the ground, how hard its other arms push it up off it.")]
-            [Unit("m/s²")][Min(0f)] public float pushOff = 10f;
-            [Tooltip("Hand speed reaching for a new hold, calmly.")]
-            [Unit("m/s")][Min(0.5f)] public float handSpeed = 6f;
-            [Tooltip("Hand speed with fewer than two hands holding.")]
-            [Unit("m/s")][Min(0.5f)] public float panicHandSpeed = 16f;
-            [Tooltip("How high a hand arcs off the surface on its way to a new hold.")]
-            [Unit("m")][Min(0f)] public float lift = 0.35f;
-            [Tooltip("Favourite hold distance from the shoulder, as a share of the arm's length.")]
-            [Range(0.2f, 1f)] public float idealReach = 0.6f;
-            [Tooltip("Hands moving to new holds at once while it has a steady hold.")]
-            [Range(1, 6)] public int maxMoving = 2;
-            [Tooltip("Climbing: how often the hand furthest behind lets go to reach again nearer.")]
-            [Unit("s")][Min(0.05f)] public float regripInterval = 0.35f;
         }
 
         [Serializable]

@@ -45,7 +45,7 @@ namespace Hotshot.Claimants
                     continue;
                 }
 
-                Vector3 aim = hold + tentacle.HoldNormal * (radius + 0.05f);
+                Vector3 aim = hold + tentacle.HoldNormal * (Radius + 0.05f);
                 Vector3 way = aim - knot;
                 float distance = Mathf.Max(way.magnitude, 1e-3f);
                 way /= distance;
@@ -54,7 +54,7 @@ namespace Hotshot.Claimants
                 float useful = Vector3.Dot(way, helps);
 
                 float reel = 0f;
-                if (useful > 0.2f && closing < topSpeed)
+                if (useful > 0.2f && closing < TopSpeed)
                 {
                     reel = Mathf.Max(0f, closing) + reelSpeed * Mathf.Min(1f, useful + 0.2f) * arriving;
                     tentacle.Rope = Mathf.Max(0.05f, Mathf.Min(tentacle.Rope, distance) - reel * dt);

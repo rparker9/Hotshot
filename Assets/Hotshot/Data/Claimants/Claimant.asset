@@ -14,38 +14,29 @@ MonoBehaviour:
   m_EditorClassIdentifier: Hotshot.Claimants::Hotshot.Claimants.ClaimantProfile
   build:
     material: {fileID: 2100000, guid: d8e33f5dbf120f9409dacf8ccfc85b2d, type: 2}
-    arms: 7
-    armLength: 2.5
-    uneven: 0.1
-    cadence: 2.5
+    count: 10
+    length: 2.8
+    uneven: 0.35
+    thickness: 0.08
+    radius: 0.25
+    mass: 60
     looseness: 0.5
+  tentacles:
+    strength: 2.4
+    reelSpeed: 14
+    pump: 0.15
+    strikeSpeed: 14
+    reachingAtOnce: 3
   running:
     ground:
       serializedVersion: 2
       m_Bits: 1
     calmSpeed: 24
     desperateSpeed: 34
-    acceleration: 12
     slowedByWounds: 0.7
     speedWithCargo: 0.5
-  physical:
-    mass: 60
-    radius: 0.45
-    knockSpeed: 7
-    armStrength: 1200
-    frequency: 4
-    dampingRatio: 0.9
-    restLength: 0.9
-    reelSpeed: 3
-    pushOff: 10
-    handSpeed: 6
-    panicHandSpeed: 16
-    lift: 0.35
-    idealReach: 0.6
-    maxMoving: 2
-    regripInterval: 0.35
   grip:
-    handStrength: 4
+    handStrength: 2
     caution: 2
     mostLessons: 2
     nerve: 6
@@ -69,7 +60,7 @@ MonoBehaviour:
     throwUp: 7
     throwOut: 6
   toughness:
-    armHealth: 120
+    armHealth: 20
     severCost: 60
     slipDamage: 60
     fleeBelow: 0.25
