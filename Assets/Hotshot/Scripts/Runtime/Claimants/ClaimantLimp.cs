@@ -4,7 +4,7 @@ namespace Hotshot.Claimants
 {
     /// <summary>
     /// Where each hand goes once it's dead: nowhere on purpose. They fly on with whatever speed they had, drop, drag
-    /// behind the body and come to rest. Partner to ClaimantGait and ClaimantCling, which are the hands alive.
+    /// behind the body and come to rest. Partner to ClaimantGait and ClaimantHolds, which are the hands alive.
     /// </summary>
     public sealed class ClaimantLimp
     {

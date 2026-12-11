@@ -19,6 +19,8 @@ namespace Hotshot.Claimants
         public Build build = new();
         [Tooltip("Getting around on the ground.")]
         public Running running = new();
+        [Tooltip("Its physics body, and the hands that hold it on. Read when it spawns (mass, size) or as it goes (the rest).")]
+        public Physical physical = new();
         [Tooltip("Holding on to the truck, and working there.")]
         public Grip grip = new();
         [Tooltip("How it feels about things, and how quickly that changes.")]
@@ -60,6 +62,38 @@ namespace Hotshot.Claimants
         }
 
         [Serializable]
+        public sealed class Physical
+        {
+            [Unit("kg")][Min(1f)] public float mass = 60f;
+            [Tooltip("The physics sphere it collides with (the lumps are only looks). Read when it spawns.")]
+            [Unit("m")][Min(0.05f)] public float radius = 0.45f;
+            [Tooltip("A vehicle hitting it this hard on the ground or in the air sends it tumbling.")]
+            [Unit("m/s")][Min(0f)] public float knockSpeed = 7f;
+            [Tooltip("Most force one hand can take before it's torn off its hold.")]
+            [Unit("N")][Min(0f)] public float armStrength = 1200f;
+            [Tooltip("How stiffly its hands hold it, together, as a frequency. Higher = swings less.")]
+            [Unit("Hz")][Min(0.1f)] public float frequency = 4f;
+            [Tooltip("1 = no bounce, lower = springier.")]
+            [Range(0f, 2f)] public float dampingRatio = 0.9f;
+            [Tooltip("How close its hands reel its body in to what they hold (from the middle of its body).")]
+            [Unit("m")][Min(0f)] public float restLength = 0.9f;
+            [Tooltip("How fast its hands reel it in. Only as hard as the other hands allow.")]
+            [Unit("m/s")][Min(0f)] public float reelSpeed = 1.5f;
+            [Tooltip("Hand speed reaching for a new hold, calmly.")]
+            [Unit("m/s")][Min(0.5f)] public float handSpeed = 6f;
+            [Tooltip("Hand speed with fewer than two hands holding.")]
+            [Unit("m/s")][Min(0.5f)] public float panicHandSpeed = 16f;
+            [Tooltip("How high a hand arcs off the surface on its way to a new hold.")]
+            [Unit("m")][Min(0f)] public float lift = 0.35f;
+            [Tooltip("Favourite hold distance from the shoulder, as a share of the arm's length.")]
+            [Range(0.2f, 1f)] public float idealReach = 0.6f;
+            [Tooltip("Hands moving to new holds at once while it has a steady hold.")]
+            [Range(1, 6)] public int maxMoving = 2;
+            [Tooltip("Climbing: how often the hand furthest behind lets go to reach again nearer.")]
+            [Unit("s")][Min(0.05f)] public float regripInterval = 0.35f;
+        }
+
+        [Serializable]
         public sealed class Grip
         {
             [Tooltip("What one hand can comfortably hold against. Higher = needs fewer hands on the truck, and is harder to shake.")]
@@ -70,10 +104,6 @@ namespace Hotshot.Claimants
             [Range(0, 3)] public int mostLessons = 2;
             [Tooltip("How quickly a rough ride is forgotten. Lower = stays clinging for longer after a swerve.")]
             [Unit("m/s²/s")][Min(0f)] public float nerve = 6f;
-            [Tooltip("How fast it climbs about with all its hands on. With fewer, it's slower.")]
-            [Unit("m/s")][Min(0f)] public float climbSpeed = 1.4f;
-            [Tooltip("How firmly its arms hold its body in place. Lower = swings further.")]
-            [Min(1f)] public float swingStiffness = 45f;
             [Tooltip("How long one hand takes to pull one strap off.")]
             [Unit("s")][Min(0.1f)] public float pullTime = 7f;
         }

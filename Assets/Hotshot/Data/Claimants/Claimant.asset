@@ -28,13 +28,26 @@ MonoBehaviour:
     acceleration: 12
     slowedByWounds: 0.7
     speedWithCargo: 0.5
+  physical:
+    mass: 60
+    radius: 0.45
+    knockSpeed: 7
+    armStrength: 1200
+    frequency: 4
+    dampingRatio: 0.9
+    restLength: 0.9
+    reelSpeed: 1.5
+    handSpeed: 6
+    panicHandSpeed: 16
+    lift: 0.35
+    idealReach: 0.6
+    maxMoving: 2
+    regripInterval: 0.35
   grip:
     handStrength: 4
     caution: 2
     mostLessons: 2
     nerve: 6
-    climbSpeed: 1.4
-    swingStiffness: 45
     pullTime: 7
   temperament:
     reactionTime: 0.3

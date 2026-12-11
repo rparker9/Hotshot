@@ -17,6 +17,7 @@
   <Project Path="KinematicCharacterController.Editor.csproj" />
   <Project Path="KinematicCharacterController.csproj" />
   <Project Path="Hotshot.UI.csproj" />
+  <Project Path="Hotshot.Spikes.csproj" />
   <Project Path="Hotshot.Audio.csproj" />
   <Project Path="Hotshot.Input.csproj" />
 </Solution>

@@ -48,8 +48,8 @@ namespace Hotshot.Claimants
         {
             Step step = _steps[index];
             Vector3 shoulder = arm.Root;
-            Vector3 forward = motor.transform.forward;
-            Vector3 right = motor.transform.right;
+            Vector3 forward = motor.Facing * Vector3.forward;
+            Vector3 right = motor.Facing * Vector3.right;
             float speed = motor.Velocity.magnitude;
             bool standing = speed < StandSpeed;
 

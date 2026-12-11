@@ -88,6 +88,7 @@ namespace Hotshot.Claimants
             Wounds.HurtBy += OnHurt;
             Wounds.ArmHurt += Hands.Hurt;
             Wounds.ArmLost += Hands.Lost;
+            Motor.HandTorn += Hands.Torn;
         }
 
         private void OnDisable()
@@ -96,6 +97,7 @@ namespace Hotshot.Claimants
             Wounds.HurtBy -= OnHurt;
             Wounds.ArmHurt -= Hands.Hurt;
             Wounds.ArmLost -= Hands.Lost;
+            Motor.HandTorn -= Hands.Torn;
         }
 
         private void Update()

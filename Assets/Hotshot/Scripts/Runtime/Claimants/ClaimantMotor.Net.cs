@@ -1,3 +1,4 @@
+using System;
 using Unity.Netcode;
 using UnityEngine;
 using Hotshot.Characters;
@@ -5,21 +6,51 @@ using Hotshot.Characters;
 namespace Hotshot.Claimants
 {
     /// <summary>
-    /// The network side of ClaimantMotor. Only the server's decisions are synced: its situation, its goal, how it
-    /// got into the air, how fast it can run, who it's after and what each arm is for. Every machine does the moving
-    /// itself, beside its own copy of the vehicle, so the claimant never trails the truck you see. While it runs, the
-    /// others also lean toward where the server has it, or small differences would add up over a long chase.
+    /// The network side of ClaimantMotor. The server simulates the body; everything else is synced:
+    ///   - its decisions: situation, goal, how it got into the air, how fast it can run, who it's after, each arm's job;
+    ///   - its body, about 20 times a second, measured from the vehicle while it's on or near it (so each machine places
+    ///     it against its own copy of the vehicle and it never trails the truck you see), or from the world once it's
+    ///     away from it. The others ease toward it, carried on by its velocity between updates.
+    /// Hands aren't synced: every machine works out its own holds on its own copy of the vehicle (ClaimantHolds).
     /// ClaimantMotor.cs is the movement.
     /// </summary>
     public sealed partial class ClaimantMotor
     {
+        private const float PoseInterval = 0.05f;    // s between body updates
+        private const float NearVehicle = 30f;       // m: measured from the vehicle within this
+        private const float SnapDistance = 5f;       // m off where the server has it: jump there instead of easing
+        private const float FollowRate = 12f;        // per second: how quickly the others ease onto the server's body
+        private const float MostExtrapolation = 0.25f;   // s: an update older than this isn't carried any further
+
+        /// <summary>Where the server has its body.</summary>
+        private struct BodyPose : INetworkSerializable
+        {
+            public int Sequence;
+            public bool OnVehicle;     // in the vehicle's space (and its velocity relative to it), or the world's
+            public Vector3 Position;
+            public Vector3 Velocity;
+
+            public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
+            {
+                serializer.SerializeValue(ref Sequence);
+                serializer.SerializeValue(ref OnVehicle);
+                serializer.SerializeValue(ref Position);
+                serializer.SerializeValue(ref Velocity);
+            }
+        }
+
         private readonly NetworkVariable<ClaimantSituation> _netSituation = new(ClaimantSituation.Ground);
         private readonly NetworkVariable<ClaimantGoal> _netGoal = new();
         private readonly NetworkVariable<ClaimantFlight> _netFlight = new();
         private readonly NetworkVariable<uint> _netJobs = new(0u);
         private readonly NetworkVariable<float> _netSpeed = new(0f);
         private readonly NetworkVariable<NetworkObjectReference> _netPrey = new();
-        private readonly NetworkVariable<Vector3> _netOffset = new();   // from Anchor, in world axes
+
+        private float _nextPose;
+        private int _poseSequence;
+        private BodyPose _pose;
+        private float _poseTime;
+        private bool _hasPose;
 
         public override void OnNetworkSpawn()
         {
@@ -46,8 +77,7 @@ namespace Hotshot.Claimants
         }
 
         /// <summary>
-        /// Change situation. The movement calls this on every machine; only the server's counts, and the others
-        /// follow it (NetTick).
+        /// Change situation. Only the server's counts; the others follow it (NetTick).
         /// </summary>
         private void Decide(ClaimantSituation next)
         {
@@ -64,7 +94,7 @@ namespace Hotshot.Claimants
             Decide(ClaimantSituation.Air);
         }
 
-        /// <summary>Every frame. Server: publish its goal and the arms' jobs. Others: catch up with the server.</summary>
+        /// <summary>Every frame. Server: publish its decisions and its body. Others: catch up with the server.</summary>
         private void NetTick()
         {
             if (IsServer)
@@ -74,35 +104,72 @@ namespace Hotshot.Claimants
                 _netJobs.Value = Jobs.Bits;
                 _netSpeed.Value = Mathf.Round(Speed * 2f) / 2f;
 
-                Vector3 offset = transform.position - Anchor;
-                if (Lean && Vector3.Distance(offset, _netOffset.Value) > 0.25f) _netOffset.Value = offset;
+                if (Time.time >= _nextPose)
+                {
+                    _nextPose = Time.time + PoseInterval;
+                    PoseRpc(MakePose());
+                }
                 return;
             }
-            Goal = _netGoal.Value;       // before the situation: a leap needs to know where to land...
+            Goal = _netGoal.Value;       // before the situation: a leap needs to know where it lands...
             Flight = _netFlight.Value;   // ...and what kind of flight it is
             Prey = _netPrey.Value.TryGet(out NetworkObject prey) ? prey.GetComponent<CharacterRoot>() : null;
             if (Situation != _netSituation.Value) Enter(_netSituation.Value);
             Jobs = new ClaimantJobs { Bits = _netJobs.Value };
             Speed = _netSpeed.Value;
-            if (Lean) LeanToward(Anchor + _netOffset.Value);
+        }
+
+        /// <summary>SERVER: where the body is, from the vehicle while it's on or near it, else from the world.</summary>
+        private BodyPose MakePose()
+        {
+            Vector3 position = _rb.position, velocity = _rb.linearVelocity;
+            bool onVehicle = IsHolding || (Situation != ClaimantSituation.Dead && Goal.Kind != GoalKind.Den &&
+                                           Vector3.Distance(position, Vehicle.position) < NearVehicle);
+            if (onVehicle)
+            {
+                Vector3 ride = _vehicleBody != null ? _vehicleBody.GetPointVelocity(position) : _vehicleVelocity;
+                position = Vehicle.InverseTransformPoint(position);
+                velocity = Vehicle.InverseTransformDirection(velocity - ride);
+            }
+            return new BodyPose { Sequence = ++_poseSequence, OnVehicle = onVehicle, Position = position, Velocity = velocity };
+        }
+
+        [Rpc(SendTo.NotServer, Delivery = RpcDelivery.Unreliable)]
+        private void PoseRpc(BodyPose pose)
+        {
+            if (_hasPose && pose.Sequence <= _pose.Sequence) return;   // arrived late: there's a newer one
+            _pose = pose;
+            _poseTime = Time.time;
+            _hasPose = true;
         }
 
         /// <summary>
-        /// Whether the others ease toward the server's position: running with the vehicle or home, and lying dead. Not
-        /// in the air, or on the vehicle, or running at someone: those work themselves out from what they're next to.
+        /// Others: ease onto the server's body, carried on by its velocity since the last update. Measured from the
+        /// vehicle, it's placed against this machine's own copy of it. Too far out to ease (joined late): jump there.
         /// </summary>
-        private bool Lean => (OnGround && IsWithVehicle) || (HasLeftVehicle && den != null);
-        private bool HasLeftVehicle => Situation == ClaimantSituation.Dead || (OnGround && Goal.Kind == GoalKind.Den);
-        /// <summary>What its position is measured from: the vehicle or, once it has left that, its den.</summary>
-        private Vector3 Anchor => HasLeftVehicle && den != null ? den.position : Vehicle.position;
-
-        /// <summary>Ease toward where the server has it. Too far out to ease (joined late): go straight there.</summary>
-        private void LeanToward(Vector3 position)
+        private void Follow(float dt)
         {
-            Vector3 shift = Flat(position - transform.position);
-            if (shift.magnitude < 10f) shift *= 1f - Mathf.Exp(-3f * Time.deltaTime);
-            Vector3 eased = transform.position + shift;
-            transform.position = OnGround ? Ground(eased) : eased;
+            if (!_hasPose) return;
+            float age = Mathf.Min(Time.time - _poseTime, MostExtrapolation);
+
+            Vector3 target, velocity;
+            if (_pose.OnVehicle)
+            {
+                target = Vehicle.TransformPoint(_pose.Position + _pose.Velocity * age);
+                velocity = Vehicle.TransformDirection(_pose.Velocity) + _rideVelocity;
+            }
+            else
+            {
+                target = _pose.Position + _pose.Velocity * age;
+                velocity = _pose.Velocity;
+            }
+
+            Vector3 position = transform.position;
+            position = Vector3.Distance(position, target) > SnapDistance
+                ? target
+                : Vector3.Lerp(position, target, 1f - Mathf.Exp(-FollowRate * dt));
+            transform.position = position;
+            Velocity = velocity;
         }
     }
 }

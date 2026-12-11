@@ -31,7 +31,6 @@ namespace Hotshot.Claimants
         private int _armCount;
         private float _armLength;
         private ClaimantGait _gait;
-        private ClaimantCling _cling;
         private readonly ClaimantCargoHands _cargoHands = new();
         private ClaimantLimp _limp;
         private Vector3[] _shoulders;
@@ -63,7 +62,7 @@ namespace Hotshot.Claimants
             _core = new GameObject("Core").transform;
             _core.SetParent(transform, false);
             _height = StandHeight;
-            _core.localPosition = Vector3.up * _height;
+            _core.localPosition = Vector3.up * (_height - ClaimantMotor.BodyHeight);
             _lastCore = _core.position;
 
             BuildArms();
@@ -126,7 +125,6 @@ namespace Hotshot.Claimants
             _shoulders = shoulders;
             _gait = new ClaimantGait(shoulders);
             _limp = new ClaimantLimp(_armCount);
-            _cling = new ClaimantCling(shoulders, _motor.Grips);
             if (_motor.Vehicle != null)
                 _vehiclePosition = _motor.Vehicle.position;
         }
@@ -172,7 +170,6 @@ namespace Hotshot.Claimants
                 _height = StandHeight;
                 _heightVelocity = 0f;
             }
-            if (!onGround && _wasOnGround) _cling.Release();
 
             float speed = _motor.Velocity.magnitude;
             float rate = _build.cadence * Mathf.Lerp(0.5f, 1f, speed / 15f);   // slower bounds at low speed
@@ -210,8 +207,10 @@ namespace Hotshot.Claimants
                 {
                     case ClaimantSituation.Air:
                         arm.Carry(bodyMoved);
-                        if (_motor.Flight.Aimed) _cling.Leap(i, arm, _motor);
-                        else _cling.Tumble(i, arm, _motor, _core.rotation, dt);
+                        if (_motor.Flight.Tumbling) _motor.Holds.Tumble(i, arm, _core.rotation, _shoulders[i], dt);
+                        else if (_motor.Jobs[i].Kind == JobKind.Hold) _motor.Holds.Pose(i, arm, dt);   // grabbing
+                        else Trail(i, arm);
+                        _touching[i] = _motor.Jobs[i].Kind == JobKind.Hold && _motor.Holds.IsHolding(i);
                         break;
                     case ClaimantSituation.Holding:
                         arm.Carry(vehicleMoved);
@@ -239,7 +238,6 @@ namespace Hotshot.Claimants
         {
             ClaimantArm arm = _arms[index];
             _touching[index] = false;
-            _cling.Release(index);
             if (_shown) SeveredArm.Drop(arm, _motor.Velocity, _build.material, _motor.GroundLayers);
             arm.gameObject.SetActive(false);
         }
@@ -251,23 +249,21 @@ namespace Hotshot.Claimants
             switch (job.Kind)
             {
                 case JobKind.Hold:
-                    _cling.Cling(index, arm, _motor);
+                    _motor.Holds.Pose(index, arm, dt);
                     arm.Tick(dt);
-                    _touching[index] = _cling.IsAttached(index);
+                    _touching[index] = _motor.Holds.IsHolding(index);
                     break;
 
                 case JobKind.Slipped:
-                    _cling.Flail(index, arm, _motor, dt);
+                    _motor.Holds.Flail(index, arm, dt);
                     arm.Tick(dt);
                     break;
 
                 case JobKind.Grab:
-                    _cling.Release(index);
                     ReachForPrey(index, arm, dt);
                     break;
 
                 default:   // Pull or Carry
-                    _cling.Release(index);
                     Vector3 point = _cargoHands.Move(index, arm, _motor.Cargo, job);
                     arm.Tick(dt);
                     _touching[index] = Vector3.Distance(arm.Hand, point) < 0.3f;
@@ -293,6 +289,13 @@ namespace Hotshot.Claimants
                 return;
             }
             arm.Tick(dt);   // they've just gone: the server gives it something else to do
+        }
+
+        /// <summary>In the air with something else to do: the hand trails behind, spread out.</summary>
+        private void Trail(int index, ClaimantArm arm)
+        {
+            Vector3 trail = _motor.Facing * new Vector3(_shoulders[index].x * 1.6f, -0.3f, -0.85f * arm.Length);
+            arm.ReachFor(arm.Root + trail, 11f);
         }
 
         /// <summary>
@@ -336,7 +339,8 @@ namespace Hotshot.Claimants
                 _heightVelocity += pull * dt;
                 _height += _heightVelocity * dt;
 
-                place = new Vector3(0f, _height, -0.18f * Mathf.Cos(wave + 0.6f) * effort);
+                // The motor holds the middle of the body at its standing height; this is the bounce around that.
+                place = new Vector3(0f, _height - ClaimantMotor.BodyHeight, -0.18f * Mathf.Cos(wave + 0.6f) * effort);
                 tilt = Quaternion.Euler(-24f * Mathf.Cos(wave) * effort, 0f, 0f);
             }
             else if (_motor.Situation == ClaimantSituation.Air && _motor.Flight.Aimed)
@@ -348,19 +352,19 @@ namespace Hotshot.Claimants
                 // Heaving: the more hands pulling, the harder the whole body works at it.
                 float effortShown = (float)_motor.Jobs.Count(JobKind.Pull, _arms.Length) / _arms.Length;
                 place = Vector3.up * (0.12f * effortShown * Mathf.Sin(Time.time * 12f));
-                tilt = Quaternion.Euler(0f, 0f, -43f * transform.InverseTransformDirection(_motor.Sway).x);
+                tilt = Quaternion.Euler(0f, 0f, -43f * (Quaternion.Inverse(_motor.Facing) * _motor.Sway).x);
             }
             else
             {
                 tilt = Quaternion.Euler(_tumble, 0f, _tumble * 0.35f);
             }
 
-            Vector3 wanted = transform.TransformPoint(place);
+            Vector3 wanted = transform.position + _motor.Facing * place;
             if (onGround != _wasOnGround) _slip = _lastCore + _motor.Velocity * dt - wanted;
             _slip *= Mathf.Exp(-10f * dt);
 
             _core.position = wanted + _slip;
-            _core.localRotation = Quaternion.Slerp(_core.localRotation, tilt, 1f - Mathf.Exp(-14f * dt));
+            _core.rotation = Quaternion.Slerp(_core.rotation, _motor.Facing * tilt, 1f - Mathf.Exp(-14f * dt));
         }
 
         /// <summary>Each lump is on its own spring, so the body squashes and trails.</summary>
