@@ -7,8 +7,8 @@ using Hotshot.Claimants;
 namespace Hotshot.Spikes
 {
     /// <summary>
-    /// TEST KEYS for rebuild step 1: spawns the new tentacle body (ClaimantMass) on its own, wanting only the cargo.
-    /// Host only (the truck is only a physics body on the server), not networked: other players won't see it.
+    /// TEST KEYS for the rebuild: spawns the new tentacle body (the ClaimantMass prefab, from the network prefab list)
+    /// on its own, wanting only the cargo. Host only: the server simulates it and every player sees it.
     /// Starts itself in the editor and debug builds; nothing to set up. Switch the old Claimant off while you test.
     ///   F8  on the truck's roof        F9  beside the truck, at its speed        F10 in the truck's path, still
     ///   F11 remove all                  F12 shake every one off (as if shot off)
@@ -31,25 +31,34 @@ namespace Hotshot.Spikes
             Keyboard kb = Keyboard.current;
             if (kb == null) return;
 
-            if (kb.f11Key.wasPressedThisFrame)
-            {
-                foreach (ClaimantMass m in FindObjectsByType<ClaimantMass>(FindObjectsSortMode.None)) Destroy(m.gameObject);
-                return;
-            }
-            if (kb.f12Key.wasPressedThisFrame)
-            {
-                foreach (ClaimantMass m in FindObjectsByType<ClaimantMass>(FindObjectsSortMode.None))
-                    m.ShakeOff(-m.Body.linearVelocity * 0.35f + Vector3.up * 5f);
-                return;
-            }
-
             bool roof = kb.f8Key.wasPressedThisFrame, beside = kb.f9Key.wasPressedThisFrame, ahead = kb.f10Key.wasPressedThisFrame;
-            if (!roof && !beside && !ahead) return;
+            bool clear = kb.f11Key.wasPressedThisFrame, shake = kb.f12Key.wasPressedThisFrame;
+            if (!roof && !beside && !ahead && !clear && !shake) return;
 
             NetworkManager net = NetworkManager.Singleton;
             if (net == null || !net.IsServer)
             {
-                Debug.LogWarning("[ClaimantMassTest] Host only: start as host (the truck is only physics on the server).");
+                Debug.LogWarning("[ClaimantMassTest] Host only: start as host (the server simulates it).");
+                return;
+            }
+            if (clear)
+            {
+                foreach (ClaimantMass m in FindObjectsByType<ClaimantMass>(FindObjectsSortMode.None))
+                    if (m.IsSpawned) m.NetworkObject.Despawn(true);
+                return;
+            }
+            if (shake)
+            {
+                foreach (ClaimantMass m in FindObjectsByType<ClaimantMass>(FindObjectsSortMode.None))
+                    if (m.IsSpawned) m.ServerShakeOff(-m.Body.linearVelocity * 0.35f + Vector3.up * 5f);
+                return;
+            }
+
+            NetworkObject prefab = FindPrefab(net);
+            if (prefab == null)
+            {
+                Debug.LogError("[ClaimantMassTest] No prefab with a ClaimantMass in the NetworkManager's prefab list " +
+                               "(Prefabs/ClaimantMass should be in DefaultNetworkPrefabs).");
                 return;
             }
             CargoLoad cargo = FindAnyObjectByType<CargoLoad>();
@@ -79,18 +88,20 @@ namespace Hotshot.Spikes
                 velocity = Vector3.zero;
             }
 
-            var go = new GameObject("[Test] Claimant mass");
-            go.transform.SetPositionAndRotation(position, Quaternion.identity);
-            var mass = go.AddComponent<ClaimantMass>();
-
-            // The look comes from the old claimant's Profile (it can be switched off).
-            ClaimantMotor old = FindAnyObjectByType<ClaimantMotor>(FindObjectsInactive.Include);
-            if (old != null) { mass.material = old.Profile.build.material; mass.looseness = old.Profile.build.looseness; }
-            else Debug.LogWarning("[ClaimantMassTest] No old Claimant in the scene to borrow a Material from.");
-
-            mass.SetGoal(cargo.Spot, Vector3.up * 0.3f, truck);
-            mass.Build();
+            NetworkObject spawned = Instantiate(prefab, position, Quaternion.identity);
+            spawned.name = "[Test] Claimant mass";
+            var mass = spawned.GetComponent<ClaimantMass>();
+            mass.ServerSetGoal(cargo.Spot, Vector3.up * 0.3f, truck);
+            spawned.Spawn(true);   // builds it
             mass.Body.linearVelocity = velocity;
+        }
+
+        private static NetworkObject FindPrefab(NetworkManager net)
+        {
+            foreach (NetworkPrefab entry in net.NetworkConfig.Prefabs.Prefabs)
+                if (entry.Prefab != null && entry.Prefab.TryGetComponent(out ClaimantMass _))
+                    return entry.Prefab.GetComponent<NetworkObject>();
+            return null;
         }
 
         private static Bounds TruckBounds(Transform vehicle)
@@ -103,6 +114,8 @@ namespace Hotshot.Spikes
 
         private void OnGUI()
         {
+            NetworkManager net = NetworkManager.Singleton;
+            if (net == null || !net.IsServer) return;   // the readout is the server's
             ClaimantMass[] all = FindObjectsByType<ClaimantMass>(FindObjectsSortMode.None);
             if (all.Length == 0) return;
             float y = Screen.height - 24f * (all.Length + 1) - 10f;

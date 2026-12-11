@@ -51,7 +51,7 @@ namespace Hotshot.Claimants
                 if (tentacle.Now == ClaimantTentacle.State.Holding)
                 {
                     Holding++;
-                    if (_vehicle != null && tentacle.Collider.attachedRigidbody == _vehicle) HoldingVehicle++;
+                    if (_vehicle != null && tentacle.HoldBody == _vehicle) HoldingVehicle++;
                 }
                 else if (tentacle.Now == ClaimantTentacle.State.Reaching) Moving++;
             }
@@ -72,7 +72,7 @@ namespace Hotshot.Claimants
                 if (tentacle.Now != ClaimantTentacle.State.Holding) continue;
 
                 // It has what it's after: the road can go.
-                if (HoldingVehicle > 0 && tentacle.Collider.attachedRigidbody != _vehicle)
+                if (HoldingVehicle > 0 && tentacle.HoldBody != _vehicle)
                 {
                     Release(tentacle);
                     continue;
@@ -155,6 +155,7 @@ namespace Hotshot.Claimants
 
                 Transform on = hold.collider.transform;
                 tentacle.Collider = hold.collider;
+                tentacle.World = false;
                 tentacle.Local = on.InverseTransformPoint(hold.point);
                 tentacle.LocalNormal = on.InverseTransformDirection(hold.normal);
                 tentacle.From = tip - transform.position;

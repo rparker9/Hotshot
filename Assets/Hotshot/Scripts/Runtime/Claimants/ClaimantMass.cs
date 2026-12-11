@@ -1,4 +1,5 @@
 using UnityEngine;
+using Unity.Netcode;
 using Hotshot.Core;
 
 namespace Hotshot.Claimants
@@ -11,15 +12,17 @@ namespace Hotshot.Claimants
     ///   ClaimantMass.Holds.cs  which holds to take and when to let go.
     ///   ClaimantMass.Looks.cs  the knot's lumps and the tentacles' chains.
     ///
+    ///   ClaimantMass.Net.cs    the server simulates it; the others play its body and holds back.
+    ///
     /// The knot is a real physics body (a sphere on the Ragdoll layer: it hits the world and vehicles, not people or
     /// bullets). It doesn't turn: only where it is matters.
     ///
-    /// STEP 1 OF THE REBUILD: not networked, not hooked up to the mind. It wants one thing (SetGoal). Spawned by the
-    /// test keys in Spikes/ClaimantMassTestSpawner (host only). All tuning is here for now, to change in the
-    /// Inspector while it plays; step 3 moves it into ClaimantProfile.
+    /// REBUILD STEP 2: networked, not hooked up to the mind yet. It wants one thing (ServerSetGoal). Prefab:
+    /// Prefabs/ClaimantMass (in the network prefab list), spawned by the test keys in Spikes/ClaimantMassTestSpawner.
+    /// All tuning is here for now, to change in the Inspector while it plays; step 3 moves it into ClaimantProfile.
     /// </summary>
     [DisallowMultipleComponent]
-    public sealed partial class ClaimantMass : MonoBehaviour
+    public sealed partial class ClaimantMass : NetBehaviour
     {
         private const string PhysicsLayer = "Ragdoll";
 
@@ -81,24 +84,28 @@ namespace Hotshot.Claimants
         public Vector3 Goal => _goalOn != null ? _goalOn.TransformPoint(_goalLocal) : _goalLocal;
         public Rigidbody Body => _rb;
 
-        /// <summary>What it wants: this point on this transform (null: a world point), on this vehicle (or null).</summary>
-        public void SetGoal(Transform on, Vector3 local, Rigidbody vehicle)
+        /// <summary>SERVER: what it wants: this point on this transform (null: a world point), on this vehicle (or null).
+        /// Before or after it spawns.</summary>
+        public void ServerSetGoal(Transform on, Vector3 local, Rigidbody vehicle)
         {
+            if (IsSpawned && !RequireServer()) return;
             _goalOn = on;
             _goalLocal = local;
             _vehicle = vehicle;
+            if (IsSpawned) PublishVehicle();
         }
 
-        /// <summary>Make it, from the fields above. Once.</summary>
-        public void Build()
+        /// <summary>Make it, from the fields above, when it spawns: the server simulates it, the others only draw it.</summary>
+        private void Build()
         {
             if (_built) return;
             if (material == null) Debug.LogError($"[ClaimantMass] {name}: no Material. It'll be drawn pink.", this);
 
             _rb = gameObject.AddComponent<Rigidbody>();
             _rb.mass = mass;
-            _rb.interpolation = RigidbodyInterpolation.Interpolate;
-            _rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            _rb.isKinematic = !IsServer;   // the others place it where the server has it
+            _rb.interpolation = IsServer ? RigidbodyInterpolation.Interpolate : RigidbodyInterpolation.None;
+            _rb.collisionDetectionMode = IsServer ? CollisionDetectionMode.ContinuousDynamic : CollisionDetectionMode.ContinuousSpeculative;
             _rb.constraints = RigidbodyConstraints.FreezeRotation;
             _rb.linearDamping = 0f;
 
@@ -116,29 +123,33 @@ namespace Hotshot.Claimants
             };
 
             BuildLooks();
+            // Every machine builds the same tentacles: the lengths come from its network id, not chance.
+            var dice = new System.Random((int)(NetworkObjectId * 7919UL + 13UL));
+            float Roll(float spread) => 1f + spread * (float)(dice.NextDouble() * 2.0 - 1.0);
             _tentacles = new ClaimantTentacle[count];
             for (int i = 0; i < count; i++)
             {
                 // Spread evenly over a sphere (a Fibonacci spiral), each a different length.
                 float y = 1f - 2f * (i + 0.5f) / count, ring = Mathf.Sqrt(1f - y * y), turn = i * 2.39996f;
                 Vector3 root = new(Mathf.Cos(turn) * ring, y, Mathf.Sin(turn) * ring);
-                float tentacleLength = length * (1f + Random.Range(-uneven, uneven));
-                _tentacles[i] = new ClaimantTentacle(root, tentacleLength, thickness * Random.Range(0.8f, 1.2f), _looks, material);
+                _tentacles[i] = new ClaimantTentacle(root, length * Roll(uneven), thickness * Roll(0.2f), _looks, material);
             }
+            _sent = new NetHold[count];
             foreach (ClaimantTentacle tentacle in _tentacles)   // laid out once, so the first reach starts from its tip
                 tentacle.Draw(RootOf(tentacle, transform.position), null, Vector3.zero, 0f);
             _built = true;
         }
 
-        private void OnDestroy()
+        public override void OnDestroy()
         {
             foreach (ClaimantTentacle tentacle in _tentacles) tentacle.Destroy();
+            base.OnDestroy();
         }
 
-        /// <summary>Every hold torn off at once, and thrown like this (m/s, added). It has to come back.</summary>
-        public void ShakeOff(Vector3 push)
+        /// <summary>SERVER: every hold torn off at once, and thrown like this (m/s, added). It has to come back.</summary>
+        public void ServerShakeOff(Vector3 push)
         {
-            if (!_built) return;
+            if (!_built || !RequireServer()) return;
             foreach (ClaimantTentacle tentacle in _tentacles) tentacle.LetGo(0.5f);
             _rb.linearVelocity += push;
             Stuck = 0f;
@@ -146,10 +157,11 @@ namespace Hotshot.Claimants
 
         private void FixedUpdate()
         {
-            if (!_built) return;
+            if (!_built || !IsServer) return;   // the others play it back (ClaimantMass.Net.cs)
             float dt = Time.fixedDeltaTime;
             Think(dt);
             Pull(dt);
+            SendHolds();
         }
 
         /// <summary>Where a tentacle grows from on the knot (world, physics position).</summary>

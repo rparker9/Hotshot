@@ -22,8 +22,9 @@ namespace Hotshot.Claimants
 
         // ---- What it's doing ----
         public State Now = State.Free;
-        public Collider Collider;         // what it holds or is reaching for
-        public Vector3 Local;             // the hold, in the collider's space
+        public Collider Collider;         // what it holds or is reaching for (null for a world hold)
+        public bool World;                // the hold is a fixed world point (the ground, on the others' machines)
+        public Vector3 Local;             // the hold, in the collider's space (or the world's)
         public Vector3 LocalNormal;
         public Vector3 From;              // where the tip set off from, relative to the knot
         public float Start, Duration;     // reaching: Time.time it set off, and how long it takes
@@ -47,19 +48,21 @@ namespace Hotshot.Claimants
         }
 
         /// <summary>The hold (world). Only while reaching or holding.</summary>
-        public Vector3 Hold => Collider.transform.TransformPoint(Local);
-        public Vector3 HoldNormal => Collider.transform.TransformDirection(LocalNormal).normalized;
+        public Vector3 Hold => World ? Local : Collider.transform.TransformPoint(Local);
+        public Vector3 HoldNormal => World ? LocalNormal : Collider.transform.TransformDirection(LocalNormal).normalized;
+        /// <summary>What it holds moves with this body (a vehicle), or null (the ground, or a world hold).</summary>
+        public Rigidbody HoldBody => World || Collider == null ? null : Collider.attachedRigidbody;
         /// <summary>How fast the hold is moving (world): a vehicle's point velocity, or nothing for the ground.</summary>
         public Vector3 HoldVelocity
         {
             get
             {
-                Rigidbody body = Collider.attachedRigidbody;
+                Rigidbody body = HoldBody;
                 return body != null ? body.GetPointVelocity(Hold) : Vector3.zero;
             }
         }
         /// <summary>Whatever it was holding is still there to hold.</summary>
-        public bool HoldIsThere => Collider != null && Collider.enabled && Collider.gameObject.activeInHierarchy;
+        public bool HoldIsThere => World || (Collider != null && Collider.enabled && Collider.gameObject.activeInHierarchy);
 
         public void LetGo(float cool)
         {

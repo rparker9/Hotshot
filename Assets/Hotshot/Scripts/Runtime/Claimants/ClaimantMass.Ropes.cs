@@ -66,7 +66,7 @@ namespace Hotshot.Claimants
 
                 float tension = Mathf.Clamp(k * stretch + c * (reel - closing), 0f, most);   // damped against the rope's own movement
                 pull += way * tension;
-                Rigidbody held = tentacle.Collider.attachedRigidbody;
+                Rigidbody held = tentacle.HoldBody;
                 if (held != null && !held.isKinematic)
                     held.AddForceAtPosition(-way * (tension * _rb.mass), hold, ForceMode.Force);
             }
