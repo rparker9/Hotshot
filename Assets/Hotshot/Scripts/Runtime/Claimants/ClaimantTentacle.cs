@@ -94,6 +94,24 @@ namespace Hotshot.Claimants
         /// <summary>No work this frame: next time it starts from where its tip is.</summary>
         public void StopWork() => _working = false;
 
+        /// <summary>Keep every point of the chain on top of the ground (and anything else in the mask).</summary>
+        private void LieOnGround(int groundMask, float thickness)
+        {
+            for (int i = 1; i < Nodes; i++)
+            {
+                Vector3 node = _nodes[i];
+                if (!Physics.Raycast(node + Vector3.up * 0.6f, Vector3.down, out RaycastHit hit, 0.6f + thickness,
+                                     groundMask, QueryTriggerInteraction.Ignore))
+                    continue;
+                float floor = hit.point.y + thickness * 0.5f;
+                if (node.y < floor)
+                {
+                    _nodes[i].y = floor;
+                    _previous[i] = Vector3.Lerp(_previous[i], _nodes[i], 0.5f);   // friction: it stops sliding
+                }
+            }
+        }
+
         public void Destroy()
         {
             if (_view != null) Object.Destroy(_view.gameObject);
@@ -113,6 +131,10 @@ namespace Hotshot.Claimants
 
         /// <summary>The tip, as drawn (world).</summary>
         public Vector3 Tip => _nodes[Nodes - 1];
+        /// <summary>A point along it, as drawn (world): 0 is the root, Nodes - 1 the tip.</summary>
+        public Vector3 Node(int i) => _nodes[i];
+        /// <summary>It has been drawn at least once (it's been seen where it is).</summary>
+        public bool Drawn => _placed;
 
         /// <summary>
         /// Every frame: the chain. Pinned at its root; at its tip too while it holds or reaches. Free, it ripples and
@@ -121,7 +143,8 @@ namespace Hotshot.Claimants
         /// <param name="root">Where it grows from (world).</param>
         /// <param name="tip">Where its tip has to be, or null if it's free.</param>
         /// <param name="knotVelocity">How fast the knot is moving (world).</param>
-        public void Draw(Vector3 root, Vector3? tip, Vector3 knotVelocity, float dt)
+        /// <param name="limp">Dead: it hangs and lies on the ground (groundMask), no ripple, no floating out.</param>
+        public void Draw(Vector3 root, Vector3? tip, Vector3 knotVelocity, float dt, bool limp = false, int groundMask = 0)
         {
             if (!_placed)
             {
@@ -139,9 +162,14 @@ namespace Hotshot.Claimants
             for (int i = 1; i < Nodes; i++)
             {
                 Vector3 node = _nodes[i];
-                Vector3 velocity = (node - _previous[i]) * 0.9f;
+                Vector3 velocity = (node - _previous[i]) * (limp ? 0.96f : 0.9f);
                 _previous[i] = node;
-                node += velocity + Physics.gravity * (dt * dt * 0.3f);
+                node += velocity + Physics.gravity * (dt * dt * (limp ? 1f : 0.3f));
+                if (limp)
+                {
+                    _nodes[i] = node;
+                    continue;
+                }
 
                 float k = i / (Nodes - 1f);
                 Vector3 along = (node - _nodes[i - 1]).normalized;
@@ -151,7 +179,7 @@ namespace Hotshot.Claimants
                 _nodes[i] = node + a * (Mathf.Sin(wave) * amp) + b * (Mathf.Cos(wave * 0.8f) * amp * 0.6f);
             }
 
-            if (!tip.HasValue)
+            if (!tip.HasValue && !limp)
             {
                 // Nothing to hold: it floats out from the knot, trailing behind its motion.
                 Vector3 rest = root + Root * (0.55f * Length) - knotVelocity * 0.03f;
@@ -172,6 +200,7 @@ namespace Hotshot.Claimants
                     if (!(tip.HasValue && i + 1 == Nodes - 1)) _nodes[i + 1] -= fix;
                 }
             }
+            if (limp && groundMask != 0) LieOnGround(groundMask, Width);
 
             for (int i = 0; i < Nodes; i++)
             {

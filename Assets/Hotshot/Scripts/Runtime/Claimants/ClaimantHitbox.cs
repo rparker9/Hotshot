@@ -20,6 +20,9 @@ namespace Hotshot.Claimants
         private readonly Rigidbody _body;
         private readonly CapsuleCollider _capsule;
 
+        /// <summary>The Hitbox a hit reports, to tell which part was hit.</summary>
+        public Hitbox Hitbox { get; }
+
         public ClaimantHitbox(Transform parent, string name, float radius)
         {
             var part = new GameObject(name);
@@ -34,7 +37,14 @@ namespace Hotshot.Claimants
             _capsule = part.AddComponent<CapsuleCollider>();
             _capsule.direction = 2;   // along its z
             _capsule.radius = radius;
-            part.AddComponent<Hitbox>().ExtraTolerance = ServerTolerance;
+            Hitbox = part.AddComponent<Hitbox>();
+            Hitbox.ExtraTolerance = ServerTolerance;
+        }
+
+        /// <summary>Shootable or not (a part that's gone).</summary>
+        public void SetActive(bool on)
+        {
+            if (_body.gameObject.activeSelf != on) _body.gameObject.SetActive(on);
         }
 
         /// <summary>Stretch it between two points (world).</summary>

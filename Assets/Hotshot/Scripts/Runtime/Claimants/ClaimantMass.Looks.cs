@@ -74,8 +74,16 @@ namespace Hotshot.Claimants
             {
                 ClaimantTentacle tentacle = _tentacles[i];
                 JobKind job = JobOf(i);
-                tentacle.Show(job != JobKind.Severed);
-                if (job == JobKind.Severed) continue;
+                if (job == JobKind.Severed)
+                {
+                    // Shot off: it drops where it was, if it was ever seen there (joined late: it's just gone).
+                    if (!_severed[i] && tentacle.Drawn) SeveredTentacle.Drop(tentacle, velocity, material, GroundMask);
+                    _severed[i] = true;
+                    tentacle.Show(false);
+                    ShowParts(i, false);
+                    continue;
+                }
+                tentacle.Show(true);
 
                 Vector3 root = RootOf(tentacle, knot);
                 Vector3? tip = null;
@@ -90,8 +98,26 @@ namespace Hotshot.Claimants
                 else if (_motor != null && _motor.WorkTarget(i, root, out Vector3 work))
                     tip = tentacle.WorkToward(root, work, dt);   // its strap, the cargo or the person it's after
                 if (dead || job == JobKind.Hold || tip == null) tentacle.StopWork();
-                tentacle.Draw(root, tip, velocity, dt);
+                tentacle.Draw(root, tip, velocity, dt, dead, dead ? GroundMask : 0);
+                SpanParts(i, tentacle);
             }
+        }
+
+        /// <summary>The tentacle's hitboxes along its chain, as drawn.</summary>
+        private void SpanParts(int i, ClaimantTentacle tentacle)
+        {
+            if (i >= _parts.GetLength(0)) return;
+            for (int p = 0; p < PartRadii.Length; p++)
+            {
+                _parts[i, p].SetActive(true);
+                _parts[i, p].Span(tentacle.Node(PartEnds[p]), tentacle.Node(PartEnds[p + 1]));
+            }
+        }
+
+        private void ShowParts(int i, bool on)
+        {
+            if (i >= _parts.GetLength(0)) return;
+            for (int p = 0; p < PartRadii.Length; p++) _parts[i, p].SetActive(on);
         }
 
         /// <summary>Where a reaching tip is now: cocked back toward the knot first, then an arc onto its hold.</summary>

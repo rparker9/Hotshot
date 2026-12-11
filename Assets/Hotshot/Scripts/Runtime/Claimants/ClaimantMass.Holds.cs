@@ -29,7 +29,7 @@ namespace Hotshot.Claimants
 
         private void Think(float dt)
         {
-            if (_mask == 0) _mask = ~LayerMask.GetMask("Ragdoll", "Hitbox", "Character", "UI", "Ignore Raycast", "Water");
+            _ = Mask;   // worked out once, before anything casts with it
             Vector3 knot = _rb.position, velocity = _rb.linearVelocity, goal = Goal;
             Vector3 toGoal = goal - knot;
             float goalDistance = toGoal.magnitude;
@@ -149,7 +149,10 @@ namespace Hotshot.Claimants
         }
 
         /// <summary>The ground, for standing on: the mind's ground layers, or everything but itself and people.</summary>
-        private int GroundMask => _motor != null ? (int)_motor.GroundLayers : _mask;
+        private int GroundMask => _motor != null ? (int)_motor.GroundLayers : Mask;
+
+        /// <summary>What tentacles can hold and lie on: everything solid but itself, people, hitboxes and water.</summary>
+        private int Mask => _mask != 0 ? _mask : (_mask = ~LayerMask.GetMask("Ragdoll", "Hitbox", "Character", "UI", "Ignore Raycast", "Water"));
 
         private void Reach(Vector3 knot, Vector3 velocity, Vector3 goalWay, float goalDistance, float now)
         {

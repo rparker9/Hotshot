@@ -96,9 +96,12 @@ namespace Hotshot.Claimants
                 if (tentacle.Now == ClaimantTentacle.State.Holding && body != null && tentacle.HoldBody == body) n++;
             return n;
         }
-        /// <summary>Which tentacle this hitbox is on. None yet: tentacles get hitboxes in rebuild step 4.</summary>
+        /// <summary>Which tentacle this hitbox is on. False for the knot.</summary>
         public bool TryFindArm(Hotshot.Combat.Hitbox hitbox, out int tentacle)
         {
+            for (tentacle = 0; tentacle < _parts.GetLength(0); tentacle++)
+                for (int p = 0; p < _parts.GetLength(1); p++)
+                    if (hitbox != null && _parts[tentacle, p].Hitbox == hitbox) return true;
             tentacle = -1;
             return false;
         }
@@ -106,7 +109,9 @@ namespace Hotshot.Claimants
         private Rigidbody _rb;
         private SphereCollider _shape;
         private ClaimantMotor _motor;        // the mind's front door, or null on its own
-        private ClaimantHitbox _hitbox;      // the knot (tentacles get theirs in step 4)
+        private ClaimantHitbox _hitbox;      // the knot
+        private ClaimantHitbox[,] _parts = new ClaimantHitbox[0, 0];   // each tentacle's, root to tip
+        private bool[] _severed = new bool[0];  // already dropped off (on this machine)
         private bool[] _touching = new bool[0];
         private bool _dead;
         private ClaimantTentacle[] _tentacles = new ClaimantTentacle[0];
@@ -173,6 +178,7 @@ namespace Hotshot.Claimants
             }
             _sent = new NetHold[count];
             _touching = new bool[count];
+            _severed = new bool[count];
             foreach (ClaimantTentacle tentacle in _tentacles)   // laid out once, so the first reach starts from its tip
                 tentacle.Draw(RootOf(tentacle, transform.position), null, Vector3.zero, 0f);
             _built = true;
@@ -186,8 +192,19 @@ namespace Hotshot.Claimants
                 Debug.LogError($"[ClaimantMass] {name}: {count} tentacles, but jobs fit {ClaimantJobs.Most}. Using {ClaimantJobs.Most}.", this);
                 count = ClaimantJobs.Most;
             }
-            if (TryGetComponent(out Hotshot.Combat.Health _)) _hitbox = new ClaimantHitbox(transform, "Hitbox", radius * 1.3f);
+            // Hitboxes now (Health finds them in its Awake): the knot, and a few along each tentacle.
+            if (!TryGetComponent(out Hotshot.Combat.Health _)) return;
+            _hitbox = new ClaimantHitbox(transform, "Hitbox", radius * 1.3f);
+            _parts = new ClaimantHitbox[count, PartRadii.Length];
+            for (int i = 0; i < count; i++)
+                for (int p = 0; p < PartRadii.Length; p++)
+                    _parts[i, p] = new ClaimantHitbox(transform, $"Tentacle {i + 1} hitbox {p + 1}", PartRadii[p]);
         }
+
+        // A tentacle's hitboxes: how big each is (m, a bit kinder than it looks), root to tip, and the chain points
+        // each spans.
+        private static readonly float[] PartRadii = { 0.16f, 0.13f, 0.1f };
+        private static readonly int[] PartEnds = { 0, 4, 8, ClaimantTentacle.Nodes - 1 };
 
         /// <summary>What this tentacle is for: with no mind, every one holds on.</summary>
         private JobKind JobOf(int tentacle) => _motor != null ? _motor.Jobs[tentacle].Kind : JobKind.Hold;
