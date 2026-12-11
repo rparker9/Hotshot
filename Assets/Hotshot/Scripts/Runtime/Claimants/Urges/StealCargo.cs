@@ -62,8 +62,8 @@ namespace Hotshot.Claimants
             CargoLoad cargo = Me.Motor.Cargo;
             if (!Me.Motor.IsHolding || cargo.State != CargoState.Strapped) return false;
 
-            Vector3 from = Me.Body.Arm(arm).Root;
-            float reach = Me.Body.Arm(arm).Length;
+            Vector3 from = Me.Body.RootOf(arm);
+            float reach = Me.Body.LengthOf(arm);
 
             if (!cargo.AnyFastened)
             {

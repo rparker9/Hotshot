@@ -6,7 +6,7 @@ namespace Hotshot.Claimants
     /// What each arm is for. One rule: keep as many hands holding on as it thinks it needs, plus a few spare, and put the
     /// rest to work on whatever it wants most (ClaimantUrge.TryFindWork). Feeling the truck throw it about makes it
     /// want more hands on; hunger makes it keep fewer spare; being thrown off teaches it to keep more. Hands that hold
-    /// too much for too long tire and slip; the ride can also tear a hand off outright (ClaimantHolds, Torn).
+    /// too much for too long tire and slip; the ride can also tear a hand off outright (ClaimantMass, Torn).
     /// Server only, like the mind.
     /// </summary>
     public sealed class ClaimantHands
@@ -56,7 +56,7 @@ namespace Hotshot.Claimants
 
         public void Lost(int arm) => _me.Motor.ServerSetJob(arm, ArmJob.Severed);
 
-        /// <summary>The ride tore this hand off its hold (ClaimantHolds): it flails, then grabs again, already tired.</summary>
+        /// <summary>The ride tore this hand off its hold (ClaimantMass): it flails, then grabs again, already tired.</summary>
         public void Torn(int arm)
         {
             if (_me.Motor.Jobs[arm].Kind != JobKind.Hold) return;

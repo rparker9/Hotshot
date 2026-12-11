@@ -1799,9 +1799,23 @@ MonoBehaviour:
   m_GameObject: {fileID: 644902130}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aef23d84cb3756748aaf8154cfcb6b0e, type: 3}
+  m_Script: {fileID: 11500000, guid: 1ec9a6b82a34485a9b4a3b1fd8116671, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Hotshot.Claimants::Hotshot.Claimants.ClaimantBody
+  m_EditorClassIdentifier: Hotshot.Claimants::Hotshot.Claimants.ClaimantMass
+  mass: 60
+  radius: 0.32
+  count: 10
+  length: 2.8
+  uneven: 0.35
+  thickness: 0.12
+  strength: 2.4
+  reelSpeed: 14
+  topSpeed: 30
+  pump: 0.15
+  handSpeed: 14
+  maxMoving: 3
+  material: {fileID: 2100000, guid: d8e33f5dbf120f9409dacf8ccfc85b2d, type: 2}
+  looseness: 0.5
 --- !u!114 &644902132
 MonoBehaviour:
   m_ObjectHideFlags: 0

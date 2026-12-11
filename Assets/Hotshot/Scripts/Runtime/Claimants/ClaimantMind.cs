@@ -16,7 +16,7 @@ namespace Hotshot.Claimants
     ///
     /// Leave it unticked: the motor switches it on, on the server only.
     /// </summary>
-    [RequireComponent(typeof(ClaimantMotor), typeof(ClaimantBody), typeof(ClaimantWounds))]
+    [RequireComponent(typeof(ClaimantMotor), typeof(ClaimantMass), typeof(ClaimantWounds))]
     public sealed class ClaimantMind : MonoBehaviour
     {
         private const float Stubbornness = 0.1f;   // how much more it wants what it's already doing, so it doesn't dither
@@ -46,7 +46,8 @@ namespace Hotshot.Claimants
 
         public ClaimantProfile Profile { get; private set; }
         public ClaimantMotor Motor { get; private set; }
-        public ClaimantBody Body { get; private set; }
+        /// <summary>Its body: the knot and its tentacles.</summary>
+        public ClaimantMass Body { get; private set; }
         public ClaimantWounds Wounds { get; private set; }
         public ClaimantFeelings Feelings => feelings;
         public ClaimantTemper Temper { get; private set; }
@@ -62,7 +63,7 @@ namespace Hotshot.Claimants
         private void Awake()
         {
             Motor = GetComponent<ClaimantMotor>();
-            Body = GetComponent<ClaimantBody>();
+            Body = GetComponent<ClaimantMass>();
             Wounds = GetComponent<ClaimantWounds>();
             Profile = Motor.Profile;
 
@@ -136,7 +137,7 @@ namespace Hotshot.Claimants
 
         private void LateUpdate()
         {
-            if (Motor.Vehicle != null) Temper.Look(Motor.Vehicle, Motor.Grips.Bounds);
+            if (Motor.Vehicle != null) Temper.Look(Motor.Vehicle, Motor.Bounds);
         }
 
         /// <summary>The strongest urge gets its way.</summary>
@@ -188,7 +189,6 @@ namespace Hotshot.Claimants
             feelings.Failed();
             Temper.ThrownOff();
             Hands.LearnFromFall();
-            Routes.RememberThisSpot();
 
             // That didn't work: whatever it was after has to win it over again.
             Current?.End();

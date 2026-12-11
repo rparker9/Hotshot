@@ -111,7 +111,7 @@ namespace Hotshot.Claimants
             job = ArmJob.Grab;
             cost = float.MaxValue;
             if (_after == null || Me.Hands.Count(JobKind.Grab) >= GrabbingArms) return false;
-            cost = Vector3.Distance(Me.Body.Arm(arm).Root, _after.Who.transform.position) - Me.Body.Arm(arm).Length;
+            cost = Vector3.Distance(Me.Body.RootOf(arm), _after.Who.transform.position) - Me.Body.LengthOf(arm);
             return true;
         }
 

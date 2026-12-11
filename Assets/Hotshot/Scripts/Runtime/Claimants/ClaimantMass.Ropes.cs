@@ -33,13 +33,15 @@ namespace Hotshot.Claimants
             float swingPump = Stuck > 0.4f ? pump : 0f;
 
             Vector3 pull = Vector3.zero;
-            foreach (ClaimantTentacle tentacle in _tentacles)
+            for (int i = 0; i < _tentacles.Length; i++)
             {
+                ClaimantTentacle tentacle = _tentacles[i];
                 if (tentacle.Now != ClaimantTentacle.State.Holding) continue;
                 Vector3 hold = tentacle.Hold;
                 if (Vector3.Distance(hold, knot) > tentacle.Length * 1.12f)
                 {
                     tentacle.LetGo(0.15f);   // torn off
+                    Torn?.Invoke(i);
                     continue;
                 }
 

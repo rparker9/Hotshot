@@ -11,7 +11,7 @@ namespace Hotshot.Claimants
     ///
     /// How it feels about that is ClaimantFeelings, and what it does about it is up to its urges. Only the server ever hears about damage, so only the server's copy does anything.
     /// </summary>
-    [RequireComponent(typeof(Health), typeof(ClaimantBody))]
+    [RequireComponent(typeof(Health), typeof(ClaimantMass))]
     public sealed class ClaimantWounds : MonoBehaviour
     {
         [Header("Readout (changing these does nothing)")]
@@ -19,7 +19,7 @@ namespace Hotshot.Claimants
         [SerializeField] private float[] arms;
 
         private Health _health;
-        private ClaimantBody _body;
+        private ClaimantMass _body;
         private ClaimantProfile _profile;
 
         /// <summary>SERVER: whoever this is shot it, for this much damage.</summary>
@@ -40,7 +40,7 @@ namespace Hotshot.Claimants
         private void Awake()
         {
             _health = GetComponent<Health>();
-            _body = GetComponent<ClaimantBody>();
+            _body = GetComponent<ClaimantMass>();
             _profile = GetComponent<ClaimantMotor>().Profile;
             ArmsLeft = _body.ArmCount;
             arms = new float[ArmsLeft];

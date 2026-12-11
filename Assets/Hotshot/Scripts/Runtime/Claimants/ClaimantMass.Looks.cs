@@ -66,16 +66,30 @@ namespace Hotshot.Claimants
                 _lumps[i].localPosition = (Vector3)Lumps[i] * radius + _lumpOffset[i];
             }
 
+            _hitbox?.Span(knot + Vector3.left * (radius * 0.3f), knot + Vector3.right * (radius * 0.3f));
+
             float now = Time.time;
-            foreach (ClaimantTentacle tentacle in _tentacles)
+            bool dead = _dead || (_motor != null && _motor.Situation == ClaimantSituation.Dead);
+            for (int i = 0; i < _tentacles.Length; i++)
             {
+                ClaimantTentacle tentacle = _tentacles[i];
+                JobKind job = JobOf(i);
+                tentacle.Show(job != JobKind.Severed);
+                if (job == JobKind.Severed) continue;
+
                 Vector3 root = RootOf(tentacle, knot);
-                Vector3? tip = tentacle.Now switch
-                {
-                    ClaimantTentacle.State.Holding when tentacle.HoldIsThere => tentacle.Hold,
-                    ClaimantTentacle.State.Reaching when tentacle.HoldIsThere => Strike(tentacle, root, knot, now),
-                    _ => null,
-                };
+                Vector3? tip = null;
+                if (dead) { }   // limp: everything free
+                else if (job == JobKind.Hold)
+                    tip = tentacle.Now switch
+                    {
+                        ClaimantTentacle.State.Holding when tentacle.HoldIsThere => tentacle.Hold,
+                        ClaimantTentacle.State.Reaching when tentacle.HoldIsThere => Strike(tentacle, root, knot, now),
+                        _ => null,
+                    };
+                else if (_motor != null && _motor.WorkTarget(i, root, out Vector3 work))
+                    tip = tentacle.WorkToward(root, work, dt);   // its strap, the cargo or the person it's after
+                if (dead || job == JobKind.Hold || tip == null) tentacle.StopWork();
                 tentacle.Draw(root, tip, velocity, dt);
             }
         }

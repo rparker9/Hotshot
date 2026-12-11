@@ -70,6 +70,30 @@ namespace Hotshot.Claimants
             Cool = cool;
         }
 
+        /// <summary>Shown, or not (cut off).</summary>
+        public void Show(bool shown)
+        {
+            if (_view != null && _view.gameObject.activeSelf != shown) _view.gameObject.SetActive(shown);
+        }
+
+        private Vector3 _work;
+        private bool _working;
+
+        /// <summary>
+        /// A work tentacle's tip: it closes in on its target quickly (not in one frame), and as far as it reaches.
+        /// </summary>
+        public Vector3 WorkToward(Vector3 root, Vector3 target, float dt)
+        {
+            if (!_working) _work = Tip;
+            _working = true;
+            _work = Vector3.Lerp(_work, target, 1f - Mathf.Exp(-14f * dt));
+            Vector3 out_ = _work - root;
+            return root + Vector3.ClampMagnitude(out_, Length);
+        }
+
+        /// <summary>No work this frame: next time it starts from where its tip is.</summary>
+        public void StopWork() => _working = false;
+
         public void Destroy()
         {
             if (_view != null) Object.Destroy(_view.gameObject);

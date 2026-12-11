@@ -17,10 +17,12 @@ namespace Hotshot.Claimants
     /// The knot is a real physics body (a sphere on the Ragdoll layer: it hits the world and vehicles, not people or
     /// bullets). It doesn't turn: only where it is matters.
     ///
-    /// REBUILD STEP 2: networked, not hooked up to the mind yet. It wants one thing (ServerSetGoal). Prefab:
-    /// Prefabs/ClaimantMass (in the network prefab list), spawned by the test keys in Spikes/ClaimantMassTestSpawner.
-    /// All tuning is here for now, to change in the Inspector while it plays; step 3 moves it into ClaimantProfile.
+    /// With a ClaimantMotor beside it (the claimant), the mind drives it through the motor: where to be, what each
+    /// tentacle is for (Hold tentacles hold on; Pull, Carry and Grab ones reach for their work), how fast it can go.
+    /// On its own (Prefabs/ClaimantMass, the test keys in Spikes/ClaimantMassTestSpawner) every tentacle holds and it
+    /// wants whatever ServerSetGoal says. Tuning is here for now, to change in the Inspector while it plays.
     /// </summary>
+    [DefaultExecutionOrder(-10)]   // Awake: its hitbox has to be there before Health looks for it
     [DisallowMultipleComponent]
     public sealed partial class ClaimantMass : NetBehaviour
     {
@@ -69,9 +71,44 @@ namespace Hotshot.Claimants
         public float Stuck { get; private set; }
         /// <summary>How fast it's moving relative to what it's after (m/s).</summary>
         public float RelativeSpeed { get; private set; }
+        /// <summary>The ground is right under its knot.</summary>
+        public bool Grounded { get; private set; }
+        /// <summary>Within Arriving of where it wants to be.</summary>
+        public bool Arrived { get; private set; }
+
+        /// <summary>SERVER: a tentacle was torn off its hold.</summary>
+        public event System.Action<int> Torn;
+
+        /// <summary>How many tentacles it's built with (all of them, cut off or not).</summary>
+        public int ArmCount => count;
+        public Vector3 RootOf(int tentacle) => RootOf(_tentacles[tentacle], transform.position);
+        public float LengthOf(int tentacle) => _tentacles[tentacle].Length;
+        /// <summary>
+        /// SERVER: the tentacle is touching what its job needs: holding on (Hold), or within reach of its strap, the
+        /// cargo or the person it's after (Pull, Carry, Grab).
+        /// </summary>
+        public bool IsTouching(int tentacle) => tentacle < _touching.Length && _touching[tentacle];
+        /// <summary>Tentacles holding on to this body.</summary>
+        public int HoldsOn(Rigidbody body)
+        {
+            int n = 0;
+            foreach (ClaimantTentacle tentacle in _tentacles)
+                if (tentacle.Now == ClaimantTentacle.State.Holding && body != null && tentacle.HoldBody == body) n++;
+            return n;
+        }
+        /// <summary>Which tentacle this hitbox is on. None yet: tentacles get hitboxes in rebuild step 4.</summary>
+        public bool TryFindArm(Hotshot.Combat.Hitbox hitbox, out int tentacle)
+        {
+            tentacle = -1;
+            return false;
+        }
 
         private Rigidbody _rb;
         private SphereCollider _shape;
+        private ClaimantMotor _motor;        // the mind's front door, or null on its own
+        private ClaimantHitbox _hitbox;      // the knot (tentacles get theirs in step 4)
+        private bool[] _touching = new bool[0];
+        private bool _dead;
         private ClaimantTentacle[] _tentacles = new ClaimantTentacle[0];
         private bool _built;
 
@@ -135,9 +172,32 @@ namespace Hotshot.Claimants
                 _tentacles[i] = new ClaimantTentacle(root, length * Roll(uneven), thickness * Roll(0.2f), _looks, material);
             }
             _sent = new NetHold[count];
+            _touching = new bool[count];
             foreach (ClaimantTentacle tentacle in _tentacles)   // laid out once, so the first reach starts from its tip
                 tentacle.Draw(RootOf(tentacle, transform.position), null, Vector3.zero, 0f);
             _built = true;
+        }
+
+        private void Awake()
+        {
+            _motor = GetComponent<ClaimantMotor>();
+            if (count > ClaimantJobs.Most)
+            {
+                Debug.LogError($"[ClaimantMass] {name}: {count} tentacles, but jobs fit {ClaimantJobs.Most}. Using {ClaimantJobs.Most}.", this);
+                count = ClaimantJobs.Most;
+            }
+            if (TryGetComponent(out Hotshot.Combat.Health _)) _hitbox = new ClaimantHitbox(transform, "Hitbox", radius * 1.3f);
+        }
+
+        /// <summary>What this tentacle is for: with no mind, every one holds on.</summary>
+        private JobKind JobOf(int tentacle) => _motor != null ? _motor.Jobs[tentacle].Kind : JobKind.Hold;
+
+        /// <summary>SERVER: dead. Every tentacle lets go, for good.</summary>
+        public void ServerDie()
+        {
+            if (!RequireServer()) return;
+            _dead = true;
+            foreach (ClaimantTentacle tentacle in _tentacles) tentacle.LetGo(float.MaxValue);
         }
 
         public override void OnDestroy()
@@ -160,7 +220,7 @@ namespace Hotshot.Claimants
             if (!_built || !IsServer) return;   // the others play it back (ClaimantMass.Net.cs)
             float dt = Time.fixedDeltaTime;
             Think(dt);
-            Pull(dt);
+            if (!_dead) Pull(dt);
             SendHolds();
         }
 

@@ -37,17 +37,25 @@ namespace Hotshot.Claimants
             Vector3 helps = (goalWay + Vector3.up * WeightCarried).normalized;
             float now = Time.time;
 
-            // Hands land; count what's holding.
+            Arrived = goalDistance <= Arriving;
+            Grounded = Physics.Raycast(knot, Vector3.down, radius + 0.3f, GroundMask, QueryTriggerInteraction.Ignore);
+            if (_dead) return;
+
+            // Hands land; count what's holding. Tentacles given other work (or slipped) let go of what they held.
             Holding = HoldingVehicle = Moving = 0;
-            foreach (ClaimantTentacle tentacle in _tentacles)
+            for (int i = 0; i < _tentacles.Length; i++)
             {
-                if (tentacle.Now != ClaimantTentacle.State.Free && !tentacle.HoldIsThere) tentacle.LetGo(0f);
+                ClaimantTentacle tentacle = _tentacles[i];
+                JobKind job = JobOf(i);
+                if (tentacle.Now != ClaimantTentacle.State.Free && (!tentacle.HoldIsThere || job != JobKind.Hold)) tentacle.LetGo(0f);
+                _touching[i] = job == JobKind.Hold ? tentacle.Now == ClaimantTentacle.State.Holding : Reaches(i, knot);
                 if (tentacle.Now == ClaimantTentacle.State.Reaching && now >= tentacle.Start + tentacle.Duration)
                 {
                     bool reaches = Vector3.Distance(RootOf(tentacle, knot), tentacle.Hold) < tentacle.Length * 1.05f;
                     tentacle.Now = reaches ? ClaimantTentacle.State.Holding : ClaimantTentacle.State.Free;
                     tentacle.Rope = Vector3.Distance(knot, tentacle.Hold);
                 }
+                if (job == JobKind.Hold) _touching[i] = tentacle.Now == ClaimantTentacle.State.Holding;
                 if (tentacle.Now == ClaimantTentacle.State.Holding)
                 {
                     Holding++;
@@ -132,12 +140,24 @@ namespace Hotshot.Claimants
         // TAKING HOLD
         // ============================================================
 
+        /// <summary>A work tentacle can reach what its job needs (it's touching it).</summary>
+        private bool Reaches(int i, Vector3 knot)
+        {
+            Vector3 root = RootOf(_tentacles[i], knot);
+            return _motor != null && _motor.WorkTarget(i, root, out Vector3 point)
+                   && Vector3.Distance(root, point) <= _tentacles[i].Length * 1.02f;
+        }
+
+        /// <summary>The ground, for standing on: the mind's ground layers, or everything but itself and people.</summary>
+        private int GroundMask => _motor != null ? (int)_motor.GroundLayers : _mask;
+
         private void Reach(Vector3 knot, Vector3 velocity, Vector3 goalWay, float goalDistance, float now)
         {
             bool panic = Holding < 2;
-            foreach (ClaimantTentacle tentacle in _tentacles)
+            for (int i = 0; i < _tentacles.Length; i++)
             {
-                if (tentacle.Now != ClaimantTentacle.State.Free) continue;
+                ClaimantTentacle tentacle = _tentacles[i];
+                if (tentacle.Now != ClaimantTentacle.State.Free || JobOf(i) != JobKind.Hold) continue;
                 tentacle.Cool -= Time.fixedDeltaTime;
                 if (tentacle.Cool > 0f) continue;
                 if (!panic && Moving >= maxMoving) break;

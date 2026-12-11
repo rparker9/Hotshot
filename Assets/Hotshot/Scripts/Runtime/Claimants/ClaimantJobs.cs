@@ -49,15 +49,16 @@ namespace Hotshot.Claimants
         };
     }
 
-    /// <summary>Every arm's job, four bits each. Default: all of them hold on.</summary>
+    /// <summary>Every tentacle's job, four bits each (up to 16 tentacles). Default: all of them hold on.</summary>
     public struct ClaimantJobs
     {
-        public uint Bits;
+        public const int Most = 16;
+        public ulong Bits;
 
         public ArmJob this[int arm]
         {
-            get => ArmJob.FromCode((Bits >> (arm * 4)) & 15u);
-            set => Bits = (Bits & ~(15u << (arm * 4))) | (value.Code << (arm * 4));
+            get => ArmJob.FromCode((uint)((Bits >> (arm * 4)) & 15ul));
+            set => Bits = (Bits & ~(15ul << (arm * 4))) | ((ulong)value.Code << (arm * 4));
         }
 
         /// <summary>Every arm it still has holds on, apart from any that have the cargo.</summary>

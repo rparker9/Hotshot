@@ -19,11 +19,7 @@ namespace Hotshot.Claimants
 
         public override void End() => _scaredOff = false;
 
-        public override void Begin()
-        {
-            _scaredOff = true;
-            if (Me.Motor.IsHolding) Me.Routes.RememberThisSpot();
-        }
+        public override void Begin() => _scaredOff = true;
 
         public override void Act(float dt) => Me.Routes.RunRoundTo(180f, Distance);
     }

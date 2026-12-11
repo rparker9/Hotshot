@@ -47,21 +47,4 @@ namespace Hotshot.Claimants
         public override int GetHashCode() => HashCode.Combine(Kind, Place);
     }
 
-    /// <summary>How it got into the air. There's one way of being in the air; this is what makes each time different.</summary>
-    public struct ClaimantFlight : INetworkSerializable, IEquatable<ClaimantFlight>
-    {
-        public Vector3 Push;     // m/s, on top of the vehicle's own speed
-        public bool Tumbling;    // out of control: it bounces and rolls before it's back on its hands
-
-        public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
-        {
-            serializer.SerializeValue(ref Push);
-            serializer.SerializeValue(ref Tumbling);
-        }
-
-        public bool Equals(ClaimantFlight other) =>
-            Push == other.Push && Tumbling == other.Tumbling;
-        public override bool Equals(object obj) => obj is ClaimantFlight other && Equals(other);
-        public override int GetHashCode() => HashCode.Combine(Push, Tumbling);
-    }
 }
