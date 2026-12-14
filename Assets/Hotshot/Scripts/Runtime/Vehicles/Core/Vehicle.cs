@@ -133,7 +133,7 @@ namespace Hotshot.Vehicles
 
         private void FixedUpdate()
         {
-            if (!IsServer) return;
+            if (!IsSpawned || !IsServer) return;
 
             float dt = Time.fixedDeltaTime;
             _lastControls = _controlSource != null ? _controlSource.GetControls() : VehicleControls.Parked;
@@ -164,7 +164,7 @@ namespace Hotshot.Vehicles
 
         private void OnCollisionEnter(Collision collision)
         {
-            if (!IsServer) return;
+            if (!IsSpawned || !IsServer) return;
 
             float speed = collision.relativeVelocity.magnitude;
             if (speed < impactSpeedThreshold) return;
