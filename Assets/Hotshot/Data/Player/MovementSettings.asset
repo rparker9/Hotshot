@@ -16,7 +16,7 @@ MonoBehaviour:
   runSpeed: 5.5
   sprintSpeed: 8
   crouchSpeed: 2.5
-  sprintDelay: 1
+  sprintDelay: 3
   sprintMinForward: 0.5
   groundAccel: 55
   groundDecel: 75
