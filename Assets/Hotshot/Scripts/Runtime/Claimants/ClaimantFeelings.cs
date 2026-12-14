@@ -10,7 +10,7 @@ namespace Hotshot.Claimants
     [Serializable]
     public sealed class ClaimantFeelings
     {
-        [Tooltip("For the cargo. 0 = patient and careful, 1 = reckless. Drag it while playing to see what it does.")]
+        [Tooltip("0 = patient and careful, 1 = reckless. Drag it while playing to see what it does.")]
         [SerializeField, Range(0f, 1f)] private float hunger;
         [Tooltip("0 = calm, 1 = terrified. Drag it while playing to see what it does.")]
         [SerializeField, Range(0f, 1f)] private float fear;

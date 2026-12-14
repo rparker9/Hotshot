@@ -1,13 +1,13 @@
 using Unity.Netcode;
 using UnityEngine;
-using Hotshot.Cargo;
 using Hotshot.Characters;
+using Hotshot.Vehicles;
 
 namespace Hotshot.Claimants
 {
     /// <summary>
     /// The network side of ClaimantMotor: the server's decisions (situation, goal, every tentacle's job, how fast it can
-    /// go, who it's after). The body syncs itself (ClaimantMass.Net.cs). ClaimantMotor.cs is the rest.
+    /// go, who it's after, the vehicle it hunts). The body syncs itself (ClaimantMass.Net.cs). ClaimantMotor.cs is the rest.
     /// </summary>
     public sealed partial class ClaimantMotor
     {
@@ -16,7 +16,7 @@ namespace Hotshot.Claimants
         private readonly NetworkVariable<ulong> _netJobs = new(0ul);
         private readonly NetworkVariable<float> _netSpeed = new(0f);
         private readonly NetworkVariable<NetworkObjectReference> _netPrey = new();
-        private readonly NetworkVariable<NetworkObjectReference> _netCargo = new();
+        private readonly NetworkVariable<NetworkObjectReference> _netVehicle = new();
 
         public override void OnNetworkSpawn()
         {
@@ -26,9 +26,9 @@ namespace Hotshot.Claimants
             if (IsServer)
             {
                 _netGoal.Value = Goal.Rounded();
-                _netCargo.Value = cargo != null ? new NetworkObjectReference(cargo.NetworkObject) : default;
+                _netVehicle.Value = _vehicle != null ? new NetworkObjectReference(_vehicle.NetworkObject) : default;
             }
-            else if (_netCargo.Value.TryGet(out NetworkObject on)) cargo = on.GetComponent<CargoLoad>();   // the others need it to draw
+            else if (_netVehicle.Value.TryGet(out NetworkObject on)) _vehicle = on.GetComponent<Vehicle>();   // the others move it against their own copy
             Goal = _netGoal.Value;
             Situation = _netSituation.Value;   // joined late: whatever it's doing
             Begin();
@@ -39,7 +39,7 @@ namespace Hotshot.Claimants
             if (TryGetComponent(out ClaimantMind mind)) mind.enabled = false;
         }
 
-        /// <summary>SERVER: go after this person. Null: back to the cargo.</summary>
+        /// <summary>SERVER: go after this person. Null: no one.</summary>
         public void ServerSetPrey(CharacterRoot prey)
         {
             if (!RequireServer() || prey == Prey) return;

@@ -18,7 +18,7 @@ namespace Hotshot.Claimants
     /// bullets). It doesn't turn: only where it is matters.
     ///
     /// The mind drives it through the ClaimantMotor beside it: where to be, what each tentacle is for (Hold tentacles
-    /// hold on; Pull, Carry and Grab ones reach for their work), how fast it can go. All its tuning is in the claimant's
+    /// hold on; Grab ones reach for their work), how fast it can go. All its tuning is in the claimant's
     /// Profile (build: read when it spawns; tentacles: read as it goes, so it can be changed while it plays).
     /// </summary>
     [DefaultExecutionOrder(-10)]   // Awake: its hitbox has to be there before Health looks for it
@@ -71,8 +71,8 @@ namespace Hotshot.Claimants
         public Vector3 RootOf(int tentacle) => RootOf(_tentacles[tentacle], transform.position);
         public float LengthOf(int tentacle) => _tentacles[tentacle].Length;
         /// <summary>
-        /// SERVER: the tentacle is touching what its job needs: holding on (Hold), or within reach of its strap, the
-        /// cargo or the person it's after (Pull, Carry, Grab).
+        /// SERVER: the tentacle is touching what its job needs: holding on (Hold), or within reach of
+        /// the person it's after (Grab).
         /// </summary>
         public bool IsTouching(int tentacle) => tentacle < _touching.Length && _touching[tentacle];
         /// <summary>Tentacles holding on to this body.</summary>

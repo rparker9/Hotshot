@@ -107,7 +107,6 @@ namespace Hotshot.Claimants
                     if (_jobTime[i] > SlipTime) Give(i, ArmJob.Hold);
                     continue;
                 }
-                if (kind == JobKind.Carry && _me.Motor.HasCargo) continue;   // it won't let go of that
 
                 // Effort squared: twice the load tires a hand four times as fast.
                 float effort = _me.Motor.IsHolding && Grips(i) ? share / (_me.Profile.grip.handStrength * _strength[i]) : 0f;
@@ -148,12 +147,8 @@ namespace Hotshot.Claimants
             if (holds > wanted && (_me.Motor.HasArrived || urge.WorksOnTheWay)) FreeOneArm(urge);
         }
 
-        /// <summary>Busy with something it could be called away from. The cargo, once it has it, isn't.</summary>
-        private bool IsWorking(int arm)
-        {
-            JobKind kind = _me.Motor.Jobs[arm].Kind;
-            return kind is JobKind.Pull or JobKind.Grab || (kind == JobKind.Carry && !_me.Motor.HasCargo);
-        }
+        /// <summary>Busy with something it could be called away from.</summary>
+        private bool IsWorking(int arm) => _me.Motor.Jobs[arm].Kind == JobKind.Grab;
 
         /// <summary>Put the holding arm that's best placed for it to work.</summary>
         private void FreeOneArm(ClaimantUrge urge)
@@ -177,20 +172,6 @@ namespace Hotshot.Claimants
         {
             for (int i = 0; i < Arms; i++)
                 if (IsWorking(i)) Give(i, ArmJob.Hold);
-        }
-
-        /// <summary>Two arms on the cargo while it can spare them, else one. Shoot one off and another takes over.</summary>
-        public void KeepCarrying()
-        {
-            int wanted = _me.Wounds.ArmsLeft >= 4 ? 2 : 1;
-            int carriers = Count(JobKind.Carry);
-            for (int i = Arms - 1; i >= 0 && carriers != wanted; i--)
-            {
-                JobKind kind = _me.Motor.Jobs[i].Kind;
-                if (kind == JobKind.Severed || (kind == JobKind.Carry) == (carriers < wanted)) continue;
-                Give(i, carriers < wanted ? ArmJob.Carry : ArmJob.Hold);
-                carriers += carriers < wanted ? 1 : -1;
-            }
         }
 
         public void Give(int arm, ArmJob job)

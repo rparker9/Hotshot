@@ -76,8 +76,6 @@ namespace Hotshot.Claimants
             [Unit("m/s")][Min(1f)] public float desperateSpeed = 34f;
             [Tooltip("How much slower it is when it's nearly dead. 0.4 = 40% slower. Lost arms and lost health count equally.")]
             [Range(0f, 1f)] public float slowedByWounds = 0.4f;
-            [Tooltip("How fast it runs with the cargo, next to without it.")]
-            [Range(0.1f, 1f)] public float speedWithCargo = 0.75f;
         }
 
         [Serializable]
@@ -91,8 +89,6 @@ namespace Hotshot.Claimants
             [Range(0, 3)] public int mostLessons = 2;
             [Tooltip("How quickly a rough ride is forgotten. Lower = stays clinging for longer after a swerve.")]
             [Unit("m/s²/s")][Min(0f)] public float nerve = 6f;
-            [Tooltip("How long one hand takes to pull one strap off.")]
-            [Unit("s")][Min(0.1f)] public float pullTime = 7f;
         }
 
         [Serializable]
@@ -100,7 +96,7 @@ namespace Hotshot.Claimants
         {
             [Tooltip("How often it reconsiders. Slower = easier to surprise.")]
             [Unit("s")][Min(0.05f)] public float reactionTime = 0.3f;
-            [Tooltip("How fast its hunger for the cargo grows. Twice this while the truck is getting away.")]
+            [Tooltip("How fast its hunger grows. Twice this while the truck is getting away.")]
             [Min(0f)][FormerlySerializedAs("urgencyPerSecond")] public float hungerPerSecond = 0.02f;
             [Tooltip("How much hungrier it gets each time it's thrown off, or gives up on someone.")]
             [Min(0f)][FormerlySerializedAs("urgencyPerFailure")] public float hungerPerFailure = 0.25f;

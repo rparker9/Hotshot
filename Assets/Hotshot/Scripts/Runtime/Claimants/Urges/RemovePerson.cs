@@ -24,7 +24,6 @@ namespace Hotshot.Claimants
         public override float Want()
         {
             _worst = null;
-            if (Me.Motor.HasCargo) return 0f;   // its arms are full, and it has what it came for
 
             float most = 0f;
             foreach (ClaimantTemper.Person person in Me.Temper.People)

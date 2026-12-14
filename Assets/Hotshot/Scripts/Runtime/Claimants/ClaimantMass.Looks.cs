@@ -96,7 +96,7 @@ namespace Hotshot.Claimants
                         _ => null,
                     };
                 else if (_motor != null && _motor.WorkTarget(i, root, out Vector3 work))
-                    tip = tentacle.WorkToward(root, work, dt);   // its strap, the cargo or the person it's after
+                    tip = tentacle.WorkToward(root, work, dt);   // the person it's after
                 if (dead || job == JobKind.Hold || tip == null) tentacle.StopWork();
                 tentacle.Draw(root, tip, velocity, dt, dead, dead ? GroundMask : 0);
                 SpanParts(i, tentacle);

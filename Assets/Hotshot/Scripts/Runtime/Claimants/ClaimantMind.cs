@@ -12,7 +12,7 @@ namespace Hotshot.Claimants
     ///   Routes: how to get to things.
     ///
     /// Update is the whole of it. Nothing here knows what any particular urge does: what it looks like it's doing
-    /// (stalking, stealing, hunting, sulking, running for it) is only ever the strongest urge getting its way.
+    /// (stalking, hunting, sulking, running for it) is only ever the strongest urge getting its way.
     ///
     /// Leave it unticked: the motor switches it on, on the server only.
     /// </summary>
@@ -73,7 +73,7 @@ namespace Hotshot.Claimants
             Routes = new ClaimantRoutes(this);
 
             // Everything it could want. Add to this to teach it something new.
-            _urges = new ClaimantUrge[] { new StealCargo(this), new RemovePerson(this), new KeepAway(this), new GoHome(this) };
+            _urges = new ClaimantUrge[] { new Stalk(this), new RemovePerson(this), new KeepAway(this) };
             _wants = new float[_urges.Length];
             urges = new Reading[_urges.Length];
             for (int i = 0; i < _urges.Length; i++) urges[i].urge = _urges[i].GetType().Name;
@@ -148,7 +148,8 @@ namespace Hotshot.Claimants
             for (int i = 0; i < _urges.Length; i++)
             {
                 _wants[i] = _urges[i].Want();
-                float want = _wants[i] + (_urges[i] == Current ? Stubbornness : 0f);
+                // Stubborn only about what it still wants: an urge that wants nothing has nothing to act on.
+                float want = _wants[i] + (_urges[i] == Current && _wants[i] > 0f ? Stubbornness : 0f);
                 if (want <= most) continue;
                 most = want;
                 strongest = _urges[i];
@@ -199,7 +200,6 @@ namespace Hotshot.Claimants
         private void Die()
         {
             Current?.End();
-            if (Motor.Cargo != null) Motor.Cargo.ServerDrop();   // only if it has it
             Motor.ServerDie();
             Current = null;
             ShowReadout();
@@ -210,15 +210,14 @@ namespace Hotshot.Claimants
         // HELPERS
         // ============================================================
 
-        /// <summary>As fast as its hunger, its wounds and what it's carrying let it.</summary>
+        /// <summary>As fast as its hunger and its wounds let it.</summary>
         private float RunningSpeed
         {
             get
             {
                 ClaimantProfile.Running running = Profile.running;
                 float speed = Mathf.Lerp(running.calmSpeed, running.desperateSpeed, feelings.Hunger);
-                speed *= 1f - running.slowedByWounds * (1f - Wounds.Fitness);
-                return Motor.HasCargo ? speed * running.speedWithCargo : speed;
+                return speed * (1f - running.slowedByWounds * (1f - Wounds.Fitness));
             }
         }
 

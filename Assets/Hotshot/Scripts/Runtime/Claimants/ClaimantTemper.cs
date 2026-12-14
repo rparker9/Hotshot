@@ -11,8 +11,7 @@ namespace Hotshot.Claimants
     /// blames the driver when it's thrown off.
     ///
     /// It keeps two scores for each person. Annoyance is temper: it fades, and hunger drowns it out. Blame is what
-    /// it has learned: this person keeps costing it the cargo. Hunger doesn't touch that, because getting rid of
-    /// them is how it gets the cargo.
+    /// it has learned: this person keeps getting in its way. Hunger doesn't touch that.
     ///
     /// This only keeps score: what it does about it is the RemovePerson urge. Server only, like the mind.
     /// </summary>

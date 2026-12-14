@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 193fb93f92d57824a852b364d20d99d4, type: 3}
   m_Name: HeadBobSettings
   m_EditorClassIdentifier: Hotshot.Player::Hotshot.Player.HeadBobSettings
-  strength: 0.25
+  strength: 0
   smoothing: 8
   rollStrength: 0.5
   maxRoll: 1.2

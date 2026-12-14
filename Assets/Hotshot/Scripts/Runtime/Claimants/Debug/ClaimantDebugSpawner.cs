@@ -1,14 +1,14 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 using Unity.Netcode;
-using Hotshot.Cargo;
+using Hotshot.Vehicles;
 
 namespace Hotshot.Claimants
 {
     /// <summary>
-    /// DEBUG KEYS: spawn claimants (the Claimant prefab, from the network prefab list) after the cargo, with the nearest
-    /// ClaimantDen as their home. Host only: the server simulates them, and every player sees them. Starts itself in the
-    /// editor and debug builds; nothing to set up beyond a CargoLoad on a vehicle and a ClaimantDen in the scene.
+    /// DEBUG KEYS: spawn claimants (the Claimant prefab, from the network prefab list) after the vehicle. Host only: the
+    /// server simulates them, and every player sees them. Starts itself in the editor and debug builds; nothing to set
+    /// up beyond a spawned Vehicle.
     ///   F8  behind the truck, on the ground     F9  beside it, at its speed     F10 in its path, still
     ///   F11 remove them all                     F12 shake every one off (as if shot off)
     /// The readout (bottom left, host) shows what each wants, how it's holding and how hurt it is.
@@ -65,11 +65,11 @@ namespace Hotshot.Claimants
                                "(Prefabs/Claimant should be in DefaultNetworkPrefabs).");
                 return;
             }
-            CargoLoad cargo = FindAnyObjectByType<CargoLoad>();
-            Rigidbody truck = cargo != null && cargo.Vehicle != null ? cargo.Vehicle.GetComponent<Rigidbody>() : null;
+            Vehicle vehicle = FindAnyObjectByType<Vehicle>();
+            Rigidbody truck = vehicle != null && vehicle.IsSpawned ? vehicle.Body : null;
             if (truck == null)
             {
-                Debug.LogError("[ClaimantDebugSpawner] No CargoLoad on a vehicle with a Rigidbody: nothing for it to go after.");
+                Debug.LogError("[ClaimantDebugSpawner] No spawned Vehicle with a Rigidbody: nothing for it to go after.");
                 return;
             }
 
@@ -90,7 +90,7 @@ namespace Hotshot.Claimants
             }
 
             NetworkObject spawned = Instantiate(prefab, position, Quaternion.identity);
-            spawned.GetComponent<ClaimantMotor>().ServerSetUp(cargo, NearestDen(position));
+            spawned.GetComponent<ClaimantMotor>().ServerSetUp(vehicle);
             spawned.Spawn(true);
             ClaimantMass mass = spawned.GetComponent<ClaimantMass>();
             if (mass.Body != null) mass.Body.linearVelocity = velocity;
@@ -102,21 +102,6 @@ namespace Hotshot.Claimants
             return Physics.Raycast(from, Vector3.down, out RaycastHit hit, 60f, ~0, QueryTriggerInteraction.Ignore)
                 ? hit.point + Vector3.up * 0.5f
                 : near;
-        }
-
-        private static Transform NearestDen(Vector3 from)
-        {
-            Transform best = null;
-            float bestDistance = float.MaxValue;
-            foreach (ClaimantDen den in FindObjectsByType<ClaimantDen>(FindObjectsSortMode.None))
-            {
-                float d = (den.transform.position - from).sqrMagnitude;
-                if (d >= bestDistance) continue;
-                bestDistance = d;
-                best = den.transform;
-            }
-            if (best == null) Debug.LogError("[ClaimantDebugSpawner] No ClaimantDen in the scene: it'll have nowhere to go home to.");
-            return best;
         }
 
         private static NetworkObject FindPrefab(NetworkManager net)

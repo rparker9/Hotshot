@@ -1,8 +1,8 @@
 using System;
 using UnityEngine;
-using Hotshot.Cargo;
 using Hotshot.Characters;
 using Hotshot.Core;
+using Hotshot.Vehicles;
 
 namespace Hotshot.Claimants
 {
@@ -18,7 +18,7 @@ namespace Hotshot.Claimants
     ///   Body to mind: its situation (holding the vehicle, on the ground, in the air, dead), where it is on the vehicle
     ///   (Here), how hard the ride is throwing it about (Load), whether it's there (HasArrived), whether a tentacle is
     ///   touching what its job needs (ClaimantMass.IsTouching), a tentacle torn off (HandTorn), losing its hold (LostHold).
-    ///   Work tentacles: where a Pull, Carry or Grab tentacle has to reach (WorkTarget), on every machine.
+    ///   Work tentacles: where a Grab tentacle has to reach (WorkTarget), on every machine.
     ///
     /// Written as if there were one machine: the server decides, ClaimantMotor.Net.cs syncs the decisions.
     /// </summary>
@@ -30,14 +30,11 @@ namespace Hotshot.Claimants
         private const float TeleportDistance = 5f;   // the vehicle moved further than this in a frame: placed, not driven
         private const float ChestHeight = 1.1f;      // m up a person
         private const float SeatedChestHeight = 0.9f;
-        private const float PullReach = 0.12f;       // m a strap gives each time it's yanked
-        private const float CarryHeight = 0.55f;     // m the cargo rides above the knot
 
         [Tooltip("What kind of claimant it is.")]
         [SerializeField] private ClaimantProfile profile;
-        // What it's after, and where it goes home to: given by whoever spawns it (ServerSetUp).
-        private CargoLoad cargo;
-        private Transform den;
+        // The vehicle it hunts: given by whoever spawns it (ServerSetUp), and synced to the others (ClaimantMotor.Net.cs).
+        private Vehicle _vehicle;
 
         private ClaimantMass _mass;
         private Rigidbody _vehicleBody;
@@ -74,21 +71,15 @@ namespace Hotshot.Claimants
         public ClaimantGoal Goal { get; private set; } = ClaimantGoal.Beside(new Vector3(3.1f, 0f, -1.4f));
         /// <summary>What each tentacle is for. The server decides (ClaimantMind).</summary>
         public ClaimantJobs Jobs { get; private set; }
-        /// <summary>The person it's after instead of the cargo, or null. The server decides (ClaimantMind).</summary>
+        /// <summary>The person it's after, or null. The server decides (ClaimantMind).</summary>
         public CharacterRoot Prey { get; private set; }
         /// <summary>The fastest it can go right now. The server decides (ClaimantMind).</summary>
         public float Speed { get; private set; }
 
-        public CargoLoad Cargo => cargo;
         public LayerMask GroundLayers => Profile.running.ground;
-        /// <summary>It has taken the cargo.</summary>
-        public bool HasCargo => cargo != null && cargo.State == CargoState.Held;
-        public bool IsCarrying => HasCargo && Jobs.Count(JobKind.Carry, _mass.ArmCount) > 0;
-        /// <summary>It has somewhere to run to.</summary>
-        public bool HasDen => den != null;
 
-        /// <summary>The vehicle its cargo is on.</summary>
-        public Transform Vehicle => cargo != null ? cargo.Vehicle : null;
+        /// <summary>The vehicle it hunts. Null until it's set up and spawned.</summary>
+        public Transform Vehicle => _ready ? _vehicle.transform : null;
         /// <summary>The box around the whole vehicle, in its space.</summary>
         public Bounds Bounds => _bounds;
         /// <summary>How fast the vehicle is going (world).</summary>
@@ -104,19 +95,15 @@ namespace Hotshot.Claimants
         // SETUP
         // ============================================================
 
-        /// <summary>
-        /// SERVER, before it spawns: the cargo it's after (it goes after whatever vehicle that's on) and its den (where it
-        /// takes the cargo, or flees to; null: it runs off and stays away).
-        /// </summary>
-        public void ServerSetUp(CargoLoad cargoLoad, Transform home)
+        /// <summary>SERVER, before it spawns: the vehicle it hunts.</summary>
+        public void ServerSetUp(Vehicle vehicle)
         {
             if (IsSpawned)
             {
                 Debug.LogError($"[ClaimantMotor] {name}: ServerSetUp has to come before it spawns.", this);
                 return;
             }
-            cargo = cargoLoad;
-            den = home;
+            _vehicle = vehicle;
         }
 
         private void Awake()
@@ -128,23 +115,23 @@ namespace Hotshot.Claimants
         /// <summary>Spawned: everything it needs from the scene.</summary>
         private void Begin()
         {
-            if (cargo == null)
+            if (_vehicle == null)
             {
-                Debug.LogError($"[ClaimantMotor] {name}: no Cargo (ServerSetUp before spawning it), so there's nothing for it to go after.", this);
+                Debug.LogError($"[ClaimantMotor] {name}: no Vehicle (ServerSetUp before spawning it), so there's nothing for it to go after.", this);
                 return;
             }
-            if (Vehicle == null || !Vehicle.TryGetComponent(out _vehicleBody))
+            _vehicleBody = _vehicle.Body;
+            if (_vehicleBody == null)
             {
-                Debug.LogError($"[ClaimantMotor] {name}: the Cargo's Spot isn't on a vehicle with a Rigidbody.", this);
+                Debug.LogError($"[ClaimantMotor] {name}: the vehicle '{_vehicle.name}' has no Rigidbody.", this);
                 return;
             }
-            if (IsServer && den == null)   // only the server goes anywhere
-                Debug.LogError($"[ClaimantMotor] {name}: no Den, so it has nowhere to take the cargo or flee to.", this);
 
-            _bounds = MeasureBounds(Vehicle);
-            _vehiclePosition = Vehicle.position;
-            _vehicleBefore = Vehicle.localToWorldMatrix;
-            Here = Vehicle.InverseTransformPoint(transform.position);
+            Transform vehicle = _vehicle.transform;
+            _bounds = MeasureBounds(vehicle);
+            _vehiclePosition = vehicle.position;
+            _vehicleBefore = vehicle.localToWorldMatrix;
+            Here = vehicle.InverseTransformPoint(transform.position);
             _ready = true;
         }
 
@@ -195,13 +182,6 @@ namespace Hotshot.Claimants
             NetTick();
         }
 
-        /// <summary>Whoever carries the cargo places it: on every machine, above the knot.</summary>
-        private void LateUpdate()
-        {
-            if (_ready && IsSpawned && IsCarrying)
-                cargo.PlaceAt(_mass.transform.position + Vector3.up * (_mass.Radius + CarryHeight), Quaternion.identity);
-        }
-
         /// <summary>SERVER: what its body is doing, from the physics.</summary>
         private void ReadSituation()
         {
@@ -215,7 +195,7 @@ namespace Hotshot.Claimants
             {
                 // Off the vehicle. Wanting to be on it, that wasn't by choice.
                 float heldFor = Time.time - _holdingSince;
-                Jobs = Jobs.AllHolding(_mass.ArmCount, HasCargo);
+                Jobs = Jobs.AllHolding(_mass.ArmCount);
                 if (Goal.Kind == GoalKind.Aboard) LostHold?.Invoke(heldFor);
             }
             if (now == ClaimantSituation.Holding) _holdingSince = Time.time;
@@ -237,9 +217,6 @@ namespace Hotshot.Claimants
                 case GoalKind.Prey when Prey != null:
                     bool onTruck = Prey.IsSeated || IsOnVehicle(Prey.transform.position);
                     _mass.ServerSetGoal(Prey.transform, Vector3.up * ChestHeight, onTruck ? _vehicleBody : null);
-                    break;
-                case GoalKind.Den when den != null:
-                    _mass.ServerSetGoal(den, Vector3.zero, null);
                     break;
             }
         }
@@ -271,24 +248,14 @@ namespace Hotshot.Claimants
 
         /// <summary>
         /// Where a tentacle has to reach to do its job, or false if its job isn't work (it holds on, or it's slipped).
-        /// Pull yanks at its strap, each tentacle in its own time; Carry takes the cargo by its side; Grab goes for the
-        /// person it's after, at their chest.
+        /// Grab goes for the person it's after, at their chest.
         /// </summary>
         public bool WorkTarget(int tentacle, Vector3 root, out Vector3 point)
         {
             point = default;
             if (!_ready) return false;
-            ArmJob job = Jobs[tentacle];
-            switch (job.Kind)
+            switch (Jobs[tentacle].Kind)
             {
-                case JobKind.Pull when cargo.IsFastened(job.Strap):
-                    Vector3 strap = cargo.StrapPoint(job.Strap, root);
-                    float yank = Mathf.Max(0f, Mathf.Sin(Time.time * (6f + tentacle) + tentacle * 2f));
-                    point = strap + (root - strap).normalized * (PullReach * yank);
-                    return true;
-                case JobKind.Carry:
-                    point = cargo.PointOn(new Vector3(tentacle % 2 == 0 ? -0.5f : 0.5f, 0f, 0f));
-                    return true;
                 case JobKind.Grab when Prey != null:
                     point = Prey.transform.position + Vector3.up * (Prey.IsSeated ? SeatedChestHeight : ChestHeight);
                     return true;
@@ -337,7 +304,7 @@ namespace Hotshot.Claimants
         {
             if (!RequireServer() || Situation == ClaimantSituation.Dead) return;
             _mass.ServerDie();
-            Jobs = Jobs.AllHolding(_mass.ArmCount, false);
+            Jobs = Jobs.AllHolding(_mass.ArmCount);
             Decide(ClaimantSituation.Dead);
         }
 

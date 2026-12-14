@@ -17,7 +17,7 @@ MonoBehaviour:
   castRadiusScale: 1
   spring: 31000
   damper: 2650
-  tireForceHeight: 0.25
+  tireForceHeight: 0
   lateralFriction: 1.2
   rollingResistance: 0.05
   brakeFriction: 1.4

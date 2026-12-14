@@ -26,12 +26,8 @@ namespace Hotshot.Claimants
         /// <summary>At its prey, on foot.</summary>
         public void RunUpTo(Vector3 there) => Motor.ServerGo(ClaimantGoal.Prey);
 
-        /// <summary>Onto the truck: at someone on it, or (after no one) at the cargo. Its tentacles do the rest.</summary>
-        public void GetAboard(ClaimantTemper.Person after = null)
-        {
-            if (after != null) ClimbTo(after.Here);
-            else if (Motor.Cargo != null) ClimbTo(Motor.Vehicle.InverseTransformPoint(Motor.Cargo.Spot.position));
-        }
+        /// <summary>Onto the truck, at someone on it. Its tentacles do the rest.</summary>
+        public void GetAboard(ClaimantTemper.Person after) => ClimbTo(after.Here);
 
         /// <summary>Along the truck to this point (the truck's space), its knot just above it.</summary>
         public void ClimbTo(Vector3 point) => Motor.ServerGo(ClaimantGoal.Aboard(point + Vector3.up * WorkHeight));
