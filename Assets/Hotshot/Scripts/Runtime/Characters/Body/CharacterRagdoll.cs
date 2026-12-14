@@ -77,6 +77,7 @@ namespace Hotshot.Characters
 
         private Phase _phase = Phase.Up;
         private float _downTime, _stillTime;
+        private float _pinnedUntil;        // server: no getting up before this (Time.time): something holds it down
         private Vector3 _launch;           // server: the velocity the next knockdown starts with...
         private Vector3 _impactPoint;      // ...where it was pushed (world)...
         private Vector3 _push;             // ...and which way, how hard (m/s), at that point
@@ -94,6 +95,29 @@ namespace Hotshot.Characters
 
         /// <summary>Limp: the animation is off (CharacterRoot skips the body's animation steps).</summary>
         public bool IsLimp => _phase == Phase.Down;
+
+        /// <summary>The visible pelvis (the Hips): where the body is, standing or down, on every machine.</summary>
+        public Transform Pelvis => pelvis;
+
+        /// <summary>SERVER: the physics pelvis while it's down (simulated, so it can be pushed and dragged), else null.</summary>
+        public Rigidbody ServerDownPelvis => _ready && IsServer && _phase == Phase.Down ? PhysPelvis : null;
+
+        /// <summary>The mass of the whole physics skeleton (kg).</summary>
+        public float PhysicsMass
+        {
+            get
+            {
+                float total = 0f;
+                foreach (Rigidbody body in _phys) total += body.mass;
+                return total;
+            }
+        }
+
+        /// <summary>SERVER: something has hold of it: it doesn't get up for at least this long from now.</summary>
+        public void ServerPinDown(float seconds)
+        {
+            if (IsServer) _pinnedUntil = Mathf.Max(_pinnedUntil, Time.time + seconds);
+        }
 
         // ============================================================
         // SETUP
@@ -175,7 +199,8 @@ namespace Hotshot.Characters
                         if (OutOfWorld()) break;  // CharacterRagdoll.Safety.cs
                         _downTime += dt;
                         _stillTime = PhysPelvis.linearVelocity.magnitude < settleSpeed ? _stillTime + dt : 0f;
-                        if (_downTime >= minDownTime && (_stillTime >= settleTime || _downTime >= maxDownTime))
+                        if (_downTime >= minDownTime && (_stillTime >= settleTime || _downTime >= maxDownTime)
+                            && Time.time >= _pinnedUntil)
                             ServerGetUp();
                         break;
                 }

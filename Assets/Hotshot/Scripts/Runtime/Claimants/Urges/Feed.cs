@@ -57,6 +57,7 @@ namespace Hotshot.Claimants
             for (int i = 0; i < Me.Hands.Arms; i++)
                 if (Me.Motor.Jobs[i].Kind == JobKind.Eat && Me.Body.IsTouching(i)) holding++;
             Me.Motor.ServerSetMeal(_target, holding > 0);
+            if (holding > 0) _target.ServerHeld(Me.Body.transform.position);   // a character goes down, and stays down
             GoTo(_target.Center, holding > 0);
 
             ClaimantProfile.Eating eating = Me.Profile.eating;
