@@ -36,9 +36,20 @@ namespace Hotshot.World
         /// <summary>The Rigidbody that moves it (the center's), or null if it can't be moved.</summary>
         public Rigidbody CenterBody => _body != null ? _body : (_body = CenterTransform.GetComponentInParent<Rigidbody>());
         public NetworkObject NetworkObject => _net != null ? _net : (_net = GetComponent<NetworkObject>());
+        /// <summary>The mass of all of it (kg): every Rigidbody in it, a ragdoll's limbs included.</summary>
+        public float TotalMass
+        {
+            get
+            {
+                if (_totalMass > 0f) return _totalMass;
+                foreach (Rigidbody rb in GetComponentsInChildren<Rigidbody>()) _totalMass += rb.mass;
+                return _totalMass = Mathf.Max(_totalMass, 1f);
+            }
+        }
 
         private Rigidbody _body;
         private NetworkObject _net;
+        private float _totalMass;
 
         private void Awake()
         {

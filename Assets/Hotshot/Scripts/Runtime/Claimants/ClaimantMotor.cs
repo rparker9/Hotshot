@@ -38,7 +38,7 @@ namespace Hotshot.Claimants
         [SerializeField] private ClaimantProfile profile;
         // The vehicle it hunts: given by whoever spawns it (ServerSetUp), and synced to the others (ClaimantMotor.Net.cs).
         private Vehicle _vehicle;
-        private Transform _food;   // SERVER: what it's going for on the ground (Feed); the others don't need it yet
+        private Vector3? _foodSpot;   // SERVER: where to stand for the food it's after (Feed); the others don't need it
 
         private ClaimantMass _mass;
         private Rigidbody _vehicleBody;
@@ -225,8 +225,8 @@ namespace Hotshot.Claimants
                 case GoalKind.Beside:
                     _mass.ServerSetGoal(Vehicle, new Vector3(Goal.Place.x, _bounds.min.y, Goal.Place.z), null);
                     break;
-                case GoalKind.Food when _food != null:
-                    _mass.ServerSetGoal(_food, Vector3.zero, null);
+                case GoalKind.Food when _foodSpot.HasValue:
+                    _mass.ServerSetGoal(null, _foodSpot.Value, null);
                     break;
                 case GoalKind.Prey when Prey != null:
                     bool onTruck = Prey.IsSeated || IsOnVehicle(Prey.transform.position);
@@ -293,11 +293,11 @@ namespace Hotshot.Claimants
             Goal = goal;
         }
 
-        /// <summary>SERVER: the food it's going for on the ground (with ClaimantGoal.Food), or null.</summary>
-        public void ServerSetFood(Transform food)
+        /// <summary>SERVER: where to stand (world) for the food it's after (with ClaimantGoal.Food), or null.</summary>
+        public void ServerSetFoodSpot(Vector3? spot)
         {
             if (!RequireServer()) return;
-            _food = food;
+            _foodSpot = spot;
         }
 
         /// <summary>SERVER: the food it's working on (null: none), and whether its tentacles have hold of it.</summary>
@@ -319,6 +319,7 @@ namespace Hotshot.Claimants
         /// <summary>
         /// Every machine: food its tentacles have hold of is dragged toward its knot, by the food's center, so the rest of
         /// it trails behind. Each machine drags its own copy (only who's eating what is synced), like the body itself.
+        /// On the server the claimant feels the same pull back: a heavy body anchors it, and it has to brace to reel it in.
         /// </summary>
         private void FixedUpdate()
         {
@@ -330,10 +331,11 @@ namespace Hotshot.Claimants
             Rigidbody food = Meal.CenterBody;
             if (food == null || food.isKinematic) return;   // Organic reports a missing body
 
-            ClaimantProfile.Appetite appetite = Profile.appetite;
             const float Stiffness = 25f, Damping = 10f;   // critically damped: it comes in without bouncing
-            Vector3 pull = (knot - food.position) * Stiffness + (knotVelocity - food.linearVelocity) * Damping;
-            food.AddForce(Vector3.ClampMagnitude(pull, appetite.dragStrength), ForceMode.Acceleration);
+            Vector3 wanted = (knot - food.position) * Stiffness + (knotVelocity - food.linearVelocity) * Damping;   // m/s²
+            Vector3 force = Vector3.ClampMagnitude(wanted * Meal.TotalMass, Profile.appetite.dragForce);   // N
+            food.AddForce(force, ForceMode.Force);
+            if (IsServer && _mass.Body != null && !_mass.Body.isKinematic) _mass.Body.AddForce(-force, ForceMode.Force);
         }
 
         /// <summary>SERVER: how fast it can go.</summary>

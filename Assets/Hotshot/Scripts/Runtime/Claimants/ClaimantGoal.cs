@@ -22,7 +22,7 @@ namespace Hotshot.Claimants
         public static ClaimantGoal Aboard(Vector3 place) => new() { Kind = GoalKind.Aboard, Place = place };
         /// <summary>Right up to the person it's after (ClaimantMotor.Prey).</summary>
         public static ClaimantGoal Prey => new() { Kind = GoalKind.Prey };
-        /// <summary>On the food it's going for, on the ground (ClaimantMotor.ServerSetFood).</summary>
+        /// <summary>At a spot on the ground by the food it's after (ClaimantMotor.ServerSetFoodSpot).</summary>
         public static ClaimantGoal Food => new() { Kind = GoalKind.Food };
 
         /// <summary>In steps of 5 cm, so a hair's difference in the maths isn't sent as a change.</summary>

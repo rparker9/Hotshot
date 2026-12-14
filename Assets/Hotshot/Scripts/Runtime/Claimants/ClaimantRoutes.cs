@@ -23,10 +23,10 @@ namespace Hotshot.Claimants
         /// <summary>Out from the truck, this way round it (degrees, 0 = ahead) and this far out from its edge.</summary>
         public void RunRoundTo(float angle, float distance) => Motor.ServerGo(ClaimantGoal.Beside(Spot(angle, distance)));
 
-        /// <summary>On this food, on the ground.</summary>
-        public void RunUpTo(Hotshot.World.Organic food)
+        /// <summary>To this spot on the ground (world), for food.</summary>
+        public void StandAt(Vector3 spot)
         {
-            Motor.ServerSetFood(food.CenterTransform);
+            Motor.ServerSetFoodSpot(spot);
             Motor.ServerGo(ClaimantGoal.Food);
         }
 

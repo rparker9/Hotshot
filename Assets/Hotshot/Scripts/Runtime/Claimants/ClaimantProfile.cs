@@ -156,8 +156,12 @@ namespace Hotshot.Claimants
             [Min(1f)] public float startBiomass = 20f;
             [Tooltip("Tentacles it puts on food at once; the rest keep it moving.")]
             [Range(1, 6)] public int eatingArms = 3;
-            [Tooltip("How hard its tentacles drag food in (m/s² on the food's center). The food drags its limbs behind.")]
-            [Unit("m/s²")][Min(1f)] public float dragStrength = 30f;
+            [Tooltip("How far from food it stops to grab it, as a share of its average tentacle length. Lower = it walks " +
+                     "closer before grabbing (shorter drag); 1 = it grabs at full stretch.")]
+            [Range(0.2f, 1f)] public float grabFrom = 0.65f;
+            [Tooltip("The most its eating tentacles pull with, in total. The food feels it at its center and drags its limbs " +
+                     "behind; the claimant feels it back, so heavy food anchors it. A 70 kg body moves at about this ÷ 70 m/s².")]
+            [Unit("N")][Min(10f)] public float dragForce = 900f;
             [Tooltip("Food this close to its knot is close enough to absorb.")]
             [Unit("m")][Min(0.1f)] public float absorbDistance = 0.9f;
             [Tooltip("How fast it absorbs food.")]

@@ -8,13 +8,16 @@ namespace Hotshot.Claimants
     /// it goes for the highest; it sticks with what it's after unless something is clearly better (Switch Margin), so it
     /// doesn't dither between two bodies, and once it's absorbing it doesn't switch at all.
     ///
-    /// Eating: within reach, a few tentacles (Eating Arms) take hold of the food and drag it in (ClaimantMotor drags it,
-    /// on every machine). Close enough to the knot, it absorbs it: biomass moves from the food to the claimant, hunger
+    /// Eating: it stops at arm's length (Grab From), and a few tentacles (Eating Arms) take hold of the food. Then it
+    /// braces where it stands while they drag the food in (ClaimantMotor drags it, on every machine, and the claimant
+    /// feels the pull back). Close enough to the knot, it absorbs it: biomass moves from the food to the claimant, hunger
     /// drops, and it slows right down. Eaten to nothing, the food is gone.
     /// </summary>
     public sealed class Feed : ClaimantUrge
     {
         private Organic _target;
+        private bool _braced;     // its tentacles have hold of the food: it stays where it was when they caught it
+        private Vector3 _bracedAt;
 
         public Feed(ClaimantMind me) : base(me) { }
 
@@ -37,7 +40,8 @@ namespace Hotshot.Claimants
         public override void End()
         {
             IsEating = false;
-            Me.Motor.ServerSetFood(null);
+            _braced = false;
+            Me.Motor.ServerSetFoodSpot(null);
             Me.Motor.ServerSetMeal(null, false);
         }
 
@@ -49,12 +53,11 @@ namespace Hotshot.Claimants
                 return;
             }
 
-            GoTo(_target.Center);
-
             int holding = 0;
             for (int i = 0; i < Me.Hands.Arms; i++)
                 if (Me.Motor.Jobs[i].Kind == JobKind.Eat && Me.Body.IsTouching(i)) holding++;
             Me.Motor.ServerSetMeal(_target, holding > 0);
+            GoTo(_target.Center, holding > 0);
 
             ClaimantProfile.Appetite appetite = Me.Profile.appetite;
             float distance = Vector3.Distance(Me.Body.transform.position, _target.Center);
@@ -72,15 +75,34 @@ namespace Hotshot.Claimants
             Me.Hands.DropWork();
         }
 
-        /// <summary>On the ground, right onto it; on the truck, climbing to it.</summary>
-        private void GoTo(Vector3 at)
+        /// <summary>
+        /// On the ground: to arm's length from it, on the side it's coming from; once its tentacles have it, it braces
+        /// where it is. On the truck: climbing to it (there's no room to stand off there).
+        /// </summary>
+        private void GoTo(Vector3 at, bool holding)
         {
             if (Me.Motor.IsOnVehicle(at))
             {
-                Me.Motor.ServerSetFood(null);
+                _braced = false;
+                Me.Motor.ServerSetFoodSpot(null);
                 if (Me.IsThinking) Me.Routes.ClimbTo(Me.Motor.Vehicle.InverseTransformPoint(at));
+                return;
             }
-            else Me.Routes.RunUpTo(_target);
+
+            Vector3 knot = Me.Body.transform.position;
+            if (holding)
+            {
+                if (!_braced) _bracedAt = knot;
+                _braced = true;
+                Me.Routes.StandAt(_bracedAt);
+                return;
+            }
+
+            _braced = false;
+            Vector3 away = knot - at;
+            away.y = 0f;
+            if (away.sqrMagnitude < 0.01f) away = Vector3.forward;
+            Me.Routes.StandAt(at + away.normalized * (Me.Profile.build.length * Me.Profile.appetite.grabFrom));
         }
 
         /// <summary>A tentacle that can reach the food, while fewer than Eating Arms are on it. Nearest first.</summary>
@@ -125,7 +147,7 @@ namespace Hotshot.Claimants
             {
                 if (Me.Current == this)   // (Want runs every frame, whatever it's doing: leave other urges' arms alone)
                 {
-                    Me.Motor.ServerSetFood(null);   // Act points it at the new one
+                    Me.Motor.ServerSetFoodSpot(null);   // Act points it at the new one
                     Me.Hands.DropWork();            // tentacles on the old one let go
                 }
             }
