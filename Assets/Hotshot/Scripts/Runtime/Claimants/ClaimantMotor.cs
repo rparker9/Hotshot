@@ -86,10 +86,10 @@ namespace Hotshot.Claimants
         public bool Dragging { get; private set; }
         /// <summary>How much it's made of: everything about its body follows from it (Profile.growth). The server decides.</summary>
         public float Biomass => IsServer || !IsSpawned ? ServerBiomass : _netBiomass.Value;
-        private float ServerBiomass => _biomass > 0f ? _biomass : Profile.appetite.startBiomass;
-        private float _biomass = -1f;   // -1: Start Biomass, until it's set up or eats
+        private float ServerBiomass => _biomass > 0f ? _biomass : Profile.growth.startingBiomass;
+        private float _biomass = -1f;   // -1: Starting Biomass, until it's set up or eats
 
-        public LayerMask GroundLayers => Profile.running.ground;
+        public LayerMask GroundLayers => Profile.movement.groundLayers;
 
         /// <summary>The vehicle it hunts. Null until it's set up and spawned.</summary>
         public Transform Vehicle => _ready ? _vehicle.transform : null;
@@ -108,7 +108,7 @@ namespace Hotshot.Claimants
         // SETUP
         // ============================================================
 
-        /// <summary>SERVER, before it spawns: the vehicle it hunts, and how big it is (biomass; 0 or less: Start Biomass).</summary>
+        /// <summary>SERVER, before it spawns: the vehicle it hunts, and how big it is (biomass; 0 or less: Starting Biomass).</summary>
         public void ServerSetUp(Vehicle vehicle, float biomass = 0f)
         {
             if (IsSpawned)
@@ -121,7 +121,7 @@ namespace Hotshot.Claimants
         }
 
         private float ClampBiomass(float biomass) =>
-            Mathf.Clamp(biomass, Profile.growth.leastBiomass, Profile.growth.mostBiomass);
+            Mathf.Clamp(biomass, Profile.growth.minBiomass, Profile.growth.maxBiomass);
 
         private void Awake()
         {
@@ -315,7 +315,7 @@ namespace Hotshot.Claimants
             PublishMeal();
         }
 
-        /// <summary>SERVER: it has gained (eaten) or lost (cut off) this much. Kept within Least and Most Biomass.</summary>
+        /// <summary>SERVER: it has gained (eaten) or lost (cut off) this much. Kept within Min and Max Biomass.</summary>
         public void ServerAddBiomass(float amount)
         {
             if (!RequireServer()) return;
@@ -339,7 +339,7 @@ namespace Hotshot.Claimants
 
             const float Stiffness = 25f, Damping = 10f;   // critically damped: it comes in without bouncing
             Vector3 wanted = (knot - food.position) * Stiffness + (knotVelocity - food.linearVelocity) * Damping;   // m/s²
-            Vector3 force = Vector3.ClampMagnitude(wanted * Meal.TotalMass, Profile.appetite.dragForce);   // N
+            Vector3 force = Vector3.ClampMagnitude(wanted * Meal.TotalMass, Profile.eating.foodDragForce);   // N
             food.AddForce(force, ForceMode.Force);
             if (IsServer && _mass.Body != null && !_mass.Body.isKinematic) _mass.Body.AddForce(-force, ForceMode.Force);
         }

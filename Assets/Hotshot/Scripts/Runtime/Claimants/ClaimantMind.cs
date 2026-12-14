@@ -58,7 +58,7 @@ namespace Hotshot.Claimants
 
         /// <summary>What it wants most right now.</summary>
         public ClaimantUrge Current { get; private set; }
-        /// <summary>This frame it reconsiders what its arms do and where to climb. Every Reaction Time, and whenever it
+        /// <summary>This frame it reconsiders what its arms do and where to climb. Every Think Interval, and whenever it
         /// wants something new.</summary>
         public bool IsThinking { get; private set; }
 
@@ -134,7 +134,7 @@ namespace Hotshot.Claimants
             // What it wants, and what it does about that.
             IsThinking = Time.time >= _nextThought;
             Choose();
-            if (IsThinking) _nextThought = Time.time + Profile.temperament.reactionTime;
+            if (IsThinking) _nextThought = Time.time + Profile.mood.thinkInterval;
             Current.Act(dt);
             if (IsThinking) Hands.Think(Current);
             Motor.ServerSetSpeed(RunningSpeed);
@@ -222,12 +222,12 @@ namespace Hotshot.Claimants
         {
             get
             {
-                ClaimantProfile.Running running = Profile.running;
-                float speed = Mathf.Lerp(running.calmSpeed, running.desperateSpeed, feelings.Hunger);
-                float bySize = Profile.growth.speedWithSize;
+                ClaimantProfile.Movement movement = Profile.movement;
+                float speed = Mathf.Lerp(movement.calmTopSpeed, movement.desperateTopSpeed, feelings.Hunger);
+                float bySize = Profile.growth.speedBonusFromSize;
                 speed *= 1f - bySize + bySize * Body.Scale;
-                speed *= 1f - running.slowedByWounds * (1f - Wounds.Fitness);
-                return Current is Feed { IsEating: true } ? speed * Profile.appetite.speedWhileEating : speed;
+                speed *= 1f - movement.woundedSlowdown * (1f - Wounds.Fitness);
+                return Current is Feed { IsEating: true } ? speed * Profile.eating.speedWhileAbsorbing : speed;
             }
         }
 

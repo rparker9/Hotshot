@@ -12,56 +12,75 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b1f6c0a94d7e4f7c9a35d2e8c7410f5a, type: 3}
   m_Name: Claimant
   m_EditorClassIdentifier: Hotshot.Claimants::Hotshot.Claimants.ClaimantProfile
-  build:
+  body:
     material: {fileID: 2100000, guid: d8e33f5dbf120f9409dacf8ccfc85b2d, type: 2}
-    count: 10
-    length: 2.8
-    uneven: 0.35
-    thickness: 0.08
-    radius: 0.25
-    mass: 60
-    looseness: 0.5
-  tentacles:
-    strength: 2.4
-    reelSpeed: 8
-    give: 0.35
-    ropeDamping: 1
-    mostPull: 2.5
-    pump: 0.15
-    strikeSpeed: 14
-    reachingAtOnce: 3
-  running:
-    ground:
+    knotRadius: 0.25
+    knotMass: 60
+    knotWobble: 0.5
+    tentacleCount: 10
+    tentacleLength: 2.8
+    tentacleLengthVariation: 0.35
+    tentacleThickness: 0.08
+  growth:
+    startingBiomass: 20
+    biomassAtBaseSize: 20
+    maxBiomass: 107
+    minBiomass: 3
+    minTentacles: 4
+    healthPerBiomass: 50
+    speedBonusFromSize: 0.5
+    biomassLostPerSeveredTentacle: 1
+    tentacleRegrowTime: 3
+  movement:
+    groundLayers:
       serializedVersion: 2
       m_Bits: 1
-    calmSpeed: 24
-    desperateSpeed: 34
-    slowedByWounds: 0.7
-  grip:
-    handStrength: 2
-    caution: 2
-    mostLessons: 2
-    nerve: 6
-  temperament:
-    reactionTime: 0.3
-    hungerPerSecond: 0.02
+    calmTopSpeed: 24
+    desperateTopSpeed: 34
+    woundedSlowdown: 0.7
+    pullPerTentacle: 2.4
+    maxTotalPull: 2.5
+    reelInSpeed: 8
+    ropeStretch: 0.35
+    ropeBounceDamping: 1
+    swingBraking: 2
+    stuckSwingPump: 0.15
+    tentacleStrikeSpeed: 14
+    tentaclesReachingAtOnce: 3
+  clinging:
+    holdStrengthPerHand: 2
+    spareHands: 2
+    maxExtraHandsFromFalls: 2
+    swerveForgetRate: 6
+  eating:
+    foodDistanceFalloff: 25
+    foodSwitchMargin: 1.3
+    grabFoodAtReach: 0.65
+    tentaclesOnFood: 3
+    foodDragForce: 900
+    absorbReach: 0.9
+    absorbRate: 3
+    biomassForFullMeal: 30
+    speedWhileAbsorbing: 0.3
+  mood:
+    thinkInterval: 0.3
+    hungerGrowthPerSecond: 0.02
     hungerPerFailure: 0.25
-    fearfulness: 4
-    calmDownTime: 7
-    calmedByFright: 0.5
-  people:
-    annoyingDamage: 150
-    tooClose: 2.5
-    tooLong: 8
-    forgiveTime: 40
-    blamePerThrow: 1.25
-    rememberTime: 180
-    grabTime: 0.8
-    giveUpAfter: 12
-    throwUp: 7
-    throwOut: 6
-  toughness:
-    armHealth: 20
-    severCost: 60
-    slipDamage: 60
-    fleeBelow: 0.25
+    fearFromDamage: 4
+    fearFadeTime: 7
+    hungerLostToFear: 0.5
+  grudges:
+    damageToProvoke: 150
+    personalSpace: 2.5
+    personalSpaceTime: 8
+    driverBlamePerThrowOff: 1.25
+    grudgeFadeTime: 40
+    blameMemoryTime: 180
+    giveUpChasingAfter: 12
+    grabTimeToThrow: 0.8
+    throwUpSpeed: 7
+    throwOutSpeed: 6
+  wounds:
+    tentacleHealth: 20
+    severDamageToBody: 60
+    damageToLoseGrip: 60

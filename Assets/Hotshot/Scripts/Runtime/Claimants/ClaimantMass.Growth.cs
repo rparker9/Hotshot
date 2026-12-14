@@ -7,7 +7,7 @@ namespace Hotshot.Claimants
     /// The knot, the tentacles' length and thickness, the hitboxes and (on the server) its mass all scale with it.
     ///
     /// Each tentacle is there or not by its job: Severed means not there (never grown, or cut off). One that's there
-    /// grows out of the knot over Regrow Time; the mind decides when one grows back (ClaimantGrowth).
+    /// grows out of the knot over Tentacle Regrow Time; the mind decides when one grows back (ClaimantGrowth).
     /// </summary>
     public sealed partial class ClaimantMass
     {
@@ -32,7 +32,7 @@ namespace Hotshot.Claimants
         private void BuildGrowth()
         {
             _grown = new float[count];
-            int grown = _motor.Profile.growth.Tentacles(_motor.Biomass, Shape.count);
+            int grown = _motor.Profile.growth.Tentacles(_motor.Biomass, Shape.tentacleCount);
             for (int i = 0; i < count; i++)
             {
                 bool there = i < grown;
@@ -55,7 +55,7 @@ namespace Hotshot.Claimants
             if (_hitbox != null) _hitbox.Radius = radius * 1.3f;
             for (int i = 0; i < _lumps.Length; i++) _lumps[i].localScale = Vector3.one * (Lumps[i].w * radius * 2f);
 
-            float step = dt / growth.regrowTime;
+            float step = dt / growth.tentacleRegrowTime;
             for (int i = 0; i < _tentacles.Length; i++)
             {
                 if (JobOf(i) == JobKind.Severed) continue;   // gone: left as it was, so the piece that drops is the right size (Looks)

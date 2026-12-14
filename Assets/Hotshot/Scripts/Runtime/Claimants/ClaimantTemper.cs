@@ -84,8 +84,8 @@ namespace Hotshot.Claimants
             foreach (Person person in _people)
                 if (person.Who != null && person.Who.transform == attacker)
                 {
-                    Annoy(person, damage / _profile.people.annoyingDamage);
-                    BlameOn(person, ShotBlame * damage / _profile.people.annoyingDamage);
+                    Annoy(person, damage / _profile.grudges.damageToProvoke);
+                    BlameOn(person, ShotBlame * damage / _profile.grudges.damageToProvoke);
                 }
         }
 
@@ -94,7 +94,7 @@ namespace Hotshot.Claimants
         {
             foreach (Person person in _people)
                 if (person.InCab && person.Who != null && person.Who.Riding != null && person.Who.Riding.IsDriving)
-                    BlameOn(person, _profile.people.blamePerThrow);
+                    BlameOn(person, _profile.grudges.driverBlamePerThrowOff);
         }
 
         /// <summary>Every frame: forgive everyone a little, and mind anyone standing too close.</summary>
@@ -102,10 +102,10 @@ namespace Hotshot.Claimants
         {
             foreach (Person person in _people)
             {
-                person.Blame = Mathf.Max(0f, person.Blame - dt / _profile.people.rememberTime);
-                bool crowding = working && !person.InCab && person.CanBeGrabbed && Vector3.Distance(person.Here, here) < _profile.people.tooClose;
-                if (crowding) Annoy(person, dt / _profile.people.tooLong);
-                else person.Annoyance = Mathf.Max(0f, person.Annoyance - dt / _profile.people.forgiveTime);
+                person.Blame = Mathf.Max(0f, person.Blame - dt / _profile.grudges.blameMemoryTime);
+                bool crowding = working && !person.InCab && person.CanBeGrabbed && Vector3.Distance(person.Here, here) < _profile.grudges.personalSpace;
+                if (crowding) Annoy(person, dt / _profile.grudges.personalSpaceTime);
+                else person.Annoyance = Mathf.Max(0f, person.Annoyance - dt / _profile.grudges.grudgeFadeTime);
             }
         }
 

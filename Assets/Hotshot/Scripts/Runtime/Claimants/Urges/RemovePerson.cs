@@ -60,7 +60,7 @@ namespace Hotshot.Claimants
             GoAfter(_worst);
 
             if (Me.Motor.IsHolding || Me.Motor.Goal.Kind == GoalKind.Prey) _tried += dt;
-            if (_tried > Me.Profile.people.giveUpAfter)
+            if (_tried > Me.Profile.grudges.giveUpChasingAfter)
             {
                 _after.Forgive();
                 Me.Feelings.Failed();
@@ -90,7 +90,7 @@ namespace Hotshot.Claimants
                 if (Me.Motor.Jobs[i].Kind == JobKind.Grab && Me.Body.IsTouching(i)) hands++;
 
             _grabbed = hands > 0 ? _grabbed + hands * dt : Mathf.Max(0f, _grabbed - dt);
-            if (hands == 0 || _grabbed < Me.Profile.people.grabTime) return;
+            if (hands == 0 || _grabbed < Me.Profile.grudges.grabTimeToThrow) return;
 
             // Yanked toward it, up, and on past it: off the truck, at nearly the speed the truck is going.
             CharacterRoot who = _after.Who;
@@ -98,7 +98,7 @@ namespace Hotshot.Claimants
             Vector3 way = Me.transform.position - who.transform.position;
             if (who.IsSeated && !who.Riding.ServerPullOut(out way)) return;   // out through their door, whatever side it's on
             way.y = 0f;
-            Vector3 thrown = way.normalized * Me.Profile.people.throwOut + Vector3.up * Me.Profile.people.throwUp;
+            Vector3 thrown = way.normalized * Me.Profile.grudges.throwOutSpeed + Vector3.up * Me.Profile.grudges.throwUpSpeed;
             who.Ragdoll.ServerKnockDown(carried + thrown, who.transform.position + Vector3.up * 1.1f, thrown);
 
             _after.Forgive();

@@ -13,8 +13,8 @@ namespace Hotshot.Claimants
     ///     how a swing is pumped, so it swings its way out;
     ///   - it hauls the knot onto the surface it holds (the hold plus its radius along the surface), not into it.
     /// Holding what it's after with two or more tentacles, it steadies itself against it, only as hard as its grip allows.
-    /// All the ropes together never pull harder than Most Pull: many holds spread the load, they don't add up to a slingshot.
-    /// Ropes only pull, so nothing in them stops a swing: Settle does, while it has a hold. It brakes motion it doesn't
+    /// All the ropes together never pull harder than Max Total Pull: many holds spread the load, they don't add up to a slingshot.
+    /// Ropes only pull, so nothing in them stops a swing: Swing Braking does, while it has a hold. It brakes motion it doesn't
     /// want (sideways, away from its goal, too fast near it), never motion toward its goal.
     /// </summary>
     public sealed partial class ClaimantMass
@@ -22,7 +22,7 @@ namespace Hotshot.Claimants
         private const float Arriving = 1.5f;             // m from its goal: it reels in more gently from here
         private const float WeightCarried = 0.8f;        // how much "up" counts toward a hold being useful
 
-        private Vector3[] _tension;   // each rope's pull this step (m/s²), before Most Pull shares it out
+        private Vector3[] _tension;   // each rope's pull this step (m/s²), before Max Total Pull shares it out
         private Vector3 _lastGoal;
         private bool _hadGoal;
 
@@ -80,7 +80,7 @@ namespace Hotshot.Claimants
                 _tension[i] = way * tension;
             }
 
-            // However many ropes pull, together they pull no harder than Most Pull; what they hold feels the same share.
+            // However many ropes pull, together they pull no harder than Max Total Pull; what they hold feels the same share.
             float cap = mostPull * -Physics.gravity.y;
             float share = pull.magnitude > cap ? cap / pull.magnitude : 1f;
             for (int i = 0; i < _tentacles.Length; i++)

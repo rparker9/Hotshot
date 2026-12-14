@@ -5,10 +5,10 @@ namespace Hotshot.Claimants
 {
     /// <summary>
     /// Go for the best food it can sense, and eat it. Every piece gets a score, value × hunger ÷ (distance × risk), and
-    /// it goes for the highest; it sticks with what it's after unless something is clearly better (Switch Margin), so it
+    /// it goes for the highest; it sticks with what it's after unless something is clearly better (Food Switch Margin), so it
     /// doesn't dither between two bodies, and once it's absorbing it doesn't switch at all.
     ///
-    /// Eating: it stops at arm's length (Grab From), and a few tentacles (Eating Arms) take hold of the food. Then it
+    /// Eating: it stops at arm's length (Grab Food At Reach), and a few tentacles (Tentacles On Food) take hold of the food. Then it
     /// braces where it stands while they drag the food in (ClaimantMotor drags it, on every machine, and the claimant
     /// feels the pull back). Close enough to the knot, it absorbs it: biomass moves from the food to the claimant, hunger
     /// drops, and it slows right down. Eaten to nothing, the food is gone.
@@ -59,15 +59,15 @@ namespace Hotshot.Claimants
             Me.Motor.ServerSetMeal(_target, holding > 0);
             GoTo(_target.Center, holding > 0);
 
-            ClaimantProfile.Appetite appetite = Me.Profile.appetite;
+            ClaimantProfile.Eating eating = Me.Profile.eating;
             float distance = Vector3.Distance(Me.Body.transform.position, _target.Center);
             float scale = Me.Body.Scale;
-            IsEating = holding > 0 && distance <= Me.Body.Radius + appetite.absorbDistance * scale;
+            IsEating = holding > 0 && distance <= Me.Body.Radius + eating.absorbReach * scale;
             if (!IsEating) return;
 
-            float bite = _target.ServerBite(appetite.eatRate * scale * scale * dt);   // bigger mouths: × scale²
+            float bite = _target.ServerBite(eating.absorbRate * scale * scale * dt);   // bigger mouths: × scale²
             Me.Motor.ServerAddBiomass(bite);
-            Me.Feelings.Fed(bite / appetite.fullMeal);
+            Me.Feelings.Fed(bite / eating.biomassForFullMeal);
             if (_target.Biomass > 0f) return;
 
             // All gone: its tentacles let go of nothing, and it looks for something else.
@@ -103,15 +103,15 @@ namespace Hotshot.Claimants
             Vector3 away = knot - at;
             away.y = 0f;
             if (away.sqrMagnitude < 0.01f) away = Vector3.forward;
-            Me.Routes.StandAt(at + away.normalized * (Me.Profile.build.length * Me.Body.Scale * Me.Profile.appetite.grabFrom));
+            Me.Routes.StandAt(at + away.normalized * (Me.Profile.body.tentacleLength * Me.Body.Scale * Me.Profile.eating.grabFoodAtReach));
         }
 
-        /// <summary>A tentacle that can reach the food, while fewer than Eating Arms are on it. Nearest first.</summary>
+        /// <summary>A tentacle that can reach the food, while fewer than Tentacles On Food are on it. Nearest first.</summary>
         public override bool TryFindWork(int arm, out ArmJob job, out float cost)
         {
             job = ArmJob.Eat;
             cost = float.MaxValue;
-            if (_target == null || Me.Hands.Count(JobKind.Eat) >= Me.Profile.appetite.eatingArms) return false;
+            if (_target == null || Me.Hands.Count(JobKind.Eat) >= Me.Profile.eating.tentaclesOnFood) return false;
             float distance = Vector3.Distance(Me.Body.RootOf(arm), _target.Center);
             if (distance > Me.Body.LengthOf(arm)) return false;
             cost = distance;
@@ -139,7 +139,7 @@ namespace Hotshot.Claimants
                 bestScore = score;
             }
 
-            if (_target != null && current > 0f && bestScore < current * Me.Profile.appetite.switchMargin)
+            if (_target != null && current > 0f && bestScore < current * Me.Profile.eating.foodSwitchMargin)
             {
                 Score = current;
                 return;
@@ -160,7 +160,7 @@ namespace Hotshot.Claimants
         private float ScoreOf(Organic food, float distance)
         {
             float value = Mathf.Pow(food.Biomass, 0.7f);
-            float distanceCost = 1f + distance / Me.Profile.appetite.distanceScale;
+            float distanceCost = 1f + distance / Me.Profile.eating.foodDistanceFalloff;
             float risk = 1f + Me.Senses.Danger(food) * (0.6f + 3f * Me.Feelings.Fear);
             return value * (0.2f + Me.Feelings.Hunger) / (distanceCost * risk);
         }

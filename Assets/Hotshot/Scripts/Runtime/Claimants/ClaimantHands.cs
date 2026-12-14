@@ -52,7 +52,7 @@ namespace Hotshot.Claimants
         }
 
         /// <summary>A shot arm tires at once. Enough of it and the hand slips.</summary>
-        public void Hurt(int arm, float damage) => _tired[arm] += damage / _me.Profile.toughness.slipDamage;
+        public void Hurt(int arm, float damage) => _tired[arm] += damage / _me.Profile.wounds.damageToLoseGrip;
 
         public void Lost(int arm) => _me.Motor.ServerSetJob(arm, ArmJob.Severed);
 
@@ -71,7 +71,7 @@ namespace Hotshot.Claimants
             Give(arm, ArmJob.Slipped);
         }
 
-        public void LearnFromFall() => Lessons = Mathf.Min(_me.Profile.grip.mostLessons, Lessons + 1);
+        public void LearnFromFall() => Lessons = Mathf.Min(_me.Profile.clinging.maxExtraHandsFromFalls, Lessons + 1);
 
         public void ForgetLessons() => Lessons = 0;
 
@@ -88,7 +88,7 @@ namespace Hotshot.Claimants
                 return true;
             }
 
-            _felt = Mathf.Max(_me.Motor.Load, _felt - _me.Profile.grip.nerve * (1f + _me.Feelings.Hunger) * dt);
+            _felt = Mathf.Max(_me.Motor.Load, _felt - _me.Profile.clinging.swerveForgetRate * (1f + _me.Feelings.Hunger) * dt);
 
             int gripping = 0;
             for (int i = 0; i < Arms; i++)
@@ -116,7 +116,7 @@ namespace Hotshot.Claimants
                 }
 
                 // Effort squared: twice the load tires a hand four times as fast.
-                float effort = _me.Motor.IsHolding && Grips(i) ? share / (_me.Profile.grip.handStrength * _strength[i]) : 0f;
+                float effort = _me.Motor.IsHolding && Grips(i) ? share / (_me.Profile.clinging.holdStrengthPerHand * _strength[i]) : 0f;
                 _tired[i] = Mathf.Clamp01(_tired[i] + (effort * effort - Recovery) * dt);
                 if (_tired[i] < 1f) continue;
                 _tired[i] = TiredAfterSlip;
@@ -138,8 +138,8 @@ namespace Hotshot.Claimants
             }
 
             int left = _me.Wounds.ArmsLeft;
-            int needed = Mathf.Max(1, Mathf.CeilToInt(_felt / _me.Profile.grip.handStrength));
-            int spare = Mathf.RoundToInt(_me.Profile.grip.caution * (1f - _me.Feelings.Hunger)) + Lessons;
+            int needed = Mathf.Max(1, Mathf.CeilToInt(_felt / _me.Profile.clinging.holdStrengthPerHand));
+            int spare = Mathf.RoundToInt(_me.Profile.clinging.spareHands * (1f - _me.Feelings.Hunger)) + Lessons;
             spare = Mathf.Clamp(spare, 0, Mathf.Max(0, left - needed - 1));   // never so careful that no hand is free to work
             int wanted = Mathf.Min(needed + spare, left);
 

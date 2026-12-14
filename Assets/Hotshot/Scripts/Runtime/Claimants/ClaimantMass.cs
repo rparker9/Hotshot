@@ -23,7 +23,7 @@ namespace Hotshot.Claimants
     ///
     /// It grows (ClaimantMass.Growth.cs): its size follows its biomass (ClaimantMotor.Biomass), worked out the same on
     /// every machine. It's built with every tentacle it could ever have (16); the ones it hasn't grown, or has lost,
-    /// have the Severed job and aren't there. Grown back, they come out of the knot over Regrow Time.
+    /// have the Severed job and aren't there. Grown back, they come out of the knot over Tentacle Regrow Time.
     /// </summary>
     [DefaultExecutionOrder(-10)]   // Awake: its hitbox has to be there before Health looks for it
     [DisallowMultipleComponent]
@@ -32,27 +32,27 @@ namespace Hotshot.Claimants
         private const string PhysicsLayer = "Ragdoll";
 
         // ---- Tuning: all in the claimant's Profile (build, tentacles) ----
-        private ClaimantProfile.Build Shape => _motor.Profile.build;
-        private ClaimantProfile.Tentacles Pulling => _motor.Profile.tentacles;
-        private float mass => Shape.mass;
+        private ClaimantProfile.Body Shape => _motor.Profile.body;
+        private ClaimantProfile.Movement Pulling => _motor.Profile.movement;
+        private float mass => Shape.knotMass;
         /// <summary>The knot's radius (m), at its size now.</summary>
-        public float Radius => Shape.radius * Scale;
+        public float Radius => Shape.knotRadius * Scale;
         /// <summary>Every tentacle it could have: it's built with them all, grown or not.</summary>
         private const int count = ClaimantJobs.Most;
-        private float length => Shape.length;
-        private float uneven => Shape.uneven;
-        private float thickness => Shape.thickness;
+        private float length => Shape.tentacleLength;
+        private float uneven => Shape.tentacleLengthVariation;
+        private float thickness => Shape.tentacleThickness;
         private Material material => Shape.material;
-        private float looseness => Shape.looseness;
-        private float strength => Pulling.strength;
-        private float reelSpeed => Pulling.reelSpeed;
-        private float pump => Pulling.pump;
-        private float give => Pulling.give;
-        private float ropeDamping => Pulling.ropeDamping;
-        private float mostPull => Pulling.mostPull;
-        private float settle => Pulling.settle;
-        private float handSpeed => Pulling.strikeSpeed;
-        private int maxMoving => Pulling.reachingAtOnce;
+        private float looseness => Shape.knotWobble;
+        private float strength => Pulling.pullPerTentacle;
+        private float reelSpeed => Pulling.reelInSpeed;
+        private float pump => Pulling.stuckSwingPump;
+        private float give => Pulling.ropeStretch;
+        private float ropeDamping => Pulling.ropeBounceDamping;
+        private float mostPull => Pulling.maxTotalPull;
+        private float settle => Pulling.swingBraking;
+        private float handSpeed => Pulling.tentacleStrikeSpeed;
+        private int maxMoving => Pulling.tentaclesReachingAtOnce;
         /// <summary>It won't reel in faster than this toward a hold: its top speed right now (the mind sets it).</summary>
         public float TopSpeed { get; set; } = 30f;
 

@@ -33,7 +33,7 @@ namespace Hotshot.Claimants
                 _netBiomass.Value = Biomass;
                 // Only the tentacles its biomass has grown are there; the rest start Severed (ClaimantMass.Growth.cs).
                 ClaimantJobs jobs = default;
-                int grown = Profile.growth.Tentacles(Biomass, Profile.build.count);
+                int grown = Profile.growth.Tentacles(Biomass, Profile.body.tentacleCount);
                 for (int i = grown; i < ClaimantJobs.Most; i++) jobs[i] = ArmJob.Severed;
                 Jobs = jobs;
                 _netJobs.Value = Jobs.Bits;
