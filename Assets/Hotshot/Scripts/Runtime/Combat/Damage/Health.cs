@@ -81,6 +81,20 @@ namespace Hotshot.Combat
             return hitbox != null;
         }
 
+        /// <summary>
+        /// SERVER: a new maximum, for something that grows and shrinks. Current health moves by the same amount, but
+        /// never below 1: shrinking doesn't kill. Max isn't synced: other machines keep the prefab's (only Current is).
+        /// </summary>
+        public void ServerSetMax(float max)
+        {
+            if (!RequireServer()) return;
+            max = Mathf.Max(1f, max);
+            float change = max - maxHealth;
+            maxHealth = max;
+            if (!IsDead && !Mathf.Approximately(change, 0f))
+                _current.Value = Mathf.Clamp(_current.Value + change, 1f, maxHealth);
+        }
+
         /// <summary>SERVER: take damage. Logs an error if called anywhere else.</summary>
         public void ServerApplyDamage(in DamageInfo info)
         {

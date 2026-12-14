@@ -15,8 +15,12 @@ namespace Hotshot.Claimants
 
         // ---- What it is (fixed when built) ----
         public readonly Vector3 Root;     // which way it grows from the knot (world axes; the knot doesn't turn)
-        public readonly float Length;     // m
-        public readonly float Width;      // m, at the root
+        public readonly float BaseLength; // m, at scale 1
+        public readonly float BaseWidth;  // m, at the root, at scale 1
+        /// <summary>How long it is now (m): its base length, times the claimant's size, times how grown it is.</summary>
+        public float Length;
+        /// <summary>How thick it is at the root now (m).</summary>
+        public float Width;
         public readonly float Phase;      // where its ripple starts
         private readonly Vector3 _bend;   // which way it ripples (with the other way at right angles)
 
@@ -34,8 +38,8 @@ namespace Hotshot.Claimants
         public ClaimantTentacle(Vector3 root, float length, float width, Transform parent, Material material)
         {
             Root = root.normalized;
-            Length = length;
-            Width = width;
+            BaseLength = Length = length;
+            BaseWidth = Width = width;
             Phase = Random.Range(0f, 7f);
             _bend = Vector3.Cross(Root, Mathf.Abs(Root.y) < 0.9f ? Vector3.up : Vector3.right).normalized;
 
@@ -63,6 +67,14 @@ namespace Hotshot.Claimants
         }
         /// <summary>Whatever it was holding is still there to hold.</summary>
         public bool HoldIsThere => World || (Collider != null && Collider.enabled && Collider.gameObject.activeInHierarchy);
+
+        /// <summary>Grown back: free, and its chain laid out again from the knot.</summary>
+        public void Regrow()
+        {
+            Now = State.Free;
+            Cool = 0f;
+            _placed = false;
+        }
 
         public void LetGo(float cool)
         {

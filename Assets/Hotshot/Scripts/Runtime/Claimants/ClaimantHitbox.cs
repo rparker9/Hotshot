@@ -41,6 +41,13 @@ namespace Hotshot.Claimants
             Hitbox.ExtraTolerance = ServerTolerance;
         }
 
+        /// <summary>How thick it is (m). Grows with the claimant.</summary>
+        public float Radius
+        {
+            get => _capsule.radius;
+            set => _capsule.radius = value;
+        }
+
         /// <summary>Shootable or not (a part that's gone).</summary>
         public void SetActive(bool on)
         {

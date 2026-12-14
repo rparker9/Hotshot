@@ -54,6 +54,7 @@ namespace Hotshot.Claimants
         public ClaimantHands Hands { get; private set; }
         public ClaimantRoutes Routes { get; private set; }
         public ClaimantSenses Senses { get; private set; }
+        public ClaimantGrowth Growth { get; private set; }
 
         /// <summary>What it wants most right now.</summary>
         public ClaimantUrge Current { get; private set; }
@@ -73,6 +74,7 @@ namespace Hotshot.Claimants
             Hands = new ClaimantHands(this);
             Routes = new ClaimantRoutes(this);
             Senses = new ClaimantSenses(this);
+            Growth = new ClaimantGrowth(this);
 
             // Everything it could want. Add to this to teach it something new.
             _urges = new ClaimantUrge[] { new Stalk(this), new Feed(this), new RemovePerson(this), new KeepAway(this) };
@@ -92,6 +94,7 @@ namespace Hotshot.Claimants
             Wounds.HurtBy += OnHurt;
             Wounds.ArmHurt += Hands.Hurt;
             Wounds.ArmLost += Hands.Lost;
+            Wounds.ArmLost += Growth.Lost;
             Motor.HandTorn += Hands.Torn;
             Motor.LostHold += OnLostHold;
         }
@@ -102,6 +105,7 @@ namespace Hotshot.Claimants
             Wounds.HurtBy -= OnHurt;
             Wounds.ArmHurt -= Hands.Hurt;
             Wounds.ArmLost -= Hands.Lost;
+            Wounds.ArmLost -= Growth.Lost;
             Motor.HandTorn -= Hands.Torn;
             Motor.LostHold -= OnLostHold;
         }
@@ -125,6 +129,7 @@ namespace Hotshot.Claimants
             feelings.Tick(gettingAway: Motor.OnGround && Distance > LeftBehind, dt);
             Temper.Tick(Motor.Here, Motor.IsHolding, dt);
             Routes.Tick(dt);
+            Growth.Tick(dt);
 
             // What it wants, and what it does about that.
             IsThinking = Time.time >= _nextThought;
@@ -212,13 +217,15 @@ namespace Hotshot.Claimants
         // HELPERS
         // ============================================================
 
-        /// <summary>As fast as its hunger and its wounds let it, and much slower while it's absorbing food.</summary>
+        /// <summary>As fast as its hunger, size and wounds let it, and much slower while it's absorbing food.</summary>
         private float RunningSpeed
         {
             get
             {
                 ClaimantProfile.Running running = Profile.running;
                 float speed = Mathf.Lerp(running.calmSpeed, running.desperateSpeed, feelings.Hunger);
+                float bySize = Profile.growth.speedWithSize;
+                speed *= 1f - bySize + bySize * Body.Scale;
                 speed *= 1f - running.slowedByWounds * (1f - Wounds.Fitness);
                 return Current is Feed { IsEating: true } ? speed * Profile.appetite.speedWhileEating : speed;
             }

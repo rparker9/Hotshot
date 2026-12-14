@@ -61,10 +61,11 @@ namespace Hotshot.Claimants
 
             ClaimantProfile.Appetite appetite = Me.Profile.appetite;
             float distance = Vector3.Distance(Me.Body.transform.position, _target.Center);
-            IsEating = holding > 0 && distance <= Me.Body.Radius + appetite.absorbDistance;
+            float scale = Me.Body.Scale;
+            IsEating = holding > 0 && distance <= Me.Body.Radius + appetite.absorbDistance * scale;
             if (!IsEating) return;
 
-            float bite = _target.ServerBite(appetite.eatRate * dt);
+            float bite = _target.ServerBite(appetite.eatRate * scale * scale * dt);   // bigger mouths: × scale²
             Me.Motor.ServerAddBiomass(bite);
             Me.Feelings.Fed(bite / appetite.fullMeal);
             if (_target.Biomass > 0f) return;
@@ -102,7 +103,7 @@ namespace Hotshot.Claimants
             Vector3 away = knot - at;
             away.y = 0f;
             if (away.sqrMagnitude < 0.01f) away = Vector3.forward;
-            Me.Routes.StandAt(at + away.normalized * (Me.Profile.build.length * Me.Profile.appetite.grabFrom));
+            Me.Routes.StandAt(at + away.normalized * (Me.Profile.build.length * Me.Body.Scale * Me.Profile.appetite.grabFrom));
         }
 
         /// <summary>A tentacle that can reach the food, while fewer than Eating Arms are on it. Nearest first.</summary>

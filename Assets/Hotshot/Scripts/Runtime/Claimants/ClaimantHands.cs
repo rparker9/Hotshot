@@ -56,6 +56,13 @@ namespace Hotshot.Claimants
 
         public void Lost(int arm) => _me.Motor.ServerSetJob(arm, ArmJob.Severed);
 
+        /// <summary>Grown back (ClaimantGrowth): a fresh hand, holding on.</summary>
+        public void Regrow(int arm)
+        {
+            _me.Motor.ServerSetJob(arm, ArmJob.Hold);
+            _tired[arm] = _jobTime[arm] = 0f;
+        }
+
         /// <summary>The ride tore this hand off its hold (ClaimantMass): it flails, then grabs again, already tired.</summary>
         public void Torn(int arm)
         {

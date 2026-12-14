@@ -49,6 +49,7 @@ namespace Hotshot.Claimants
             if (!_built) return;
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
             if (dt <= 0f) return;
+            Resize(dt);
 
             Vector3 knot = transform.position;   // interpolated
             Vector3 velocity = (knot - _lastKnot) / dt;
@@ -77,11 +78,18 @@ namespace Hotshot.Claimants
                 if (job == JobKind.Severed)
                 {
                     // Shot off: it drops where it was, if it was ever seen there (joined late: it's just gone).
-                    if (!_severed[i] && tentacle.Drawn) SeveredTentacle.Drop(tentacle, velocity, material, GroundMask);
+                    // Only one that had really grown drops a piece (not one that never was, or barely began).
+                    if (!_severed[i] && tentacle.Drawn && _grown[i] > 0.5f) SeveredTentacle.Drop(tentacle, velocity, material, GroundMask);
                     _severed[i] = true;
+                    _grown[i] = 0f;
                     tentacle.Show(false);
                     ShowParts(i, false);
                     continue;
+                }
+                if (_severed[i])   // grown back (or out): it starts again from the knot
+                {
+                    _severed[i] = false;
+                    tentacle.Regrow();
                 }
                 tentacle.Show(true);
 

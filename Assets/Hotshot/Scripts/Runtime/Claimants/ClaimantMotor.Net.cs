@@ -30,8 +30,13 @@ namespace Hotshot.Claimants
             if (IsServer)
             {
                 _netGoal.Value = Goal.Rounded();
-                Biomass = Profile.appetite.startBiomass;
                 _netBiomass.Value = Biomass;
+                // Only the tentacles its biomass has grown are there; the rest start Severed (ClaimantMass.Growth.cs).
+                ClaimantJobs jobs = default;
+                int grown = Profile.growth.Tentacles(Biomass, Profile.build.count);
+                for (int i = grown; i < ClaimantJobs.Most; i++) jobs[i] = ArmJob.Severed;
+                Jobs = jobs;
+                _netJobs.Value = Jobs.Bits;
                 _netVehicle.Value = _vehicle != null ? new NetworkObjectReference(_vehicle.NetworkObject) : default;
             }
             else if (_netVehicle.Value.TryGet(out NetworkObject on)) _vehicle = on.GetComponent<Vehicle>();   // the others move it against their own copy
@@ -90,7 +95,6 @@ namespace Hotshot.Claimants
             }
             Jobs = new ClaimantJobs { Bits = _netJobs.Value };
             Speed = _netSpeed.Value;
-            Biomass = _netBiomass.Value;
             Meal = _netMeal.Value.TryGet(out NetworkObject meal) ? meal.GetComponent<Organic>() : null;
             Dragging = _netDragging.Value;
         }

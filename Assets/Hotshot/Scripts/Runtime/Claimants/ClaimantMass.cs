@@ -19,7 +19,11 @@ namespace Hotshot.Claimants
     ///
     /// The mind drives it through the ClaimantMotor beside it: where to be, what each tentacle is for (Hold tentacles
     /// hold on; Grab ones reach for their work), how fast it can go. All its tuning is in the claimant's
-    /// Profile (build: read when it spawns; tentacles: read as it goes, so it can be changed while it plays).
+    /// Profile (build: its size at scale 1; tentacles: read as it goes, so it can be changed while it plays).
+    ///
+    /// It grows (ClaimantMass.Growth.cs): its size follows its biomass (ClaimantMotor.Biomass), worked out the same on
+    /// every machine. It's built with every tentacle it could ever have (16); the ones it hasn't grown, or has lost,
+    /// have the Severed job and aren't there. Grown back, they come out of the knot over Regrow Time.
     /// </summary>
     [DefaultExecutionOrder(-10)]   // Awake: its hitbox has to be there before Health looks for it
     [DisallowMultipleComponent]
@@ -31,9 +35,10 @@ namespace Hotshot.Claimants
         private ClaimantProfile.Build Shape => _motor.Profile.build;
         private ClaimantProfile.Tentacles Pulling => _motor.Profile.tentacles;
         private float mass => Shape.mass;
-        /// <summary>The knot's radius (m).</summary>
-        public float Radius => Shape.radius;
-        private int count => Mathf.Min(Shape.count, ClaimantJobs.Most);
+        /// <summary>The knot's radius (m), at its size now.</summary>
+        public float Radius => Shape.radius * Scale;
+        /// <summary>Every tentacle it could have: it's built with them all, grown or not.</summary>
+        private const int count = ClaimantJobs.Most;
         private float length => Shape.length;
         private float uneven => Shape.uneven;
         private float thickness => Shape.thickness;
@@ -70,7 +75,7 @@ namespace Hotshot.Claimants
         /// <summary>SERVER: a tentacle was torn off its hold.</summary>
         public event System.Action<int> Torn;
 
-        /// <summary>How many tentacles it's built with (all of them, cut off or not).</summary>
+        /// <summary>How many tentacles it's built with: every one it could ever grow (grown or not, cut off or not).</summary>
         public int ArmCount => count;
         public Vector3 RootOf(int tentacle) => RootOf(_tentacles[tentacle], transform.position);
         public float LengthOf(int tentacle) => _tentacles[tentacle].Length;
@@ -147,6 +152,7 @@ namespace Hotshot.Claimants
             int layer = LayerMask.NameToLayer(PhysicsLayer);
             if (layer >= 0) shape.layer = layer;
             else Debug.LogError($"[ClaimantMass] {name}: no '{PhysicsLayer}' layer, so it will hit people too.", this);
+            Scale = _motor.Profile.growth.Scale(_motor.Biomass);
             _shape = shape.AddComponent<SphereCollider>();
             _shape.radius = Radius;
             _shape.sharedMaterial = new PhysicsMaterial("Claimant")
@@ -162,14 +168,17 @@ namespace Hotshot.Claimants
             _tentacles = new ClaimantTentacle[count];
             for (int i = 0; i < count; i++)
             {
-                // Spread evenly over a sphere (a Fibonacci spiral), each a different length.
-                float y = 1f - 2f * (i + 0.5f) / count, ring = Mathf.Sqrt(1f - y * y), turn = i * 2.39996f;
+                // Spread evenly over a sphere (a Fibonacci spiral), each a different length. Tentacle i sits at spiral
+                // place Spread(i), so however many it has grown (always the first few), they're spread all round.
+                int place = Spread(i);
+                float y = 1f - 2f * (place + 0.5f) / count, ring = Mathf.Sqrt(1f - y * y), turn = place * 2.39996f;
                 Vector3 root = new(Mathf.Cos(turn) * ring, y, Mathf.Sin(turn) * ring);
                 _tentacles[i] = new ClaimantTentacle(root, length * Roll(uneven), thickness * Roll(0.2f), _looks, material);
             }
             _sent = new NetHold[count];
             _touching = new bool[count];
             _severed = new bool[count];
+            BuildGrowth();
             foreach (ClaimantTentacle tentacle in _tentacles)   // laid out once, so the first reach starts from its tip
                 tentacle.Draw(RootOf(tentacle, transform.position), null, Vector3.zero, 0f);
             _built = true;
@@ -184,9 +193,6 @@ namespace Hotshot.Claimants
                 enabled = false;
                 return;
             }
-            if (Shape.count > ClaimantJobs.Most)
-                Debug.LogError($"[ClaimantMass] {name}: {Shape.count} tentacles in its Profile, but jobs fit {ClaimantJobs.Most}. " +
-                               $"Using {ClaimantJobs.Most}.", this);
             // Hitboxes now (Health finds them in its Awake): the knot, and a few along each tentacle.
             if (!TryGetComponent(out Hotshot.Combat.Health _)) return;
             _hitbox = new ClaimantHitbox(transform, "Hitbox", Radius * 1.3f);

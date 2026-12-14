@@ -11,6 +11,7 @@ namespace Hotshot.Claimants
     /// server simulates them, and every player sees them. Starts itself in the editor and debug builds; nothing to set
     /// up beyond a spawned Vehicle.
     ///   F8  behind the truck, on the ground     F9  beside it, at its speed     F10 in its path, still
+    ///   with Ctrl: a big one (Big Biomass)      with Alt: a small one (Small Biomass)
     ///   F11 remove them all                     F12 shake every one off (as if shot off)
     ///   Shift+F8  drop food (a body) 6 m in front of the camera      Shift+F11 remove all spawned food
     ///   Food is the first prefab with an Organic in the network prefab list.
@@ -60,12 +61,15 @@ namespace Hotshot.Claimants
                     if (m.IsSpawned && m.Body != null) m.ServerShakeOff(-m.Body.linearVelocity * 0.35f + Vector3.up * 5f);
                 return;
             }
-            Spawn(net, behind ? Where.Behind : beside ? Where.Beside : Where.Ahead);
+            float biomass = kb.ctrlKey.isPressed ? BigBiomass : kb.altKey.isPressed ? SmallBiomass : 0f;   // 0: Start Biomass
+            Spawn(net, behind ? Where.Behind : beside ? Where.Beside : Where.Ahead, biomass);
         }
 
         private enum Where { Behind, Beside, Ahead }
 
-        private static void Spawn(NetworkManager net, Where where)
+        private const float BigBiomass = 80f, SmallBiomass = 6f;
+
+        private static void Spawn(NetworkManager net, Where where, float biomass)
         {
             NetworkObject prefab = FindPrefab(net);
             if (prefab == null)
@@ -99,7 +103,7 @@ namespace Hotshot.Claimants
             }
 
             NetworkObject spawned = Instantiate(prefab, position, Quaternion.identity);
-            spawned.GetComponent<ClaimantMotor>().ServerSetUp(vehicle);
+            spawned.GetComponent<ClaimantMotor>().ServerSetUp(vehicle, biomass);
             spawned.Spawn(true);
             ClaimantMass mass = spawned.GetComponent<ClaimantMass>();
             if (mass.Body != null) mass.Body.linearVelocity = velocity;
@@ -170,9 +174,9 @@ namespace Hotshot.Claimants
                 if (mind.Current is Feed feed && feed.Target != null)
                     wants += $" ({feed.Target.name} {feed.Target.Biomass:0}, score {feed.Score:0.0}, {Vector3.Distance(m.transform.position, feed.Target.Center):0} m)"
                              + (feed.IsEating ? "  EATING" : mind.Motor.Dragging ? "  DRAGGING" : "");
-                GUI.Label(new Rect(10, y, 900, 22),
+                GUI.Label(new Rect(10, y, 1600, 22),
                     $"wants {wants}   hunger {mind.Feelings.Hunger:0.00}   biomass {mind.Motor.Biomass:0.0}   {mind.Motor.Situation}   holding {m.Holding} (truck {m.HoldingVehicle})   " +
-                    $"tentacles {mind.Wounds.ArmsLeft}   health {mind.GetComponent<Hotshot.Combat.Health>().Current:0}" +
+                    $"size {m.Scale:0.00}   tentacles {mind.Wounds.ArmsLeft}/{mind.Growth.Target}   health {mind.GetComponent<Hotshot.Combat.Health>().Current:0}" +
                     (m.Stuck > 0.4f ? "   STUCK" : ""));
             }
         }

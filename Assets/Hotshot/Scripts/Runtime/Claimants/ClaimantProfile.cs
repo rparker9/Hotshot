@@ -27,6 +27,8 @@ namespace Hotshot.Claimants
         public Temperament temperament = new();
         [Tooltip("How it picks what to eat.")]
         public Appetite appetite = new();
+        [Tooltip("How biomass becomes body: size, tentacles, health, speed.")]
+        public Growth growth = new();
         [Tooltip("Who it goes after, and what it does to them.")]
         public People people = new();
         [Tooltip("What it takes to hurt it. Its total health is on the Health component.")]
@@ -36,7 +38,7 @@ namespace Hotshot.Claimants
         public sealed class Build
         {
             public Material material;
-            [Tooltip("How many tentacles it has (16 at most).")]
+            [Tooltip("How many tentacles it has at Grown At biomass (Growth). Bigger ones grow more, up to 16.")]
             [FormerlySerializedAs("arms")][Range(3, 16)] public int count = 10;
             [Tooltip("How long its tentacles are, on average.")]
             [FormerlySerializedAs("armLength")][Unit("m")][Min(0.5f)] public float length = 2.8f;
@@ -162,14 +164,48 @@ namespace Hotshot.Claimants
             [Tooltip("The most its eating tentacles pull with, in total. The food feels it at its center and drags its limbs " +
                      "behind; the claimant feels it back, so heavy food anchors it. A 70 kg body moves at about this ÷ 70 m/s².")]
             [Unit("N")][Min(10f)] public float dragForce = 900f;
-            [Tooltip("Food this close to its knot is close enough to absorb.")]
+            [Tooltip("Food this close to its knot is close enough to absorb (at scale 1; bigger ones reach further).")]
             [Unit("m")][Min(0.1f)] public float absorbDistance = 0.9f;
-            [Tooltip("How fast it absorbs food.")]
+            [Tooltip("How fast it absorbs food at scale 1. Bigger ones eat faster: × scale².")]
             [Unit("biomass/s")][Min(0.1f)] public float eatRate = 3f;
             [Tooltip("How much biomass makes a full meal: eating this much takes its hunger from 1 to 0.")]
             [Min(1f)] public float fullMeal = 30f;
             [Tooltip("How fast it can move while absorbing, next to its usual speed.")]
             [Range(0.05f, 1f)] public float speedWhileEating = 0.3f;
+        }
+
+        /// <summary>
+        /// Biomass is the one currency (claude/claimant-behavior.md). Every machine works the body out from it, so only
+        /// biomass is synced. Scale is the cube root of biomass ÷ Grown At: twice the biomass is 26% bigger.
+        /// Everything in Build is its size at scale 1.
+        /// </summary>
+        [Serializable]
+        public sealed class Growth
+        {
+            [Tooltip("The biomass at which it's exactly the size in Build (scale 1).")]
+            [Min(1f)] public float grownAt = 20f;
+            [Tooltip("It never gets bigger than this. About 107 keeps it no bigger than the truck.")]
+            [Min(1f)] public float mostBiomass = 107f;
+            [Tooltip("It never gets smaller than this, however much it loses.")]
+            [Min(0.5f)] public float leastBiomass = 3f;
+            [Tooltip("Fewest tentacles it grows, however small it is.")]
+            [Range(3, 16)] public int fewestTentacles = 4;
+            [Tooltip("Health per unit of biomass. 50 × 20 = 1000, the old fixed health.")]
+            [Min(0.1f)] public float healthPerBiomass = 50f;
+            [Tooltip("How long a tentacle takes to grow back (or out, as it gets bigger).")]
+            [Unit("s")][Min(0.1f)] public float regrowTime = 3f;
+            [Tooltip("Share of its biomass a severed tentacle takes with it, out of all its tentacles' shares. 1 = a tenth " +
+                     "of its biomass with ten tentacles. Shot up, it gets smaller and hungrier.")]
+            [Range(0f, 2f)] public float severLoss = 1f;
+            [Tooltip("How much faster bigger ones run: speed × (1 − this + this × scale), so 0.5 is the run lab's 14 + 14 × scale.")]
+            [Range(0f, 1f)] public float speedWithSize = 0.5f;
+
+            /// <summary>How big it is next to its Build size.</summary>
+            public float Scale(float biomass) => Mathf.Pow(Mathf.Max(biomass, 0.01f) / grownAt, 1f / 3f);
+
+            /// <summary>How many tentacles this much biomass grows: Build's count at scale 1, along 2 + (count − 2) × scale.</summary>
+            public int Tentacles(float biomass, int countAtScale1) =>
+                Mathf.Clamp(Mathf.RoundToInt(2f + (countAtScale1 - 2) * Scale(biomass)), fewestTentacles, ClaimantJobs.Most);
         }
 
         [Serializable]
