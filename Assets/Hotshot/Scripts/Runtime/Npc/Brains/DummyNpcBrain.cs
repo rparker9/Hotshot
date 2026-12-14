@@ -115,12 +115,27 @@ namespace Hotshot.Npc
             return intent;
         }
 
-        /// <summary>The nearest player (a person, spawned, not knocked down) within Engage Range, or null.</summary>
+        /// <summary>The nearest live claimant, else the nearest player (a person, spawned, not knocked down) within Engage Range, or null.</summary>
         private Component FindTarget()
         {
-            var claimant = FindAnyObjectByType<ClaimantMotor>();
-            if (claimant != null && claimant.IsSpawned) return claimant;
+            // The nearest live claimant within Engage Range (dead ones stay in the world, so skip them).
+            ClaimantMotor nearestClaimant = null;
+            float claimantDistance = engageRange * engageRange;
+            foreach (ClaimantMotor claimant in FindObjectsByType<ClaimantMotor>())
+            {
+                if (!claimant.IsSpawned || claimant.Situation == ClaimantSituation.Dead) continue;
+                float d = (claimant.transform.position - transform.position).sqrMagnitude;
+                if (d >= claimantDistance) continue;
+                claimantDistance = d;
+                nearestClaimant = claimant;
+            }
+            if (nearestClaimant != null) return nearestClaimant;
 
+            // Otherwise, return null
+            return null;
+
+            // The nearest player within Engage Range (spawned, not knocked down).
+            /*
             Everyone.Clear();
             Everyone.AddRange(FindObjectsByType<CharacterRoot>());
 
@@ -138,6 +153,7 @@ namespace Hotshot.Npc
                 }
             }
             return best;
+            */
         }
 
         /// <summary>Where to aim: a character's upper chest, or the claimant's first arm that's still on.</summary>

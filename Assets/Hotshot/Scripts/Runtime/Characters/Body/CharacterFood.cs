@@ -35,6 +35,8 @@ namespace Hotshot.Characters
 
         public void ServerHeld(Vector3 by)
         {
+            if (!_ragdoll.IsSpawned) return;   // despawning (eaten): nothing left to hold
+
             _ragdoll.ServerPinDown(pinTime);
             if (_ragdoll.IsDown) return;
 

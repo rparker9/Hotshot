@@ -48,8 +48,10 @@ namespace Hotshot.Claimants
 
         public override void Act(float dt)
         {
-            if (_target == null)   // gone since Want: it chooses again next frame
+            // If the target has gone (eaten to nothing, or despawning), stop.
+            if (_target == null || !_target.isActiveAndEnabled)   // eaten (despawning) or gone since Want
             {
+                _target = null;
                 End();
                 return;
             }

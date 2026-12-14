@@ -91,7 +91,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8c560c7b8bb4445b91062c4c449439ea, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Hotshot.Npc::Hotshot.Npc.DummyNpcBrain
-  engageRange: 1
+  engageRange: 25
   retargetInterval: 0.5
   keepDistance: 6
   turnSpeed: 240
@@ -111,7 +111,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3ee4e2741f9440e889d3a9f944611938, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Hotshot.World::Hotshot.World.Organic
-  biomass: 20
+  biomass: 10
   senseRange: 60
   center: {fileID: 0}
 --- !u!114 &5267621118316285258

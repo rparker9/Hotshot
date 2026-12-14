@@ -220,7 +220,7 @@ namespace Hotshot.Characters
         /// </summary>
         public void ServerKnockDown(Vector3 launch, Vector3 impactPoint, Vector3 push)
         {
-            if (!_ready || !IsServer || _phase != Phase.Up || _player.IsSeated) return;
+            if (!_ready || !IsServer || !IsSpawned || _phase != Phase.Up || _player.IsSeated) return;
 
             _launch = launch;
             _impactPoint = impactPoint;
