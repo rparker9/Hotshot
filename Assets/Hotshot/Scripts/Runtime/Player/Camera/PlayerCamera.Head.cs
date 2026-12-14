@@ -24,7 +24,6 @@ namespace Hotshot.Player
 
         private Transform _hiddenHead;     // the head bone while it's shrunk (null = it isn't)
         private Vector3 _headScale;        // its real scale, to put back
-        private bool _warnedHeadless;
 
         private void Update() => ShowHead();
 
@@ -37,13 +36,6 @@ namespace Hotshot.Player
 
             Transform head = _player.Locomotion != null ? _player.Locomotion.HeadBone : null;
             if (head == null) return;   // CharacterLocomotionAnimation already logged it
-
-            if (!_warnedHeadless)
-            {
-                Debug.LogWarning($"[PlayerCamera] TODO(head): {name} hides its head by shrinking the head bone, so YOUR " +
-                                 "OWN SHADOW HAS NO HEAD. Stopgap until there's a shadows-only head (PlayerCamera.Head.cs).", this);
-                _warnedHeadless = true;
-            }
 
             _hiddenHead = head;
             _headScale = head.localScale;

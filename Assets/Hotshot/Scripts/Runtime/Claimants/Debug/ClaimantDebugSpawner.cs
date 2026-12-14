@@ -15,7 +15,7 @@ namespace Hotshot.Claimants
     /// </summary>
     public sealed class ClaimantDebugSpawner : MonoBehaviour
     {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEBUG
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Boot()
         {
@@ -41,13 +41,13 @@ namespace Hotshot.Claimants
             }
             if (clear)
             {
-                foreach (ClaimantMotor c in FindObjectsByType<ClaimantMotor>(FindObjectsSortMode.None))
+                foreach (ClaimantMotor c in FindObjectsByType<ClaimantMotor>())
                     if (c.IsSpawned) c.NetworkObject.Despawn(true);   // spawned ones only: nothing is placed in the scene
                 return;
             }
             if (shake)
             {
-                foreach (ClaimantMass m in FindObjectsByType<ClaimantMass>(FindObjectsSortMode.None))
+                foreach (ClaimantMass m in FindObjectsByType<ClaimantMass>())
                     if (m.IsSpawned && m.Body != null) m.ServerShakeOff(-m.Body.linearVelocity * 0.35f + Vector3.up * 5f);
                 return;
             }
@@ -116,7 +116,7 @@ namespace Hotshot.Claimants
         {
             NetworkManager net = NetworkManager.Singleton;
             if (net == null || !net.IsServer) return;
-            ClaimantMind[] all = FindObjectsByType<ClaimantMind>(FindObjectsSortMode.None);
+            ClaimantMind[] all = FindObjectsByType<ClaimantMind>();
             float y = Screen.height - 24f * (all.Length + 1) - 10f;
             GUI.Label(new Rect(10, y, 900, 22), "CLAIMANTS  F8 behind  F9 beside  F10 in its path  F11 remove  F12 shake off");
             foreach (ClaimantMind mind in all)
