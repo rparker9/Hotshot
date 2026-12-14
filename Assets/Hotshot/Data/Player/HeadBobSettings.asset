@@ -16,7 +16,7 @@ MonoBehaviour:
   smoothing: 8
   rollStrength: 0.5
   maxRoll: 1.2
-  sprintBob: 0.4
+  sprintBob: 0
   strafeRoll: 0.6
   strafeRollSmoothing: 6
   minLandingSpeed: 3
