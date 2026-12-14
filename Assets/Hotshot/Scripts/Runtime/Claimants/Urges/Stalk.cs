@@ -3,8 +3,8 @@ using UnityEngine;
 namespace Hotshot.Claimants
 {
     /// <summary>
-    /// PLACEHOLDER until it can eat: with nothing better to do, it keeps pace beside the truck, on one side of its own.
-    /// The weakest urge: anything else it wants wins. The Feed urge replaces it.
+    /// With nothing to eat and no one to go after, it keeps pace beside the truck, on one side of its own.
+    /// The weakest urge: anything else it wants wins. PLACEHOLDER idle: later it might wander, rest or follow the road.
     /// </summary>
     public sealed class Stalk : ClaimantUrge
     {

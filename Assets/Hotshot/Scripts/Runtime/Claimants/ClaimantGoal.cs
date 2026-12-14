@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Hotshot.Claimants
 {
-    public enum GoalKind { Beside, Aboard, Prey }
+    public enum GoalKind { Beside, Aboard, Prey, Food }
 
     /// <summary>
     /// Where it wants to be. The mind only ever says this: the motor works out what that takes from where it is now.
@@ -22,6 +22,8 @@ namespace Hotshot.Claimants
         public static ClaimantGoal Aboard(Vector3 place) => new() { Kind = GoalKind.Aboard, Place = place };
         /// <summary>Right up to the person it's after (ClaimantMotor.Prey).</summary>
         public static ClaimantGoal Prey => new() { Kind = GoalKind.Prey };
+        /// <summary>On the food it's going for, on the ground (ClaimantMotor.ServerSetFood).</summary>
+        public static ClaimantGoal Food => new() { Kind = GoalKind.Food };
 
         /// <summary>In steps of 5 cm, so a hair's difference in the maths isn't sent as a change.</summary>
         public ClaimantGoal Rounded()

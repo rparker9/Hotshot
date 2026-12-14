@@ -53,6 +53,7 @@ namespace Hotshot.Claimants
         public ClaimantTemper Temper { get; private set; }
         public ClaimantHands Hands { get; private set; }
         public ClaimantRoutes Routes { get; private set; }
+        public ClaimantSenses Senses { get; private set; }
 
         /// <summary>What it wants most right now.</summary>
         public ClaimantUrge Current { get; private set; }
@@ -71,9 +72,10 @@ namespace Hotshot.Claimants
             Temper = new ClaimantTemper(Profile);
             Hands = new ClaimantHands(this);
             Routes = new ClaimantRoutes(this);
+            Senses = new ClaimantSenses(this);
 
             // Everything it could want. Add to this to teach it something new.
-            _urges = new ClaimantUrge[] { new Stalk(this), new RemovePerson(this), new KeepAway(this) };
+            _urges = new ClaimantUrge[] { new Stalk(this), new Feed(this), new RemovePerson(this), new KeepAway(this) };
             _wants = new float[_urges.Length];
             urges = new Reading[_urges.Length];
             for (int i = 0; i < _urges.Length; i++) urges[i].urge = _urges[i].GetType().Name;

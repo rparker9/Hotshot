@@ -35,6 +35,7 @@ namespace Hotshot.Claimants
         [SerializeField] private ClaimantProfile profile;
         // The vehicle it hunts: given by whoever spawns it (ServerSetUp), and synced to the others (ClaimantMotor.Net.cs).
         private Vehicle _vehicle;
+        private Transform _food;   // SERVER: what it's going for on the ground (Feed); the others don't need it yet
 
         private ClaimantMass _mass;
         private Rigidbody _vehicleBody;
@@ -214,6 +215,9 @@ namespace Hotshot.Claimants
                 case GoalKind.Beside:
                     _mass.ServerSetGoal(Vehicle, new Vector3(Goal.Place.x, _bounds.min.y, Goal.Place.z), null);
                     break;
+                case GoalKind.Food when _food != null:
+                    _mass.ServerSetGoal(_food, Vector3.zero, null);
+                    break;
                 case GoalKind.Prey when Prey != null:
                     bool onTruck = Prey.IsSeated || IsOnVehicle(Prey.transform.position);
                     _mass.ServerSetGoal(Prey.transform, Vector3.up * ChestHeight, onTruck ? _vehicleBody : null);
@@ -221,7 +225,8 @@ namespace Hotshot.Claimants
             }
         }
 
-        private bool IsOnVehicle(Vector3 world)
+        /// <summary>This point (world) is over the vehicle's footprint.</summary>
+        public bool IsOnVehicle(Vector3 world)
         {
             Vector3 local = Vehicle.InverseTransformPoint(world) - _bounds.center;
             return Mathf.Abs(local.x) < _bounds.extents.x && Mathf.Abs(local.z) < _bounds.extents.z;
@@ -273,6 +278,13 @@ namespace Hotshot.Claimants
         {
             if (!RequireServer()) return;
             Goal = goal;
+        }
+
+        /// <summary>SERVER: the food it's going for on the ground (with ClaimantGoal.Food), or null.</summary>
+        public void ServerSetFood(Transform food)
+        {
+            if (!RequireServer()) return;
+            _food = food;
         }
 
         /// <summary>SERVER: how fast it can go.</summary>

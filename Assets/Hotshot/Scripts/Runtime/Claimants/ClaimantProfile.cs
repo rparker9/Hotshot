@@ -25,6 +25,8 @@ namespace Hotshot.Claimants
         public Grip grip = new();
         [Tooltip("How it feels about things, and how quickly that changes.")]
         public Temperament temperament = new();
+        [Tooltip("How it picks what to eat.")]
+        public Appetite appetite = new();
         [Tooltip("Who it goes after, and what it does to them.")]
         public People people = new();
         [Tooltip("What it takes to hurt it. Its total health is on the Health component.")]
@@ -141,6 +143,15 @@ namespace Hotshot.Claimants
             [Unit("s")][Min(1f)] public float giveUpAfter = 12f;
             [Unit("m/s")][Min(0f)] public float throwUp = 7f;
             [Unit("m/s")][Min(0f)] public float throwOut = 6f;
+        }
+
+        [Serializable]
+        public sealed class Appetite
+        {
+            [Tooltip("How much distance puts it off: food this far away counts half as much as food right here.")]
+            [Unit("m")][Min(1f)] public float distanceScale = 25f;
+            [Tooltip("How much better other food has to look before it changes its mind. 1.3 = 30% better.")]
+            [Range(1f, 3f)] public float switchMargin = 1.3f;
         }
 
         [Serializable]
