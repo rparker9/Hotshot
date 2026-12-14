@@ -1,34 +1,29 @@
 using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
-using UnityEngine.InputSystem;
+using Hotshot.Core;
 using Hotshot.Characters;
 using Hotshot.Vehicles;
 
 namespace Hotshot.Npc
 {
     /// <summary>
-    /// Debug keys for spawning test NPCs (editor and development builds, on the host). Put one anywhere in the scene
-    /// and give it the NPC prefab (which must also be in the NetworkManager's prefab list).
-    ///   F5  an NPC Spawn Distance in front of you, facing you;
-    ///   F6  an NPC on the nearest vehicle, at Deck Offset in the vehicle's own space (its truck bed);
-    ///   F7  despawn every NPC spawned this way.
-    /// The host spawns them (the server owns NPCs); on a client the keys only log a warning.
+    /// Debug commands for spawning test NPCs, in the debug menu (` to open; editor and development builds, on the host).
+    /// Put one anywhere in the scene and give it the NPC prefab (which must also be in the NetworkManager's prefab list).
+    ///   Spawn in front: an NPC Spawn Distance in front of you, facing you;
+    ///   Spawn on the truck bed: on the nearest vehicle, at Deck Offset in the vehicle's own space;
+    ///   Remove them all: despawn every NPC spawned this way.
+    /// The host spawns them (the server owns NPCs).
     /// </summary>
     public sealed class NpcDebugSpawner : MonoBehaviour
     {
         [Tooltip("The NPC prefab: a NetworkObject with a CharacterRoot and an NPC brain.")]
         [SerializeField] private NetworkObject npcPrefab;
 
-        [Header("Keys")]
-        [SerializeField] private Key spawnKey = Key.F5;
-        [SerializeField] private Key deckKey = Key.F6;
-        [SerializeField] private Key clearKey = Key.F7;
-
         [Header("Where")]
-        [Tooltip("How far (m) in front of you F5 puts the NPC.")]
+        [Tooltip("How far (m) in front of you Spawn in front puts the NPC.")]
         [SerializeField, Min(1f)] private float spawnDistance = 8f;
-        [Tooltip("Where F6 puts the NPC, in the nearest vehicle's own space (x right, y up, z forward). " +
+        [Tooltip("Where Spawn on the truck bed puts the NPC, in the nearest vehicle's own space (x right, y up, z forward). " +
                  "Set it over your truck's bed.")]
         [SerializeField] private Vector3 deckOffset = new(0f, 1.6f, -1.6f);
 
@@ -42,15 +37,12 @@ namespace Hotshot.Npc
                 Debug.LogError($"[NpcDebugSpawner] {name}: the NPC Prefab has no CharacterRoot.", this);
         }
 
-        private void Update()
+        private void Start()
         {
             if (!Debug.isDebugBuild) return;
-            Keyboard kb = Keyboard.current;
-            if (kb == null) return;
-
-            if (kb[spawnKey].wasPressedThisFrame) SpawnInFront();
-            if (kb[deckKey].wasPressedThisFrame) SpawnOnVehicle();
-            if (kb[clearKey].wasPressedThisFrame) ClearAll();
+            DebugCommands.Add(this, "NPCs", "Spawn in front", SpawnInFront, hostOnly: true);
+            DebugCommands.Add(this, "NPCs", "Spawn on the truck bed", SpawnOnVehicle, hostOnly: true);
+            DebugCommands.Add(this, "NPCs", "Remove them all", ClearAll, hostOnly: true);
         }
 
         private void SpawnInFront()

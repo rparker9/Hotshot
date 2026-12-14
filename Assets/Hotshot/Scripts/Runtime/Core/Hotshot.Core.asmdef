@@ -3,7 +3,8 @@
     "rootNamespace": "Hotshot.Core",
     "references": [
         "Unity.Netcode.Runtime",
-        "Unity.Networking.Transport"
+        "Unity.Networking.Transport",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

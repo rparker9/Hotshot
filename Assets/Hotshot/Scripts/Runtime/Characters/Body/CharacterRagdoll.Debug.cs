@@ -1,28 +1,33 @@
 using Unity.Netcode;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using Hotshot.Core;
 
 namespace Hotshot.Characters
 {
     /// <summary>
-    /// Debugging: what the F3 readout (CharacterDebugOverlay) shows about this ragdoll, and a key that knocks your own
-    /// player down on demand (editor and development builds only).
+    /// Debugging: what the F3 readout (CharacterDebugOverlay) shows about this ragdoll, and "Knock me down" in the debug
+    /// menu (` to open; DebugCommands) that knocks your own player down on demand (editor and development builds only).
     /// </summary>
     public sealed partial class CharacterRagdoll
     {
         [Header("Debug (editor and development builds)")]
-        [Tooltip("Knocks your own player down: thrown the way you're looking, legs swept out (lands on its back).")]
-        [SerializeField] private Key debugKnockdownKey = Key.F4;
-        [Tooltip("How hard the debug knockdown throws you (m/s, along where you're looking), plus Debug Lift upward.")]
+        [Tooltip("How hard the debug knockdown (thrown the way you're looking, legs swept out) throws you (m/s, along where you're looking), plus Debug Lift upward.")]
         [Unit("m/s")][SerializeField, Min(0f)] private float debugLaunchSpeed = 5f;
         [Unit("m/s")][SerializeField, Min(0f)] private float debugLift = 3f;
 
+        private bool _debugRegistered;
+
+        /// <summary>Your own player only: once it's ready, add its command to the debug menu.</summary>
         private void Update()
         {
-            if (!_ready || !IsSpawned || !_player.IsLocal || !Debug.isDebugBuild) return;   // your own player only
-            Keyboard kb = Keyboard.current;
-            if (kb == null || !kb[debugKnockdownKey].wasPressedThisFrame) return;
+            if (_debugRegistered || !_ready || !IsSpawned || !_player.IsLocal || !Debug.isDebugBuild) return;
+            _debugRegistered = true;
+            DebugCommands.Add(this, "Player", "Knock me down", DebugKnockMeDown);
+        }
+
+        private void DebugKnockMeDown()
+        {
+            if (!_ready || !IsSpawned) return;
 
             if (_phase != Phase.Up || _player.IsSeated)
             {

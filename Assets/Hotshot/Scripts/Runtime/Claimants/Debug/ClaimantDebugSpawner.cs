@@ -1,76 +1,66 @@
 using UnityEngine;
-using UnityEngine.InputSystem;
 using Unity.Netcode;
 using Hotshot.Vehicles;
 using Hotshot.World;
+using Hotshot.Core;
 
 namespace Hotshot.Claimants
 {
     /// <summary>
-    /// DEBUG KEYS: spawn claimants (the Claimant prefab, from the network prefab list) after the vehicle. Host only: the
-    /// server simulates them, and every player sees them. Starts itself in the editor and debug builds; nothing to set
-    /// up beyond a spawned Vehicle.
-    ///   F8  behind the truck, on the ground     F9  beside it, at its speed     F10 in its path, still
-    ///   with Ctrl: a big one (Big Biomass)      with Alt: a small one (Small Biomass)
-    ///   F11 remove them all                     F12 shake every one off (as if shot off)
-    ///   Shift+F8  drop food (a body) 6 m in front of the camera      Shift+F11 remove all spawned food
-    ///   Food is the first prefab with an Organic in the network prefab list.
-    /// The readout (bottom left, host) shows what each wants, how it's holding and how hurt it is.
+    /// Debug commands for claimants, in the debug menu (` to open; DebugCommands): spawn them after the vehicle (behind
+    /// it, beside it at its speed, or in its path) at the Spawn Biomass slider's size, remove them all, shake them all
+    /// off, drop food in front of the camera, remove the food. Host only: the server simulates them, and every player
+    /// sees them. Starts itself in the editor and debug builds; nothing to set up beyond a spawned Vehicle, the Claimant
+    /// prefab and a food prefab (the first with an Organic) in the network prefab list.
+    /// The readout (bottom left, host, toggled from the menu) shows what each wants, how it's holding and how hurt it is.
     /// </summary>
     public sealed class ClaimantDebugSpawner : MonoBehaviour
     {
+        private const string Group = "Claimants";
+
 #if UNITY_EDITOR || DEBUG
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Boot()
         {
-            var go = new GameObject("[Debug] Claimant keys");
+            var go = new GameObject("[Debug] Claimants");
             DontDestroyOnLoad(go);
             go.AddComponent<ClaimantDebugSpawner>();
         }
 #endif
 
-        private void Update()
-        {
-            Keyboard kb = Keyboard.current;
-            if (kb == null) return;
-            bool behind = kb.f8Key.wasPressedThisFrame, beside = kb.f9Key.wasPressedThisFrame, ahead = kb.f10Key.wasPressedThisFrame;
-            bool clear = kb.f11Key.wasPressedThisFrame, shake = kb.f12Key.wasPressedThisFrame;
-            if (!behind && !beside && !ahead && !clear && !shake) return;
+        private float _biomass = 20f;
+        private bool _readout = true;
 
-            NetworkManager net = NetworkManager.Singleton;
-            if (net == null || !net.IsServer)
-            {
-                Debug.LogWarning("[ClaimantDebugSpawner] Host only: start as host (the server simulates claimants).");
-                return;
-            }
-            if (kb.shiftKey.isPressed)
-            {
-                if (behind) SpawnFood(net);
-                else if (clear) ClearFood();
-                return;
-            }
-            if (clear)
-            {
-                foreach (ClaimantMotor c in FindObjectsByType<ClaimantMotor>())
-                    if (c.IsSpawned) c.NetworkObject.Despawn(true);   // spawned ones only: nothing is placed in the scene
-                return;
-            }
-            if (shake)
-            {
-                foreach (ClaimantMass m in FindObjectsByType<ClaimantMass>())
-                    if (m.IsSpawned && m.Body != null) m.ServerShakeOff(-m.Body.linearVelocity * 0.35f + Vector3.up * 5f);
-                return;
-            }
-            float biomass = kb.ctrlKey.isPressed ? BigBiomass : kb.altKey.isPressed ? SmallBiomass : 0f;   // 0: Start Biomass
-            Spawn(net, behind ? Where.Behind : beside ? Where.Beside : Where.Ahead, biomass);
+        private void Start()
+        {
+            DebugCommands.AddSlider(this, Group, "Spawn biomass", () => _biomass, v => _biomass = Mathf.Round(v), 3f, 107f);
+            DebugCommands.Add(this, Group, "Spawn behind the truck", () => Spawn(Where.Behind, _biomass), hostOnly: true);
+            DebugCommands.Add(this, Group, "Spawn beside the truck", () => Spawn(Where.Beside, _biomass), hostOnly: true);
+            DebugCommands.Add(this, Group, "Spawn in the truck's path", () => Spawn(Where.Ahead, _biomass), hostOnly: true);
+            DebugCommands.Add(this, Group, "Shake them all off", ShakeAll, hostOnly: true);
+            DebugCommands.Add(this, Group, "Remove them all", RemoveAll, hostOnly: true);
+            DebugCommands.Add(this, Group, "Drop food in front", SpawnFood, hostOnly: true);
+            DebugCommands.Add(this, Group, "Remove all food", ClearFood, hostOnly: true);
+            DebugCommands.Add(this, Group, "Readout on/off", () => _readout = !_readout);
+        }
+
+        private static void RemoveAll()
+        {
+            foreach (ClaimantMotor c in FindObjectsByType<ClaimantMotor>())
+                if (c.IsSpawned) c.NetworkObject.Despawn(true);   // spawned ones only: nothing is placed in the scene
+        }
+
+        private static void ShakeAll()
+        {
+            foreach (ClaimantMass m in FindObjectsByType<ClaimantMass>())
+                if (m.IsSpawned && m.Body != null) m.ServerShakeOff(-m.Body.linearVelocity * 0.35f + Vector3.up * 5f);
         }
 
         private enum Where { Behind, Beside, Ahead }
 
-        private const float BigBiomass = 80f, SmallBiomass = 6f;
-
-        private static void Spawn(NetworkManager net, Where where, float biomass)
+        private static void Spawn(Where where, float biomass)
         {
+            NetworkManager net = NetworkManager.Singleton;
             NetworkObject prefab = FindPrefab(net);
             if (prefab == null)
             {
@@ -109,8 +99,9 @@ namespace Hotshot.Claimants
             if (mass.Body != null) mass.Body.linearVelocity = velocity;
         }
 
-        private static void SpawnFood(NetworkManager net)
+        private static void SpawnFood()
         {
+            NetworkManager net = NetworkManager.Singleton;
             NetworkObject prefab = null;
             foreach (NetworkPrefab entry in net.NetworkConfig.Prefabs.Prefabs)
                 if (entry.Prefab != null && entry.Prefab.TryGetComponent(out Organic _))
@@ -161,11 +152,10 @@ namespace Hotshot.Claimants
         private void OnGUI()
         {
             NetworkManager net = NetworkManager.Singleton;
-            if (net == null || !net.IsServer) return;
+            if (!_readout || net == null || !net.IsServer) return;
             ClaimantMind[] all = FindObjectsByType<ClaimantMind>();
             float y = Screen.height - 24f * (all.Length + 1) - 10f;
-            GUI.Label(new Rect(10, y, 900, 22), "CLAIMANTS  F8 behind  F9 beside  F10 in its path  F11 remove  F12 shake off   " +
-                                               "Shift+F8 food  Shift+F11 remove food");
+            GUI.Label(new Rect(10, y, 900, 22), "CLAIMANTS  (commands in the debug menu: `)");
             foreach (ClaimantMind mind in all)
             {
                 y += 24f;
