@@ -23,7 +23,10 @@ MonoBehaviour:
     looseness: 0.5
   tentacles:
     strength: 2.4
-    reelSpeed: 14
+    reelSpeed: 8
+    give: 0.35
+    ropeDamping: 1
+    mostPull: 2.5
     pump: 0.15
     strikeSpeed: 14
     reachingAtOnce: 3
@@ -34,13 +37,11 @@ MonoBehaviour:
     calmSpeed: 24
     desperateSpeed: 34
     slowedByWounds: 0.7
-    speedWithCargo: 0.5
   grip:
     handStrength: 2
     caution: 2
     mostLessons: 2
     nerve: 6
-    pullTime: 7
   temperament:
     reactionTime: 0.3
     hungerPerSecond: 0.02

@@ -42,6 +42,9 @@ namespace Hotshot.Claimants
         private float strength => Pulling.strength;
         private float reelSpeed => Pulling.reelSpeed;
         private float pump => Pulling.pump;
+        private float give => Pulling.give;
+        private float ropeDamping => Pulling.ropeDamping;
+        private float mostPull => Pulling.mostPull;
         private float handSpeed => Pulling.strikeSpeed;
         private int maxMoving => Pulling.reachingAtOnce;
         /// <summary>It won't reel in faster than this toward a hold: its top speed right now (the mind sets it).</summary>

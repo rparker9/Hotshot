@@ -13,12 +13,14 @@ namespace Hotshot.Claimants
     ///     how a swing is pumped, so it swings its way out;
     ///   - it hauls the knot onto the surface it holds (the hold plus its radius along the surface), not into it.
     /// Holding what it's after with two or more tentacles, it steadies itself against it, only as hard as its grip allows.
+    /// All the ropes together never pull harder than Most Pull: many holds spread the load, they don't add up to a slingshot.
     /// </summary>
     public sealed partial class ClaimantMass
     {
-        private const float StretchAtFullPull = 0.12f;   // m: a rope this far past its length pulls as hard as it can
         private const float Arriving = 1.5f;             // m from its goal: it reels in more gently from here
         private const float WeightCarried = 0.8f;        // how much "up" counts toward a hold being useful
+
+        private Vector3[] _tension;   // each rope's pull this step (m/s²), before Most Pull shares it out
 
         private void Pull(float dt)
         {
@@ -29,12 +31,14 @@ namespace Hotshot.Claimants
             float arriving = Mathf.Min(1f, goalDistance / Arriving);
 
             float most = strength * -Physics.gravity.y;   // m/s², per tentacle
-            float k = most / StretchAtFullPull, c = 2f * Mathf.Sqrt(k) * 0.7f;
+            float k = most / give, c = 2f * Mathf.Sqrt(k) * ropeDamping;
             float swingPump = Stuck > 0.4f ? pump : 0f;
 
             Vector3 pull = Vector3.zero;
+            if (_tension == null || _tension.Length != _tentacles.Length) _tension = new Vector3[_tentacles.Length];
             for (int i = 0; i < _tentacles.Length; i++)
             {
+                _tension[i] = Vector3.zero;
                 ClaimantTentacle tentacle = _tentacles[i];
                 if (tentacle.Now != ClaimantTentacle.State.Holding) continue;
                 Vector3 hold = tentacle.Hold;
@@ -68,10 +72,20 @@ namespace Hotshot.Claimants
 
                 float tension = Mathf.Clamp(k * stretch + c * (reel - closing), 0f, most);   // damped against the rope's own movement
                 pull += way * tension;
-                Rigidbody held = tentacle.HoldBody;
-                if (held != null && !held.isKinematic)
-                    held.AddForceAtPosition(-way * (tension * _rb.mass), hold, ForceMode.Force);
+                _tension[i] = way * tension;
             }
+
+            // However many ropes pull, together they pull no harder than Most Pull; what they hold feels the same share.
+            float cap = mostPull * -Physics.gravity.y;
+            float share = pull.magnitude > cap ? cap / pull.magnitude : 1f;
+            for (int i = 0; i < _tentacles.Length; i++)
+            {
+                if (_tension[i] == Vector3.zero) continue;
+                Rigidbody held = _tentacles[i].HoldBody;
+                if (held != null && !held.isKinematic)
+                    held.AddForceAtPosition(-_tension[i] * (share * _rb.mass), _tentacles[i].Hold, ForceMode.Force);
+            }
+            pull *= share;
 
             if (HoldingVehicle >= 2 && _vehicle != null)
             {

@@ -37,8 +37,6 @@ namespace Hotshot.Characters
         [SerializeField] private WeaponDefinition startSidearm;
         [SerializeField] private WeaponDefinition startLongGun;
 
-        private bool _drewFirstGun;           // owner: drew a gun once the starting guns arrived
-
         // ============================================================
         // READ (every machine)
         // ============================================================
@@ -102,10 +100,6 @@ namespace Hotshot.Characters
 
             if (InHand != Holstered && Get(InHand).IsEmpty)
                 _inHand.Value = Holstered;
-
-            if (_drewFirstGun || (Get(0).IsEmpty && Get(1).IsEmpty)) return;
-            _drewFirstGun = true;
-            if (InHand == Holstered) DrawFirstCarried();
         }
 
         // ============================================================

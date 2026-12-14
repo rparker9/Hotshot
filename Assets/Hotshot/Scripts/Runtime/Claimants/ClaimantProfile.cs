@@ -57,6 +57,14 @@ namespace Hotshot.Claimants
             [Min(0f)] public float strength = 2.4f;
             [Tooltip("How fast a useful tentacle reels in, on top of keeping up with how fast it's already closing in.")]
             [Unit("m/s")][Min(0f)] public float reelSpeed = 14f;
+            [Tooltip("How far a rope stretches before it pulls as hard as it can. Higher = softer, gooier ropes that sag and " +
+                     "stretch; lower = stiff ropes that snap it about.")]
+            [Unit("m")][Range(0.05f, 1f)] public float give = 0.35f;
+            [Tooltip("How much each rope resists bouncing. 1 = no bounce; below 1 they twang; above 1 they feel like syrup.")]
+            [Range(0.2f, 2f)] public float ropeDamping = 1f;
+            [Tooltip("The most all its ropes together can pull it, as a multiple of its weight. Without this, every holding " +
+                     "tentacle adds up: ten of them flung it like a slingshot. Keep above ~1.5 so it can still hold on through hard braking.")]
+            [Min(0.5f)] public float mostPull = 2.5f;
             [Tooltip("Stuck, how much its ropes pump (shorter as it sweeps past, longer at the ends of its swing).")]
             [Range(0f, 0.4f)] public float pump = 0.15f;
             [Tooltip("How fast a tentacle strikes at a new hold, on top of how fast it's moving past it.")]
