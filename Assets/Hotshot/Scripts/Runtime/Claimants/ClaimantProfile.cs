@@ -14,7 +14,7 @@ namespace Hotshot.Claimants
     ///   Movement  top speeds, and the rope physics its tentacles move it with
     ///   Clinging  holding on to the truck
     ///   Eating    picking food, grabbing it, dragging it in, absorbing it
-    ///   Mood      hunger and fear, and how fast they change
+    ///   Mood      its personality (intelligence, aggression), hunger and fear, and when it flees
     ///   Grudges   who it goes after, and throwing them off the truck
     ///   Wounds    what it takes to hurt it, and to cut a tentacle off
     ///
@@ -34,7 +34,7 @@ namespace Hotshot.Claimants
         public Clinging clinging = new();
         [Tooltip("Picking food, grabbing it, dragging it in and absorbing it.")]
         public Eating eating = new();
-        [Tooltip("Hunger and fear: what pushes them, and how fast they fade.")]
+        [Tooltip("Its personality (intelligence, aggression), hunger and fear, and when fear makes it flee.")]
         public Mood mood = new();
         [Tooltip("Who it goes after (people who shoot or crowd it), and throwing them off the truck.")]
         public Grudges grudges = new();
@@ -170,6 +170,12 @@ namespace Hotshot.Claimants
             [Tooltip("How much better other food has to look before it switches. 1.3 = 30% better.")]
             [Range(1f, 3f)] public float foodSwitchMargin = 1.3f;
 
+            [Header("Danger: armed, standing people near food")]
+            [Tooltip("People with a gun in hand within this distance of food make it dangerous.")]
+            [Unit("m")][Min(0f)] public float dangerRadius = 15f;
+            [Tooltip("Danger from each armed person, at base size. Bigger ones fear them less (÷ size^1.5).")]
+            [Min(0f)] public float dangerPerArmedPerson = 0.8f;
+
             [Header("Grabbing and dragging")]
             [Tooltip("How far from food it stops to grab it, as a share of its average tentacle length. " +
                      "Higher = it grabs from further and drags it in longer.")]
@@ -197,6 +203,16 @@ namespace Hotshot.Claimants
             [Tooltip("How often it reconsiders what it wants. Slower = easier to surprise.")]
             [Unit("s")][Min(0.05f)] public float thinkInterval = 0.3f;
 
+            [Header("Personality (each one rolls its own, between min and max)")]
+            [Tooltip("How well it judges danger. Dumb ones (0) badly underrate armed people; smart ones (1) see them for what they are.")]
+            [Range(0f, 1f)] public float minIntelligence = 0.2f;
+            [Range(0f, 1f)] public float maxIntelligence = 0.6f;
+            [Tooltip("How much smarter it gets as it grows: + this × (size − 1).")]
+            [Min(0f)] public float intelligenceFromSize = 0.3f;
+            [Tooltip("How willing it is to take on food that fights back, and to fight rather than flee. 0 = timid, 1 = reckless.")]
+            [Range(0f, 1f)] public float minAggression = 0.3f;
+            [Range(0f, 1f)] public float maxAggression = 0.8f;
+
             [Header("Hunger (0 full .. 1 starving)")]
             [Tooltip("How fast hunger grows. Twice this while the truck is getting away.")]
             [Min(0f)] public float hungerGrowthPerSecond = 0.02f;
@@ -210,6 +226,16 @@ namespace Hotshot.Claimants
             [Unit("s")][Min(0.1f)] public float fearFadeTime = 7f;
             [Tooltip("How much hunger a full fright takes away.")]
             [Range(0f, 1f)] public float hungerLostToFear = 0.5f;
+
+            [Header("Fleeing: when fear > Flee At + aggression × hunger × Nerve")]
+            [Tooltip("Fear at which a timid, full one flees.")]
+            [Range(0f, 1f)] public float fleeAt = 0.25f;
+            [Tooltip("How much aggression and hunger keep it fighting through fear.")]
+            [Min(0f)] public float nerve = 1.2f;
+            [Tooltip("Extra fear it stands while it's absorbing food: it doesn't want to leave a meal.")]
+            [Range(0f, 1f)] public float nerveWhileEating = 0.2f;
+            [Tooltip("How far it runs, out from the truck's edge, when terrified.")]
+            [Unit("m")][Min(1f)] public float fleeDistance = 25f;
         }
 
         [Serializable]

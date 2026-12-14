@@ -4,7 +4,8 @@ using Hotshot.World;
 namespace Hotshot.Claimants
 {
     /// <summary>
-    /// Go for the best food it can sense, and eat it. Every piece gets a score, value × hunger ÷ (distance × risk), and
+    /// Go for the best food it can sense, and eat it. Every piece gets a score, value × hunger ÷ (distance × risk) (risk:
+    /// armed people near it, as this claimant judges them, worse the more scared it is), and
     /// it goes for the highest; it sticks with what it's after unless something is clearly better (Food Switch Margin), so it
     /// doesn't dither between two bodies, and once it's absorbing it doesn't switch at all.
     ///
@@ -162,7 +163,7 @@ namespace Hotshot.Claimants
         {
             float value = Mathf.Pow(food.Biomass, 0.7f);
             float distanceCost = 1f + distance / Me.Profile.eating.foodDistanceFalloff;
-            float risk = 1f + Me.Senses.Danger(food) * (0.6f + 3f * Me.Feelings.Fear);
+            float risk = 1f + Me.Traits.Judge(Me.Senses.Danger(food)) * (0.6f + 3f * Me.Feelings.Fear);
             return value * (0.2f + Me.Feelings.Hunger) / (distanceCost * risk);
         }
     }

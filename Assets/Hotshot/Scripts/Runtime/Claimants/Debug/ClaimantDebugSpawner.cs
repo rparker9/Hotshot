@@ -154,7 +154,7 @@ namespace Hotshot.Claimants
             NetworkManager net = NetworkManager.Singleton;
             if (!_readout || net == null || !net.IsServer) return;
             ClaimantMind[] all = FindObjectsByType<ClaimantMind>();
-            float y = Screen.height - 24f * (all.Length + 1) - 10f;
+            float y = Screen.height - 24f * (2 * all.Length + 1) - 10f;   // two lines each
             GUI.Label(new Rect(10, y, 900, 22), "CLAIMANTS  (commands in the debug menu: `)");
             foreach (ClaimantMind mind in all)
             {
@@ -168,6 +168,14 @@ namespace Hotshot.Claimants
                     $"wants {wants}   hunger {mind.Feelings.Hunger:0.00}   biomass {mind.Motor.Biomass:0.0}   {mind.Motor.Situation}   holding {m.Holding} (truck {m.HoldingVehicle})   " +
                     $"size {m.Scale:0.00}   tentacles {mind.Wounds.ArmsLeft}/{mind.Growth.Target}   health {mind.GetComponent<Hotshot.Combat.Health>().Current:0}" +
                     (m.Stuck > 0.4f ? "   STUCK" : ""));
+
+                // Why: who it is, how it feels, and how much it wants each thing it could do.
+                y += 24f;
+                var why = new System.Text.StringBuilder();
+                why.Append($"      int {mind.Traits.Intelligence:0.00}  agg {mind.Traits.Aggression:0.00}  fear {mind.Feelings.Fear:0.00}" +
+                           $" (flees at {mind.Traits.FleeAt(mind.Current is Feed { IsEating: true }):0.00})   |");
+                for (int i = 0; i < mind.UrgeCount; i++) why.Append($"  {mind.UrgeName(i)} {mind.WantOf(i):0.00}");
+                GUI.Label(new Rect(10, y, 1600, 22), why.ToString());
             }
         }
     }

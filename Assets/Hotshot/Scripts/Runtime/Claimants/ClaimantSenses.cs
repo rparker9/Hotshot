@@ -1,4 +1,5 @@
 using UnityEngine;
+using Hotshot.Characters;
 using Hotshot.World;
 
 namespace Hotshot.Claimants
@@ -7,7 +8,9 @@ namespace Hotshot.Claimants
     /// What it can tell about the food around it. The urges only ever ask two things: can I sense this, and how
     /// dangerous is it to go for? Better perception goes in here and nothing else has to change. Server only, like the mind.
     ///
-    /// Now: range only. Anything within the food's Sense Range is sensed, through walls, and nothing is dangerous.
+    /// Now: range only. Anything within the food's Sense Range is sensed, through walls. Danger is every armed,
+    /// standing person (anyone it knows of: ClaimantTemper's people) within Danger Radius of the food, the food too if
+    /// it's one of them. This is the real danger: how it looks to this claimant is ClaimantTraits.Judge.
     ///
     /// Later, each a method here feeding Sense (how strongly) or Danger:
     ///   - Sight: a line of sight from the knot to the food (Physics.Linecast against the ground layers). Seen food is
@@ -32,9 +35,25 @@ namespace Hotshot.Claimants
         }
 
         /// <summary>
-        /// How dangerous going for this food looks: 0 = safe. STUB, always 0 for now. Planned: armed people near it,
-        /// shared among the claimants going for it (see claude/claimant-behavior.md, "Choosing food" and "Groups").
+        /// How dangerous this food really is to go for: 0 = safe. Each armed, standing person near it adds Danger Per
+        /// Armed Person, less for a bigger claimant (÷ size^1.5). Not yet shared among claimants going for it (groups).
         /// </summary>
-        public float Danger(Organic food) => 0f;
+        public float Danger(Organic food) => DangerAt(food.Center);
+
+        /// <summary>The same, for any point (world).</summary>
+        public float DangerAt(Vector3 at)
+        {
+            ClaimantProfile.Eating eating = _me.Profile.eating;
+            float radius = eating.dangerRadius, armed = 0f;
+            foreach (ClaimantTemper.Person person in _me.Temper.People)
+            {
+                CharacterRoot who = person.Who;
+                if (who == null || !who.IsSpawned || (who.Ragdoll != null && who.Ragdoll.IsDown)) continue;
+                if (who.Loadout == null || who.Loadout.InHandWeapon == null) continue;
+                if ((who.transform.position - at).sqrMagnitude <= radius * radius) armed++;
+            }
+            float scale = _me.Body.Scale;
+            return armed * eating.dangerPerArmedPerson / (scale * Mathf.Sqrt(scale));
+        }
     }
 }

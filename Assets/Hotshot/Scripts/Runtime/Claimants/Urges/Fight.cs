@@ -4,10 +4,11 @@ using Hotshot.Characters;
 namespace Hotshot.Claimants
 {
     /// <summary>
-    /// Get rid of someone: whoever it's angriest with, in the cab, on the bed or on foot. It gets to them, grabs them and
-    /// throws them. Taking too long, it cuts its losses.
+    /// Fight: go for whoever it has a grudge against (ClaimantTemper: shot it, crowded it, threw it off), in the cab, on
+    /// the bed or on foot. It gets to them, grabs them and throws them. Taking too long, it cuts its losses. How badly it
+    /// wants to is the grudge, times its aggression, less its fear.
     /// </summary>
-    public sealed class RemovePerson : ClaimantUrge
+    public sealed class Fight : ClaimantUrge
     {
         private const int GrabbingArms = 2;
         private const float HuntRange = 20f;     // m: someone on foot further off than this isn't worth it
@@ -18,9 +19,11 @@ namespace Hotshot.Claimants
         private float _tried;                    // s
         private float _grabbed;                  // s, times hands
 
-        public RemovePerson(ClaimantMind me) : base(me) { }
+        private const float MostWant = 0.95f;   // a grudge never outweighs fleeing
 
-        /// <summary>As strong as its grudge. Fear makes it think twice.</summary>
+        public Fight(ClaimantMind me) : base(me) { }
+
+        /// <summary>As strong as its grudge, times its aggression. Fear makes it think twice.</summary>
         public override float Want()
         {
             _worst = null;
@@ -34,7 +37,9 @@ namespace Hotshot.Claimants
                 most = wanted;
                 _worst = person;
             }
-            return _worst == null ? 0f : 0.8f * _worst.Wanted(Me.Feelings.Hunger) * (1f - 0.6f * Me.Feelings.Fear);
+            if (_worst == null) return 0f;
+            float want = 0.8f * _worst.Wanted(Me.Feelings.Hunger) * (0.5f + Me.Traits.Aggression) * (1f - 0.6f * Me.Feelings.Fear);
+            return Mathf.Min(MostWant, want);
         }
 
         /// <summary>On the truck, or on foot nearby. While it's on the truck itself, it won't get off for someone.</summary>

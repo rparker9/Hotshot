@@ -55,6 +55,13 @@ namespace Hotshot.Claimants
         public ClaimantRoutes Routes { get; private set; }
         public ClaimantSenses Senses { get; private set; }
         public ClaimantGrowth Growth { get; private set; }
+        /// <summary>Who it is: intelligence and aggression, rolled when it spawns.</summary>
+        public ClaimantTraits Traits { get; private set; }
+
+        /// <summary>Everything it could want, and how much it wanted each when it last chose (for the debug readout).</summary>
+        public int UrgeCount => _urges.Length;
+        public string UrgeName(int i) => _urges[i].GetType().Name;
+        public float WantOf(int i) => _wants[i];
 
         /// <summary>What it wants most right now.</summary>
         public ClaimantUrge Current { get; private set; }
@@ -75,9 +82,10 @@ namespace Hotshot.Claimants
             Routes = new ClaimantRoutes(this);
             Senses = new ClaimantSenses(this);
             Growth = new ClaimantGrowth(this);
+            Traits = new ClaimantTraits(this);
 
             // Everything it could want. Add to this to teach it something new.
-            _urges = new ClaimantUrge[] { new Stalk(this), new Feed(this), new RemovePerson(this), new KeepAway(this) };
+            _urges = new ClaimantUrge[] { new Stalk(this), new Feed(this), new Fight(this), new Flee(this) };
             _wants = new float[_urges.Length];
             urges = new Reading[_urges.Length];
             for (int i = 0; i < _urges.Length; i++) urges[i].urge = _urges[i].GetType().Name;

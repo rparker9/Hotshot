@@ -13,7 +13,7 @@ namespace Hotshot.Claimants
     /// It keeps two scores for each person. Annoyance is temper: it fades, and hunger drowns it out. Blame is what
     /// it has learned: this person keeps getting in its way. Hunger doesn't touch that.
     ///
-    /// This only keeps score: what it does about it is the RemovePerson urge. Server only, like the mind.
+    /// This only keeps score: what it does about it is the Fight urge. Server only, like the mind.
     /// </summary>
     public sealed class ClaimantTemper
     {
