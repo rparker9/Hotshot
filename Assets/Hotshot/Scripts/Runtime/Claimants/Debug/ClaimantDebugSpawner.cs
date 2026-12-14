@@ -9,9 +9,10 @@ namespace Hotshot.Claimants
     /// <summary>
     /// Debug commands for claimants, in the debug menu (` to open; DebugCommands): spawn them after the vehicle (behind
     /// it, beside it at its speed, or in its path) at the Spawn Biomass slider's size, remove them all, shake them all
-    /// off, drop food in front of the camera, remove the food. Host only: the server simulates them, and every player
-    /// sees them. Starts itself in the editor and debug builds; nothing to set up beyond a spawned Vehicle, the Claimant
-    /// prefab and a food prefab (the first with an Organic) in the network prefab list.
+    /// off. Under Food: drop a test body in front of the camera, or remove them all. Test bodies are props (an Organic
+    /// without an IFoodBody, so never a character: NPCs have their own menu). Host only: the server simulates them, and
+    /// every player sees them. Starts itself in the editor and debug builds; nothing to set up beyond a spawned Vehicle,
+    /// the Claimant prefab and a test body prefab (FoodBody) in the network prefab list.
     /// The readout (bottom left, host, toggled from the menu) shows what each wants, how it's holding and how hurt it is.
     /// </summary>
     public sealed class ClaimantDebugSpawner : MonoBehaviour
@@ -39,8 +40,8 @@ namespace Hotshot.Claimants
             DebugCommands.Add(this, Group, "Spawn in the truck's path", () => Spawn(Where.Ahead, _biomass), hostOnly: true);
             DebugCommands.Add(this, Group, "Shake them all off", ShakeAll, hostOnly: true);
             DebugCommands.Add(this, Group, "Remove them all", RemoveAll, hostOnly: true);
-            DebugCommands.Add(this, Group, "Drop food in front", SpawnFood, hostOnly: true);
-            DebugCommands.Add(this, Group, "Remove all food", ClearFood, hostOnly: true);
+            DebugCommands.Add(this, "Food", "Drop a test body in front", SpawnFood, hostOnly: true);
+            DebugCommands.Add(this, "Food", "Remove all test bodies", ClearFood, hostOnly: true);
             DebugCommands.Add(this, Group, "Readout on/off", () => _readout = !_readout);
         }
 
@@ -104,15 +105,16 @@ namespace Hotshot.Claimants
             NetworkManager net = NetworkManager.Singleton;
             NetworkObject prefab = null;
             foreach (NetworkPrefab entry in net.NetworkConfig.Prefabs.Prefabs)
-                if (entry.Prefab != null && entry.Prefab.TryGetComponent(out Organic _))
+                if (entry.Prefab != null && entry.Prefab.TryGetComponent(out Organic _)
+                    && !entry.Prefab.TryGetComponent(out IFoodBody _))   // props only: characters (NPCs) have their own menu
                 {
                     prefab = entry.Prefab.GetComponent<NetworkObject>();
                     break;
                 }
             if (prefab == null)
             {
-                Debug.LogError("[ClaimantDebugSpawner] No prefab with an Organic in the NetworkManager's prefab list " +
-                               "(add the food body prefab to DefaultNetworkPrefabs).");
+                Debug.LogError("[ClaimantDebugSpawner] No test body (an Organic without CharacterFood) in the NetworkManager's " +
+                               "prefab list (add Prefabs/FoodBody to DefaultNetworkPrefabs).");
                 return;
             }
             Camera cam = Camera.main;
@@ -130,7 +132,7 @@ namespace Hotshot.Claimants
         private static void ClearFood()
         {
             foreach (Organic food in FindObjectsByType<Organic>())
-                if (food.TryGetComponent(out NetworkObject n) && n.IsSpawned) n.Despawn(true);
+                if (food.FoodBody == null && food.TryGetComponent(out NetworkObject n) && n.IsSpawned) n.Despawn(true);   // props only
         }
 
         private static Vector3 Ground(Vector3 near)
