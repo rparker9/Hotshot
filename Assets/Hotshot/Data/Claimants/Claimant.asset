@@ -16,8 +16,8 @@ MonoBehaviour:
     material: {fileID: 2100000, guid: d8e33f5dbf120f9409dacf8ccfc85b2d, type: 2}
     knotRadius: 0.25
     knotMass: 60
-    knotWobble: 0.5
-    tentacleCount: 10
+    knotWobble: 0.85
+    tentacleCount: 8
     tentacleLength: 2.8
     tentacleLengthVariation: 0.35
     tentacleThickness: 0.08

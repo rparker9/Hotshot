@@ -37,6 +37,11 @@ namespace Hotshot.Characters
         [SerializeField] private WeaponDefinition startSidearm;
         [SerializeField] private WeaponDefinition startLongGun;
 
+        [Tooltip("Draw a gun as soon as the starting guns arrive. Off: spawn holstered (the Player). On: armed (NPCs).")]
+        [SerializeField] private bool drawOnSpawn;
+
+        private bool _drewFirstGun;   // owner: drew a gun once the starting guns arrived
+
         // ============================================================
         // READ (every machine)
         // ============================================================
@@ -100,6 +105,10 @@ namespace Hotshot.Characters
 
             if (InHand != Holstered && Get(InHand).IsEmpty)
                 _inHand.Value = Holstered;
+
+            if (!drawOnSpawn || _drewFirstGun || (Get(0).IsEmpty && Get(1).IsEmpty)) return;
+            _drewFirstGun = true;
+            if (InHand == Holstered) DrawFirstCarried();
         }
 
         // ============================================================

@@ -16,6 +16,10 @@ PrefabInstance:
       propertyPath: GlobalObjectIdHash
       value: 503059789
       objectReference: {fileID: 0}
+    - target: {fileID: 6783150253702347067, guid: 4119e415e0b09b243903ae4a90ab7804, type: 3}
+      propertyPath: drawOnSpawn
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 7066926710435745881, guid: 4119e415e0b09b243903ae4a90ab7804, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
@@ -63,6 +67,12 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 754087115129105432, guid: 4119e415e0b09b243903ae4a90ab7804, type: 3}
       insertIndex: -1
       addedObject: {fileID: 8746156973983321424}
+    - targetCorrespondingSourceObject: {fileID: 754087115129105432, guid: 4119e415e0b09b243903ae4a90ab7804, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2729111679349578788}
+    - targetCorrespondingSourceObject: {fileID: 754087115129105432, guid: 4119e415e0b09b243903ae4a90ab7804, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 5267621118316285258}
   m_SourcePrefab: {fileID: 100100000, guid: 4119e415e0b09b243903ae4a90ab7804, type: 3}
 --- !u!1 &458291120263218921 stripped
 GameObject:
@@ -89,3 +99,32 @@ MonoBehaviour:
   burstTime: 0.8
   burstPause: 1.5
   tapsPerSecond: 6
+--- !u!114 &2729111679349578788
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 458291120263218921}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3ee4e2741f9440e889d3a9f944611938, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.World::Hotshot.World.Organic
+  biomass: 20
+  senseRange: 60
+  center: {fileID: 0}
+--- !u!114 &5267621118316285258
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 458291120263218921}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1f9c2cfce31a4de787ac75d1f70f655e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.Characters::Hotshot.Characters.CharacterFood
+  pullOver: 3
+  pinTime: 0.6
