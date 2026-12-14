@@ -168,9 +168,10 @@ namespace Hotshot.Claimants
                 ClaimantMass m = mind.Body;
                 string wants = mind.Current != null ? mind.Current.GetType().Name : "nothing";
                 if (mind.Current is Feed feed && feed.Target != null)
-                    wants += $" ({feed.Target.name}, {feed.Score:0.0}, {Vector3.Distance(m.transform.position, feed.Target.Center):0} m)";
+                    wants += $" ({feed.Target.name} {feed.Target.Biomass:0}, score {feed.Score:0.0}, {Vector3.Distance(m.transform.position, feed.Target.Center):0} m)"
+                             + (feed.IsEating ? "  EATING" : mind.Motor.Dragging ? "  DRAGGING" : "");
                 GUI.Label(new Rect(10, y, 900, 22),
-                    $"wants {wants}   hunger {mind.Feelings.Hunger:0.00}   {mind.Motor.Situation}   holding {m.Holding} (truck {m.HoldingVehicle})   " +
+                    $"wants {wants}   hunger {mind.Feelings.Hunger:0.00}   biomass {mind.Motor.Biomass:0.0}   {mind.Motor.Situation}   holding {m.Holding} (truck {m.HoldingVehicle})   " +
                     $"tentacles {mind.Wounds.ArmsLeft}   health {mind.GetComponent<Hotshot.Combat.Health>().Current:0}" +
                     (m.Stuck > 0.4f ? "   STUCK" : ""));
             }

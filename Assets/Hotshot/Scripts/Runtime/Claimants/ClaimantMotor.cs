@@ -3,6 +3,7 @@ using UnityEngine;
 using Hotshot.Characters;
 using Hotshot.Core;
 using Hotshot.Vehicles;
+using Hotshot.World;
 
 namespace Hotshot.Claimants
 {
@@ -18,7 +19,9 @@ namespace Hotshot.Claimants
     ///   Body to mind: its situation (holding the vehicle, on the ground, in the air, dead), where it is on the vehicle
     ///   (Here), how hard the ride is throwing it about (Load), whether it's there (HasArrived), whether a tentacle is
     ///   touching what its job needs (ClaimantMass.IsTouching), a tentacle torn off (HandTorn), losing its hold (LostHold).
-    ///   Work tentacles: where a Grab tentacle has to reach (WorkTarget), on every machine.
+    ///   Work tentacles: where a Grab or Eat tentacle has to reach (WorkTarget), on every machine.
+    ///   Eating: what it's eating (Meal), whether its tentacles have it (Dragging: every machine drags its own copy of
+    ///   the food in), and how much it has eaten (Biomass).
     ///
     /// Written as if there were one machine: the server decides, ClaimantMotor.Net.cs syncs the decisions.
     /// </summary>
@@ -43,6 +46,7 @@ namespace Hotshot.Claimants
         private Vector3 _vehiclePosition, _vehicleVelocity, _rideVelocity, _jolt, _load;
         private Matrix4x4 _vehicleBefore;
         private float _holdingSince;
+        private Vector3 _knotBefore;
         private bool _ready;
 
         /// <summary>What kind of claimant it is. Everything about its mind that can be tuned is in here.</summary>
@@ -76,6 +80,12 @@ namespace Hotshot.Claimants
         public CharacterRoot Prey { get; private set; }
         /// <summary>The fastest it can go right now. The server decides (ClaimantMind).</summary>
         public float Speed { get; private set; }
+        /// <summary>The food it's working on, or null. The server decides (Feed).</summary>
+        public Organic Meal { get; private set; }
+        /// <summary>Its tentacles have hold of the Meal and are dragging it in. The server decides (Feed).</summary>
+        public bool Dragging { get; private set; }
+        /// <summary>How much it's made of. Grows as it eats. The server decides.</summary>
+        public float Biomass { get; private set; }
 
         public LayerMask GroundLayers => Profile.running.ground;
 
@@ -261,6 +271,9 @@ namespace Hotshot.Claimants
             if (!_ready) return false;
             switch (Jobs[tentacle].Kind)
             {
+                case JobKind.Eat when Meal != null:
+                    point = Meal.Center;
+                    return true;
                 case JobKind.Grab when Prey != null:
                     point = Prey.transform.position + Vector3.up * (Prey.IsSeated ? SeatedChestHeight : ChestHeight);
                     return true;
@@ -285,6 +298,42 @@ namespace Hotshot.Claimants
         {
             if (!RequireServer()) return;
             _food = food;
+        }
+
+        /// <summary>SERVER: the food it's working on (null: none), and whether its tentacles have hold of it.</summary>
+        public void ServerSetMeal(Organic meal, bool dragging)
+        {
+            if (!RequireServer()) return;
+            Meal = meal;
+            Dragging = meal != null && dragging;
+            PublishMeal();
+        }
+
+        /// <summary>SERVER: it has eaten this much.</summary>
+        public void ServerAddBiomass(float amount)
+        {
+            if (!RequireServer()) return;
+            Biomass += amount;
+        }
+
+        /// <summary>
+        /// Every machine: food its tentacles have hold of is dragged toward its knot, by the food's center, so the rest of
+        /// it trails behind. Each machine drags its own copy (only who's eating what is synced), like the body itself.
+        /// </summary>
+        private void FixedUpdate()
+        {
+            if (!IsSpawned || !_ready) return;
+            Vector3 knot = _mass.transform.position;
+            Vector3 knotVelocity = (knot - _knotBefore) / Time.fixedDeltaTime;   // the same way on every machine
+            _knotBefore = knot;
+            if (!Dragging || Meal == null || knotVelocity.magnitude > 80f) return;   // a jump: placed, not moved
+            Rigidbody food = Meal.CenterBody;
+            if (food == null || food.isKinematic) return;   // Organic reports a missing body
+
+            ClaimantProfile.Appetite appetite = Profile.appetite;
+            const float Stiffness = 25f, Damping = 10f;   // critically damped: it comes in without bouncing
+            Vector3 pull = (knot - food.position) * Stiffness + (knotVelocity - food.linearVelocity) * Damping;
+            food.AddForce(Vector3.ClampMagnitude(pull, appetite.dragStrength), ForceMode.Acceleration);
         }
 
         /// <summary>SERVER: how fast it can go.</summary>

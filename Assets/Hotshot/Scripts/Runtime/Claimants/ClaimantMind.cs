@@ -212,14 +212,15 @@ namespace Hotshot.Claimants
         // HELPERS
         // ============================================================
 
-        /// <summary>As fast as its hunger and its wounds let it.</summary>
+        /// <summary>As fast as its hunger and its wounds let it, and much slower while it's absorbing food.</summary>
         private float RunningSpeed
         {
             get
             {
                 ClaimantProfile.Running running = Profile.running;
                 float speed = Mathf.Lerp(running.calmSpeed, running.desperateSpeed, feelings.Hunger);
-                return speed * (1f - running.slowedByWounds * (1f - Wounds.Fitness));
+                speed *= 1f - running.slowedByWounds * (1f - Wounds.Fitness);
+                return Current is Feed { IsEating: true } ? speed * Profile.appetite.speedWhileEating : speed;
             }
         }
 

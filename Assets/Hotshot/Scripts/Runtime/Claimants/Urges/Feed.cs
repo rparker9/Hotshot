@@ -4,11 +4,13 @@ using Hotshot.World;
 namespace Hotshot.Claimants
 {
     /// <summary>
-    /// Go for the best food it can sense. Every piece gets a score, value × hunger ÷ (distance × risk), and it goes for
-    /// the highest; it sticks with what it's after unless something is clearly better (Switch Margin), so it doesn't
-    /// dither between two bodies. Hungrier, it wants food more than anything but fear or a grudge.
+    /// Go for the best food it can sense, and eat it. Every piece gets a score, value × hunger ÷ (distance × risk), and
+    /// it goes for the highest; it sticks with what it's after unless something is clearly better (Switch Margin), so it
+    /// doesn't dither between two bodies, and once it's absorbing it doesn't switch at all.
     ///
-    /// It doesn't eat yet: once there, it stays on it.
+    /// Eating: within reach, a few tentacles (Eating Arms) take hold of the food and drag it in (ClaimantMotor drags it,
+    /// on every machine). Close enough to the knot, it absorbs it: biomass moves from the food to the claimant, hunger
+    /// drops, and it slows right down. Eaten to nothing, the food is gone.
     /// </summary>
     public sealed class Feed : ClaimantUrge
     {
@@ -20,6 +22,11 @@ namespace Hotshot.Claimants
         public Organic Target => _target;
         /// <summary>How good that looks to it right now.</summary>
         public float Score { get; private set; }
+        /// <summary>Absorbing it right now: slow and distracted.</summary>
+        public bool IsEating { get; private set; }
+
+        /// <summary>Tentacles go for the food as soon as it's within their reach, wherever the body has got to.</summary>
+        public override bool WorksOnTheWay => true;
 
         public override float Want()
         {
@@ -27,12 +34,47 @@ namespace Hotshot.Claimants
             return _target == null ? 0f : 0.3f + 0.4f * Me.Feelings.Hunger;
         }
 
-        public override void End() => Me.Motor.ServerSetFood(null);
+        public override void End()
+        {
+            IsEating = false;
+            Me.Motor.ServerSetFood(null);
+            Me.Motor.ServerSetMeal(null, false);
+        }
 
         public override void Act(float dt)
         {
-            if (_target == null) return;   // eaten or gone since Want: it chooses again next frame
-            Vector3 at = _target.Center;
+            if (_target == null)   // gone since Want: it chooses again next frame
+            {
+                End();
+                return;
+            }
+
+            GoTo(_target.Center);
+
+            int holding = 0;
+            for (int i = 0; i < Me.Hands.Arms; i++)
+                if (Me.Motor.Jobs[i].Kind == JobKind.Eat && Me.Body.IsTouching(i)) holding++;
+            Me.Motor.ServerSetMeal(_target, holding > 0);
+
+            ClaimantProfile.Appetite appetite = Me.Profile.appetite;
+            float distance = Vector3.Distance(Me.Body.transform.position, _target.Center);
+            IsEating = holding > 0 && distance <= Me.Body.Radius + appetite.absorbDistance;
+            if (!IsEating) return;
+
+            float bite = _target.ServerBite(appetite.eatRate * dt);
+            Me.Motor.ServerAddBiomass(bite);
+            Me.Feelings.Fed(bite / appetite.fullMeal);
+            if (_target.Biomass > 0f) return;
+
+            // All gone: its tentacles let go of nothing, and it looks for something else.
+            _target = null;
+            End();
+            Me.Hands.DropWork();
+        }
+
+        /// <summary>On the ground, right onto it; on the truck, climbing to it.</summary>
+        private void GoTo(Vector3 at)
+        {
             if (Me.Motor.IsOnVehicle(at))
             {
                 Me.Motor.ServerSetFood(null);
@@ -41,8 +83,27 @@ namespace Hotshot.Claimants
             else Me.Routes.RunUpTo(_target);
         }
 
+        /// <summary>A tentacle that can reach the food, while fewer than Eating Arms are on it. Nearest first.</summary>
+        public override bool TryFindWork(int arm, out ArmJob job, out float cost)
+        {
+            job = ArmJob.Eat;
+            cost = float.MaxValue;
+            if (_target == null || Me.Hands.Count(JobKind.Eat) >= Me.Profile.appetite.eatingArms) return false;
+            float distance = Vector3.Distance(Me.Body.RootOf(arm), _target.Center);
+            if (distance > Me.Body.LengthOf(arm)) return false;
+            cost = distance;
+            return true;
+        }
+
         private void Choose()
         {
+            if (IsEating && _target != null)   // busy: nothing else gets a look in
+            {
+                Me.Senses.Sense(_target, out float here);
+                Score = ScoreOf(_target, here);
+                return;
+            }
+
             Organic best = null;
             float bestScore = 0f, current = 0f;
             foreach (Organic food in Organic.All)
@@ -60,7 +121,14 @@ namespace Hotshot.Claimants
                 Score = current;
                 return;
             }
-            if (best != _target) Me.Motor.ServerSetFood(null);   // Act points it at the new one
+            if (best != _target)
+            {
+                if (Me.Current == this)   // (Want runs every frame, whatever it's doing: leave other urges' arms alone)
+                {
+                    Me.Motor.ServerSetFood(null);   // Act points it at the new one
+                    Me.Hands.DropWork();            // tentacles on the old one let go
+                }
+            }
             _target = best;
             Score = bestScore;
         }

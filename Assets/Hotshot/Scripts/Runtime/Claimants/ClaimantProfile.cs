@@ -152,6 +152,20 @@ namespace Hotshot.Claimants
             [Unit("m")][Min(1f)] public float distanceScale = 25f;
             [Tooltip("How much better other food has to look before it changes its mind. 1.3 = 30% better.")]
             [Range(1f, 3f)] public float switchMargin = 1.3f;
+            [Tooltip("Biomass it starts with. 20 is the size it's built at.")]
+            [Min(1f)] public float startBiomass = 20f;
+            [Tooltip("Tentacles it puts on food at once; the rest keep it moving.")]
+            [Range(1, 6)] public int eatingArms = 3;
+            [Tooltip("How hard its tentacles drag food in (m/s² on the food's center). The food drags its limbs behind.")]
+            [Unit("m/s²")][Min(1f)] public float dragStrength = 30f;
+            [Tooltip("Food this close to its knot is close enough to absorb.")]
+            [Unit("m")][Min(0.1f)] public float absorbDistance = 0.9f;
+            [Tooltip("How fast it absorbs food.")]
+            [Unit("biomass/s")][Min(0.1f)] public float eatRate = 3f;
+            [Tooltip("How much biomass makes a full meal: eating this much takes its hunger from 1 to 0.")]
+            [Min(1f)] public float fullMeal = 30f;
+            [Tooltip("How fast it can move while absorbing, next to its usual speed.")]
+            [Range(0.05f, 1f)] public float speedWhileEating = 0.3f;
         }
 
         [Serializable]

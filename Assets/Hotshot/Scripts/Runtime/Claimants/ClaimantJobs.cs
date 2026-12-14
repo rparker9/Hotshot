@@ -1,7 +1,7 @@
 namespace Hotshot.Claimants
 {
     /// <summary>What one arm is for right now.</summary>
-    public enum JobKind { Hold, Slipped, Grab, Severed }
+    public enum JobKind { Hold, Slipped, Grab, Severed, Eat }
 
     /// <summary>An arm's job.</summary>
     public readonly struct ArmJob
@@ -16,6 +16,8 @@ namespace Hotshot.Claimants
         public static ArmJob Slipped => new(JobKind.Slipped);
         /// <summary>Grab the person it's after (ClaimantMotor.Prey).</summary>
         public static ArmJob Grab => new(JobKind.Grab);
+        /// <summary>Take hold of the food it's eating (ClaimantMotor.Meal) and drag it in.</summary>
+        public static ArmJob Eat => new(JobKind.Eat);
         /// <summary>Shot off. The one job it never gets back from.</summary>
         public static ArmJob Severed => new(JobKind.Severed);
 

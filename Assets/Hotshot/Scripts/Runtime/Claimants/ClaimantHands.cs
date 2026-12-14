@@ -148,7 +148,7 @@ namespace Hotshot.Claimants
         }
 
         /// <summary>Busy with something it could be called away from.</summary>
-        private bool IsWorking(int arm) => _me.Motor.Jobs[arm].Kind == JobKind.Grab;
+        private bool IsWorking(int arm) => _me.Motor.Jobs[arm].Kind is JobKind.Grab or JobKind.Eat;
 
         /// <summary>Put the holding arm that's best placed for it to work.</summary>
         private void FreeOneArm(ClaimantUrge urge)

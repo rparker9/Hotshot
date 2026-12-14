@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Unity.Netcode;
 using UnityEngine;
 using Hotshot.Core;
 
@@ -8,8 +9,9 @@ namespace Hotshot.World
     /// Food: anything a claimant can eat carries one. How much it's worth (biomass), how far off it can be sensed, and
     /// where it is (for a ragdoll, the part that actually moves).
     ///
-    /// Every enabled one is in All, on every machine; only the server's claimants read it. Nothing here eats or is
-    /// eaten yet: that's the next step (grab, bind, absorb).
+    /// Every enabled one is in All, on every machine; only the server's claimants read it. Being eaten (ServerBite) is
+    /// the server's business too: when nothing is left it's despawned for everyone. Needs a NetworkObject, so claimants
+    /// can tell the others what they're eating.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class Organic : MonoBehaviour
@@ -31,6 +33,35 @@ namespace Hotshot.World
         /// <summary>The part that moves: what a claimant goes to.</summary>
         public Transform CenterTransform => center != null ? center : transform;
         public Vector3 Center => CenterTransform.position;
+        /// <summary>The Rigidbody that moves it (the center's), or null if it can't be moved.</summary>
+        public Rigidbody CenterBody => _body != null ? _body : (_body = CenterTransform.GetComponentInParent<Rigidbody>());
+        public NetworkObject NetworkObject => _net != null ? _net : (_net = GetComponent<NetworkObject>());
+
+        private Rigidbody _body;
+        private NetworkObject _net;
+
+        private void Awake()
+        {
+            if (NetworkObject == null)
+                Debug.LogError($"[Organic] {name}: no NetworkObject on the same object, so claimants can't show they're eating it.", this);
+            if (CenterBody == null)
+                Debug.LogError($"[Organic] {name}: no Rigidbody on Center (or above it), so it can't be dragged.", this);
+        }
+
+        /// <summary>
+        /// SERVER: take a bite, up to what's left. Returns how much was taken. Eaten to nothing, it's gone for everyone.
+        /// </summary>
+        public float ServerBite(float amount)
+        {
+            float taken = Mathf.Clamp(amount, 0f, biomass);
+            biomass -= taken;
+            if (biomass > 0f) return taken;
+
+            enabled = false;   // out of the registry at once, before the despawn lands
+            if (NetworkObject != null && NetworkObject.IsSpawned) NetworkObject.Despawn(true);
+            else Destroy(gameObject);
+            return taken;
+        }
 
         private void OnEnable() => _all.Add(this);
         private void OnDisable() => _all.Remove(this);

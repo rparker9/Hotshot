@@ -2,6 +2,7 @@ using Unity.Netcode;
 using UnityEngine;
 using Hotshot.Characters;
 using Hotshot.Vehicles;
+using Hotshot.World;
 
 namespace Hotshot.Claimants
 {
@@ -17,6 +18,9 @@ namespace Hotshot.Claimants
         private readonly NetworkVariable<float> _netSpeed = new(0f);
         private readonly NetworkVariable<NetworkObjectReference> _netPrey = new();
         private readonly NetworkVariable<NetworkObjectReference> _netVehicle = new();
+        private readonly NetworkVariable<NetworkObjectReference> _netMeal = new();
+        private readonly NetworkVariable<bool> _netDragging = new(false);
+        private readonly NetworkVariable<float> _netBiomass = new(0f);
 
         public override void OnNetworkSpawn()
         {
@@ -26,6 +30,8 @@ namespace Hotshot.Claimants
             if (IsServer)
             {
                 _netGoal.Value = Goal.Rounded();
+                Biomass = Profile.appetite.startBiomass;
+                _netBiomass.Value = Biomass;
                 _netVehicle.Value = _vehicle != null ? new NetworkObjectReference(_vehicle.NetworkObject) : default;
             }
             else if (_netVehicle.Value.TryGet(out NetworkObject on)) _vehicle = on.GetComponent<Vehicle>();   // the others move it against their own copy
@@ -37,6 +43,15 @@ namespace Hotshot.Claimants
         public override void OnNetworkDespawn()
         {
             if (TryGetComponent(out ClaimantMind mind)) mind.enabled = false;
+        }
+
+        /// <summary>SERVER: tell the others what it's eating (only changes are sent).</summary>
+        private void PublishMeal()
+        {
+            NetworkObjectReference meal = default;
+            if (Meal != null && Meal.NetworkObject != null && Meal.NetworkObject.IsSpawned) meal = new NetworkObjectReference(Meal.NetworkObject);
+            if (!meal.Equals(_netMeal.Value)) _netMeal.Value = meal;
+            if (_netDragging.Value != Dragging) _netDragging.Value = Dragging;
         }
 
         /// <summary>SERVER: go after this person. Null: no one.</summary>
@@ -63,6 +78,7 @@ namespace Hotshot.Claimants
                 _netGoal.Value = Goal.Rounded();
                 _netJobs.Value = Jobs.Bits;
                 _netSpeed.Value = Mathf.Round(Speed * 2f) / 2f;
+                _netBiomass.Value = Mathf.Round(Biomass * 10f) / 10f;
                 return;
             }
             Goal = _netGoal.Value;
@@ -74,6 +90,9 @@ namespace Hotshot.Claimants
             }
             Jobs = new ClaimantJobs { Bits = _netJobs.Value };
             Speed = _netSpeed.Value;
+            Biomass = _netBiomass.Value;
+            Meal = _netMeal.Value.TryGet(out NetworkObject meal) ? meal.GetComponent<Organic>() : null;
+            Dragging = _netDragging.Value;
         }
     }
 }

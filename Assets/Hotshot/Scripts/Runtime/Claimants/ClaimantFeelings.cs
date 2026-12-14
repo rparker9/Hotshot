@@ -40,5 +40,8 @@ namespace Hotshot.Claimants
 
         /// <summary>Thrown off, or gave up on something. It wants it all the more.</summary>
         public void Failed() => hunger = Mathf.Clamp01(hunger + _temperament.hungerPerFailure);
+
+        /// <summary>Ate this share of a full meal.</summary>
+        public void Fed(float share) => hunger = Mathf.Clamp01(hunger - share);
     }
 }
