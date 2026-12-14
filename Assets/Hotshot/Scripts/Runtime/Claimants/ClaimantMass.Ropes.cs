@@ -14,6 +14,8 @@ namespace Hotshot.Claimants
     ///   - it hauls the knot onto the surface it holds (the hold plus its radius along the surface), not into it.
     /// Holding what it's after with two or more tentacles, it steadies itself against it, only as hard as its grip allows.
     /// All the ropes together never pull harder than Most Pull: many holds spread the load, they don't add up to a slingshot.
+    /// Ropes only pull, so nothing in them stops a swing: Settle does, while it has a hold. It brakes motion it doesn't
+    /// want (sideways, away from its goal, too fast near it), never motion toward its goal.
     /// </summary>
     public sealed partial class ClaimantMass
     {
@@ -21,6 +23,8 @@ namespace Hotshot.Claimants
         private const float WeightCarried = 0.8f;        // how much "up" counts toward a hold being useful
 
         private Vector3[] _tension;   // each rope's pull this step (m/s²), before Most Pull shares it out
+        private Vector3 _lastGoal;
+        private bool _hadGoal;
 
         private void Pull(float dt)
         {
@@ -29,6 +33,7 @@ namespace Hotshot.Claimants
             float goalDistance = toGoal.magnitude;
             Vector3 helps = (toGoal / Mathf.Max(goalDistance, 1e-3f) + Vector3.up * WeightCarried).normalized;
             float arriving = Mathf.Min(1f, goalDistance / Arriving);
+            Vector3 goalVelocity = TrackGoal(dt);
 
             float most = strength * -Physics.gravity.y;   // m/s², per tentacle
             float k = most / give, c = 2f * Mathf.Sqrt(k) * ropeDamping;
@@ -92,7 +97,31 @@ namespace Hotshot.Claimants
                 Vector3 steady = (VehicleVelocity(knot) - velocity) * (4f * (1f - arriving * 0.6f));
                 pull += Vector3.ClampMagnitude(steady, most * 0.5f);
             }
+            else if (Holding > 0) pull += Settle(velocity - goalVelocity, toGoal / Mathf.Max(goalDistance, 1e-3f), arriving, cap);
             _rb.AddForce(pull, ForceMode.Acceleration);
+        }
+
+        /// <summary>
+        /// Braking through its holds (m/s²): the part of its motion, relative to its goal, that isn't heading for the goal
+        /// (a swing, an overshoot), and near the goal the approach too. Toward the goal from further out is left alone.
+        /// </summary>
+        private Vector3 Settle(Vector3 relative, Vector3 toward, float arriving, float cap)
+        {
+            float approach = Mathf.Max(0f, Vector3.Dot(relative, toward));
+            Vector3 unwanted = relative - toward * (approach * arriving);   // arriving: 1 far out, 0 at the goal
+            unwanted.y = Mathf.Min(unwanted.y, 0f) * 0.3f + Mathf.Max(unwanted.y, 0f);   // let it fall; gravity isn't a swing
+            return Vector3.ClampMagnitude(-unwanted * settle, cap);
+        }
+
+        /// <summary>How fast its goal is moving (world), from where it was last step. A jump (new goal, teleport) counts as still.</summary>
+        private Vector3 TrackGoal(float dt)
+        {
+            Vector3 goal = Goal;
+            Vector3 goalVelocity = _hadGoal ? (goal - _lastGoal) / dt : Vector3.zero;
+            if (goalVelocity.magnitude > 80f) goalVelocity = Vector3.zero;
+            _lastGoal = goal;
+            _hadGoal = true;
+            return goalVelocity;
         }
     }
 }

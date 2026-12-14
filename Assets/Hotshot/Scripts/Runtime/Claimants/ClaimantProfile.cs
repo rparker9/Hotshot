@@ -65,6 +65,10 @@ namespace Hotshot.Claimants
             [Tooltip("The most all its ropes together can pull it, as a multiple of its weight. Without this, every holding " +
                      "tentacle adds up: ten of them flung it like a slingshot. Keep above ~1.5 so it can still hold on through hard braking.")]
             [Min(0.5f)] public float mostPull = 2.5f;
+            [Tooltip("How quickly its holds kill motion it doesn't want: swinging sideways, overshooting, and (near its goal) " +
+                     "coming in too fast. Never slows it heading for its goal. 0 = swings like a pendulum; 2 = a wobble or two; " +
+                     "6 = stops dead.")]
+            [Unit("1/s")][Range(0f, 10f)] public float settle = 2f;
             [Tooltip("Stuck, how much its ropes pump (shorter as it sweeps past, longer at the ends of its swing).")]
             [Range(0f, 0.4f)] public float pump = 0.15f;
             [Tooltip("How fast a tentacle strikes at a new hold, on top of how fast it's moving past it.")]
