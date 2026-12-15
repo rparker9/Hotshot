@@ -20,8 +20,9 @@ namespace Hotshot.Claimants
 
         public Feed(ClaimantMind me) : base(me) { }
 
-        /// <summary>What it's going for, or null.</summary>
-        public Organic Target => _target;
+        /// <summary>What it's going for, or null (also once it's eaten or despawning).</summary>
+        public Organic Target => _target != null && _target.isActiveAndEnabled ? _target : null;
+
         /// <summary>How good that looks to it right now.</summary>
         public float Score { get; private set; }
         /// <summary>Absorbing it right now: slow and distracted.</summary>

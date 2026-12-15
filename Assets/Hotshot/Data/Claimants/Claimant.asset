@@ -24,7 +24,7 @@ MonoBehaviour:
   growth:
     startingBiomass: 20
     biomassAtBaseSize: 20
-    maxBiomass: 107
+    maxBiomass: 207
     minBiomass: 3
     minTentacles: 4
     healthPerBiomass: 50
@@ -48,13 +48,15 @@ MonoBehaviour:
     tentacleStrikeSpeed: 14
     tentaclesReachingAtOnce: 3
   clinging:
-    holdStrengthPerHand: 2
-    spareHands: 2
-    maxExtraHandsFromFalls: 2
+    holdStrengthPerTentacle: 2
+    spareTentacles: 2
+    maxExtraTentaclesFromFalls: 2
     swerveForgetRate: 6
   eating:
     foodDistanceFalloff: 25
     foodSwitchMargin: 1.3
+    dangerRadius: 15
+    dangerPerArmedPerson: 0.8
     grabFoodAtReach: 0.65
     tentaclesOnFood: 3
     foodDragForce: 900
@@ -64,11 +66,20 @@ MonoBehaviour:
     speedWhileAbsorbing: 0.3
   mood:
     thinkInterval: 0.3
+    minIntelligence: 0.2
+    maxIntelligence: 0.6
+    intelligenceFromSize: 0.3
+    minAggression: 0.3
+    maxAggression: 0.8
     hungerGrowthPerSecond: 0.02
     hungerPerFailure: 0.25
     fearFromDamage: 4
     fearFadeTime: 7
     hungerLostToFear: 0.5
+    fleeAt: 0.25
+    nerve: 1.2
+    nerveWhileEating: 0.2
+    fleeDistance: 25
   grudges:
     damageToProvoke: 150
     personalSpace: 2.5
