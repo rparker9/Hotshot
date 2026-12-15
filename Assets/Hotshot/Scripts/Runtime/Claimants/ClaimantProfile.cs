@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.Serialization;
 using Hotshot.Core;
 
 namespace Hotshot.Claimants
@@ -152,11 +153,11 @@ namespace Hotshot.Claimants
         {
             [Tooltip("What one tentacle can comfortably hold against (m/s² of swerving and braking). " +
                      "Higher = it needs fewer on the truck and is harder to shake off.")]
-            [Unit("m/s²")][Min(0.1f)] public float holdStrengthPerHand = 2f;
+            [FormerlySerializedAs("holdStrengthPerHand")][Unit("m/s²")][Min(0.1f)] public float holdStrengthPerTentacle = 2f;
             [Tooltip("Extra tentacles it keeps holding on when it isn't hungry. Hungry, it spares fewer.")]
-            [Range(0, 5)] public int spareHands = 2;
+            [FormerlySerializedAs("spareHands")][Range(0, 5)] public int spareTentacles = 2;
             [Tooltip("After being thrown off it keeps one more tentacle on per fall, up to this many, however hungry it is.")]
-            [Range(0, 3)] public int maxExtraHandsFromFalls = 2;
+            [FormerlySerializedAs("maxExtraHandsFromFalls")][Range(0, 3)] public int maxExtraTentaclesFromFalls = 2;
             [Tooltip("How quickly it forgets a rough ride. Lower = it keeps clinging with more tentacles for longer after a swerve.")]
             [Unit("m/s²/s")][Min(0f)] public float swerveForgetRate = 6f;
         }

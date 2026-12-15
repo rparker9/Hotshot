@@ -10,16 +10,14 @@ namespace Hotshot.Claimants
     /// </summary>
     public sealed class Fight : ClaimantUrge
     {
-        private const int GrabbingArms = 2;
+        private const int GrabbingTentacles = 2;
         private const float HuntRange = 20f;     // m: someone on foot further off than this isn't worth it
         private const float WindowHeight = 1.7f; // m
 
         private ClaimantTemper.Person _worst;    // who it's angriest with, of those it could get
         private ClaimantTemper.Person _after;    // who it's going after
         private float _tried;                    // s
-        private float _grabbed;                  // s, times hands
-
-        private const float MostWant = 0.95f;   // a grudge never outweighs fleeing
+        private float _grabbed;                  // s, times tentacles
 
         public Fight(ClaimantMind me) : base(me) { }
 
@@ -38,8 +36,8 @@ namespace Hotshot.Claimants
                 _worst = person;
             }
             if (_worst == null) return 0f;
-            float want = 0.8f * _worst.Wanted(Me.Feelings.Hunger) * (0.5f + Me.Traits.Aggression) * (1f - 0.6f * Me.Feelings.Fear);
-            return Mathf.Min(MostWant, want);
+            float want = Weights.Grudge * _worst.Wanted(Me.Feelings.Hunger) * (0.5f + Me.Traits.Aggression) * (1f - 0.6f * Me.Feelings.Fear);
+            return Mathf.Min(Weights.MostGrudge, want);
         }
 
         /// <summary>On the truck, or on foot nearby. While it's on the truck itself, it won't get off for someone.</summary>
@@ -56,7 +54,7 @@ namespace Hotshot.Claimants
             if (person == _after) return;
             _after = person;
             _tried = _grabbed = 0f;
-            Me.Hands.DropWork();
+            Me.Tentacles.DropWork();
             Me.Motor.ServerSetPrey(person?.Who);
         }
 
@@ -90,12 +88,12 @@ namespace Hotshot.Claimants
         /// <summary>Hold on to them for long enough and they go flying.</summary>
         private void Grab(float dt)
         {
-            int hands = 0;
-            for (int i = 0; i < Me.Hands.Arms; i++)
-                if (Me.Motor.Jobs[i].Kind == JobKind.Grab && Me.Body.IsTouching(i)) hands++;
+            int tentacles = 0;
+            for (int i = 0; i < Me.Tentacles.Slots; i++)
+                if (Me.Motor.Jobs[i].Kind == JobKind.Grab && Me.Body.IsTouching(i)) tentacles++;
 
-            _grabbed = hands > 0 ? _grabbed + hands * dt : Mathf.Max(0f, _grabbed - dt);
-            if (hands == 0 || _grabbed < Me.Profile.grudges.grabTimeToThrow) return;
+            _grabbed = tentacles > 0 ? _grabbed + tentacles * dt : Mathf.Max(0f, _grabbed - dt);
+            if (tentacles == 0 || _grabbed < Me.Profile.grudges.grabTimeToThrow) return;
 
             // Yanked toward it, up, and on past it: off the truck, at nearly the speed the truck is going.
             CharacterRoot who = _after.Who;
@@ -107,19 +105,19 @@ namespace Hotshot.Claimants
             who.Ragdoll.ServerKnockDown(carried + thrown, who.transform.position + Vector3.up * 1.1f, thrown);
 
             _after.Forgive();
-            Me.Hands.ForgetLessons();   // that's one problem less
+            Me.Tentacles.ForgetLessons();   // that's one problem less
         }
 
-        public override bool TryFindWork(int arm, out ArmJob job, out float cost)
+        public override bool TryFindWork(int tentacle, out TentacleJob job, out float cost)
         {
-            job = ArmJob.Grab;
+            job = TentacleJob.Grab;
             cost = float.MaxValue;
-            if (_after == null || Me.Hands.Count(JobKind.Grab) >= GrabbingArms) return false;
-            cost = Vector3.Distance(Me.Body.RootOf(arm), _after.Who.transform.position) - Me.Body.LengthOf(arm);
+            if (_after == null || Me.Tentacles.Count(JobKind.Grab) >= GrabbingTentacles) return false;
+            cost = Vector3.Distance(Me.Body.RootOf(tentacle), _after.Who.transform.position) - Me.Body.LengthOf(tentacle);
             return true;
         }
 
-        /// <summary>Arms point at them on the way there. That's the warning.</summary>
+        /// <summary>Its tentacles point at them on the way there. That's the warning.</summary>
         public override bool WorksOnTheWay => true;
     }
 }

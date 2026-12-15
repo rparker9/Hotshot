@@ -4,11 +4,11 @@ using UnityEngine;
 
 namespace Hotshot.Claimants
 {
-    public enum GoalKind { Beside, Aboard, Prey, Food }
+    public enum GoalKind { Beside, Aboard, Prey, Spot }
 
     /// <summary>
     /// Where it wants to be. The mind only ever says this: the motor works out what that takes from where it is now.
-    /// Wanting to be aboard lets its hands grab the vehicle from wherever it is (there's no leap: it's hauled up by them),
+    /// Wanting to be aboard lets its tentacles grab the vehicle from wherever it is (there's no leap: it's hauled up by them),
     /// and wanting to be anywhere else while it's holding on makes it jump off.
     /// </summary>
     public struct ClaimantGoal : INetworkSerializable, IEquatable<ClaimantGoal>
@@ -22,8 +22,8 @@ namespace Hotshot.Claimants
         public static ClaimantGoal Aboard(Vector3 place) => new() { Kind = GoalKind.Aboard, Place = place };
         /// <summary>Right up to the person it's after (ClaimantMotor.Prey).</summary>
         public static ClaimantGoal Prey => new() { Kind = GoalKind.Prey };
-        /// <summary>At a spot on the ground by the food it's after (ClaimantMotor.ServerSetFoodSpot).</summary>
-        public static ClaimantGoal Food => new() { Kind = GoalKind.Food };
+        /// <summary>At a spot on the ground (world; ClaimantMotor.ServerSetSpot): by food, bracing, later gathering.</summary>
+        public static ClaimantGoal Spot => new() { Kind = GoalKind.Spot };
 
         /// <summary>In steps of 5 cm, so a hair's difference in the maths isn't sent as a change.</summary>
         public ClaimantGoal Rounded()

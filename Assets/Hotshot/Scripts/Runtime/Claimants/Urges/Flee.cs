@@ -20,7 +20,7 @@ namespace Hotshot.Claimants
         {
             bool eating = Me.Current is Feed { IsEating: true };
             float over = Me.Feelings.Fear - (Me.Traits.FleeAt(eating) - (_fleeing ? Hysteresis : 0f));
-            return over > 0f ? AboveAll * 0.5f + over : 0f;   // past the line, it beats anything else it could want
+            return over > 0f ? Weights.Panic + over : 0f;   // past the line, it beats anything else it could want
         }
 
         public override void Begin() => _fleeing = true;

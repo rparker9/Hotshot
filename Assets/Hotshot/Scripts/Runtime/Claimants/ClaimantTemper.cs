@@ -13,13 +13,13 @@ namespace Hotshot.Claimants
     /// It keeps two scores for each person. Annoyance is temper: it fades, and hunger drowns it out. Blame is what
     /// it has learned: this person keeps getting in its way. Hunger doesn't touch that.
     ///
-    /// This only keeps score: what it does about it is the Fight urge. Server only, like the mind.
+    /// This only keeps score: what it does about it is the Fight urge. Who's around comes from its senses
+    /// (ClaimantSenses.People); this keeps a record for each of them. Server only, like the mind.
     /// </summary>
     public sealed class ClaimantTemper
     {
         private const float MostAnnoyed = 2f;
         private const float ShotBlame = 0.25f;   // blame from being shot, next to the annoyance
-        private const float LookInterval = 1f;   // s between checks for people joining and leaving
 
         private readonly ClaimantProfile _profile;
 
@@ -47,20 +47,18 @@ namespace Hotshot.Claimants
         }
 
         private readonly List<Person> _people = new();
-        private float _nextLook;
 
         public IReadOnlyList<Person> People => _people;
 
-        /// <summary>LateUpdate, once everyone has moved: where each person is on or around the truck.</summary>
-        public void Look(Transform vehicle, Bounds bounds)
+        /// <summary>
+        /// LateUpdate, once everyone has moved: a record for each person it senses (kept while they're around, so grudges
+        /// last), and where each is on or around the truck.
+        /// </summary>
+        public void Look(IReadOnlyList<CharacterRoot> around, Transform vehicle, Bounds bounds)
         {
-            if (Time.time >= _nextLook)
-            {
-                _nextLook = Time.time + LookInterval;
-                _people.RemoveAll(person => person.Who == null || !person.Who.IsSpawned);
-                foreach (CharacterRoot who in Object.FindObjectsByType<CharacterRoot>())
-                    if (who.IsSpawned && !_people.Exists(person => person.Who == who)) _people.Add(new Person { Who = who });
-            }
+            _people.RemoveAll(person => person.Who == null || !person.Who.IsSpawned);
+            foreach (CharacterRoot who in around)
+                if (!_people.Exists(person => person.Who == who)) _people.Add(new Person { Who = who });
 
             foreach (Person person in _people)
             {

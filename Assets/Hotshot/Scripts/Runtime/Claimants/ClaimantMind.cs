@@ -1,14 +1,13 @@
-using System;
 using UnityEngine;
 
 namespace Hotshot.Claimants
 {
     /// <summary>
-    /// It feels a few things, wants whatever matters most right now, and its arms do whatever they can about it.
+    /// It feels a few things, wants whatever matters most right now, and its tentacles do whatever they can about it.
     ///
     ///   Feelings (hunger, fear), Temper (a grudge against each person) and Wounds (pain): what has happened to it.
     ///   Urges: what it could want. Each says how much, from those, without knowing about the others.
-    ///   Hands: what each arm is for. Enough to hold on, and the rest on what it wants most.
+    ///   Tentacles: what each tentacle is for. Enough to hold on, and the rest on what it wants most.
     ///   Routes: how to get to things.
     ///
     /// Update is the whole of it. Nothing here knows what any particular urge does: what it looks like it's doing
@@ -19,25 +18,10 @@ namespace Hotshot.Claimants
     [RequireComponent(typeof(ClaimantMotor), typeof(ClaimantMass), typeof(ClaimantWounds))]
     public sealed class ClaimantMind : MonoBehaviour
     {
-        private const float Stubbornness = 0.1f;   // how much more it wants what it's already doing, so it doesn't dither
         private const float LeftBehind = 12f;      // m from the middle of the truck: it's getting away
         private const float MissedGrab = 0.5f;     // s: held on for less than this, it never really got on
 
-        [SerializeField] private ClaimantFeelings feelings = new();
-
-        [Serializable]
-        private struct Reading
-        {
-            public string urge;
-            [Range(0f, 2f)] public float want;
-        }
-
-        [Header("Readout (changing these does nothing)")]
-        [SerializeField] private string wants;
-        [SerializeField] private Reading[] urges;
-        [SerializeField] private ClaimantSituation situation;
-        [SerializeField] private GoalKind goal;
-        [SerializeField] private int lessons;
+        [SerializeField] private ClaimantFeelings feelings = new();   // serialized only to show in the Inspector; the claimant view shows more
 
         private ClaimantUrge[] _urges;
         private float[] _wants;
@@ -46,12 +30,14 @@ namespace Hotshot.Claimants
 
         public ClaimantProfile Profile { get; private set; }
         public ClaimantMotor Motor { get; private set; }
+        /// <summary>How much it's made of, and the food it's taking in.</summary>
+        public ClaimantBiomass Biomass { get; private set; }
         /// <summary>Its body: the knot and its tentacles.</summary>
         public ClaimantMass Body { get; private set; }
         public ClaimantWounds Wounds { get; private set; }
         public ClaimantFeelings Feelings => feelings;
         public ClaimantTemper Temper { get; private set; }
-        public ClaimantHands Hands { get; private set; }
+        public ClaimantTentacleWork Tentacles { get; private set; }
         public ClaimantRoutes Routes { get; private set; }
         public ClaimantSenses Senses { get; private set; }
         public ClaimantGrowth Growth { get; private set; }
@@ -65,7 +51,7 @@ namespace Hotshot.Claimants
 
         /// <summary>What it wants most right now.</summary>
         public ClaimantUrge Current { get; private set; }
-        /// <summary>This frame it reconsiders what its arms do and where to climb. Every Think Interval, and whenever it
+        /// <summary>This frame it reconsiders what its tentacles do and where to climb. Every Think Interval, and whenever it
         /// wants something new.</summary>
         public bool IsThinking { get; private set; }
 
@@ -73,12 +59,13 @@ namespace Hotshot.Claimants
         {
             Motor = GetComponent<ClaimantMotor>();
             Body = GetComponent<ClaimantMass>();
+            Biomass = GetComponent<ClaimantBiomass>();
             Wounds = GetComponent<ClaimantWounds>();
             Profile = Motor.Profile;
 
             feelings.Begin(Profile);
             Temper = new ClaimantTemper(Profile);
-            Hands = new ClaimantHands(this);
+            Tentacles = new ClaimantTentacleWork(this);
             Routes = new ClaimantRoutes(this);
             Senses = new ClaimantSenses(this);
             Growth = new ClaimantGrowth(this);
@@ -87,8 +74,6 @@ namespace Hotshot.Claimants
             // Everything it could want. Add to this to teach it something new.
             _urges = new ClaimantUrge[] { new Stalk(this), new Feed(this), new Fight(this), new Flee(this) };
             _wants = new float[_urges.Length];
-            urges = new Reading[_urges.Length];
-            for (int i = 0; i < _urges.Length; i++) urges[i].urge = _urges[i].GetType().Name;
         }
 
         private void OnEnable()
@@ -100,10 +85,10 @@ namespace Hotshot.Claimants
                 return;
             }
             Wounds.HurtBy += OnHurt;
-            Wounds.ArmHurt += Hands.Hurt;
-            Wounds.ArmLost += Hands.Lost;
-            Wounds.ArmLost += Growth.Lost;
-            Motor.HandTorn += Hands.Torn;
+            Wounds.TentacleHurt += Tentacles.Hurt;
+            Wounds.TentacleLost += Tentacles.Lost;
+            Wounds.TentacleLost += Growth.Lost;
+            Motor.TentacleTorn += Tentacles.Torn;
             Motor.LostHold += OnLostHold;
         }
 
@@ -111,10 +96,10 @@ namespace Hotshot.Claimants
         {
             if (Wounds == null) return;
             Wounds.HurtBy -= OnHurt;
-            Wounds.ArmHurt -= Hands.Hurt;
-            Wounds.ArmLost -= Hands.Lost;
-            Wounds.ArmLost -= Growth.Lost;
-            Motor.HandTorn -= Hands.Torn;
+            Wounds.TentacleHurt -= Tentacles.Hurt;
+            Wounds.TentacleLost -= Tentacles.Lost;
+            Wounds.TentacleLost -= Growth.Lost;
+            Motor.TentacleTorn -= Tentacles.Torn;
             Motor.LostHold -= OnLostHold;
         }
 
@@ -131,10 +116,11 @@ namespace Hotshot.Claimants
             // What has happened.
             if (Motor.IsHolding && !_wasHolding) Landed();
             _wasHolding = Motor.IsHolding;
-            if (!Hands.HoldOn(dt)) Motor.ServerLoseHold();   // too tired to hold on: thrown clear (OnLostHold)
+            if (!Tentacles.HoldOn(dt)) Motor.ServerLoseHold();   // too tired to hold on: thrown clear (OnLostHold)
 
             // How it feels about it.
             feelings.Tick(gettingAway: Motor.OnGround && Distance > LeftBehind, dt);
+            Senses.Tick();
             Temper.Tick(Motor.Here, Motor.IsHolding, dt);
             Routes.Tick(dt);
             Growth.Tick(dt);
@@ -144,15 +130,14 @@ namespace Hotshot.Claimants
             Choose();
             if (IsThinking) _nextThought = Time.time + Profile.mood.thinkInterval;
             Current.Act(dt);
-            if (IsThinking) Hands.Think(Current);
+            if (IsThinking) Tentacles.Think(Current);
             Motor.ServerSetSpeed(RunningSpeed);
 
-            ShowReadout();
         }
 
         private void LateUpdate()
         {
-            if (Motor.Vehicle != null) Temper.Look(Motor.Vehicle, Motor.Bounds);
+            if (Motor.Vehicle != null) Temper.Look(Senses.People, Motor.Vehicle, Motor.Bounds);
         }
 
         /// <summary>The strongest urge gets its way.</summary>
@@ -164,7 +149,7 @@ namespace Hotshot.Claimants
             {
                 _wants[i] = _urges[i].Want();
                 // Stubborn only about what it still wants: an urge that wants nothing has nothing to act on.
-                float want = _wants[i] + (_urges[i] == Current && _wants[i] > 0f ? Stubbornness : 0f);
+                float want = _wants[i] + (_urges[i] == Current && _wants[i] > 0f ? ClaimantUrge.Weights.Stubbornness : 0f);
                 if (want <= most) continue;
                 most = want;
                 strongest = _urges[i];
@@ -172,7 +157,7 @@ namespace Hotshot.Claimants
             if (strongest == Current) return;
 
             Current?.End();
-            Hands.DropWork();
+            Tentacles.DropWork();
             Current = strongest;
             Current.Begin();
             IsThinking = true;
@@ -190,21 +175,21 @@ namespace Hotshot.Claimants
 
         private void Landed()
         {
-            Hands.Landed();
+            Tentacles.Landed();
             Current?.Landed();
             _nextThought = 0f;
         }
 
         /// <summary>
-        /// Nothing is holding any more: torn off, shaken off or too tired. Whatever it has in its other hands goes with it.
-        /// A hand that caught the truck for a moment and lost it isn't being thrown off: it never really got on.
+        /// Nothing is holding any more: torn off, shaken off or too tired. Whatever it has in its other tentacles goes with it.
+        /// A tentacle that caught the truck for a moment and lost it isn't being thrown off: it never really got on.
         /// </summary>
         private void OnLostHold(float heldFor)
         {
             if (heldFor < MissedGrab) return;
             feelings.Failed();
             Temper.ThrownOff();
-            Hands.LearnFromFall();
+            Tentacles.LearnFromFall();
 
             // That didn't work: whatever it was after has to win it over again.
             Current?.End();
@@ -217,7 +202,6 @@ namespace Hotshot.Claimants
             Current?.End();
             Motor.ServerDie();
             Current = null;
-            ShowReadout();
             enabled = false;
         }
 
@@ -241,14 +225,5 @@ namespace Hotshot.Claimants
 
         /// <summary>How far it is from the middle of the truck (m).</summary>
         private float Distance => new Vector2(Motor.Here.x, Motor.Here.z).magnitude;
-
-        private void ShowReadout()
-        {
-            wants = Current != null ? Current.GetType().Name : "Nothing";
-            for (int i = 0; i < _urges.Length; i++) urges[i].want = _wants[i];
-            situation = Motor.Situation;
-            goal = Motor.Goal.Kind;
-            lessons = Hands.Lessons;
-        }
     }
 }

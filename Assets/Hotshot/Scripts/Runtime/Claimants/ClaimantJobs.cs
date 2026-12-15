@@ -1,29 +1,29 @@
 namespace Hotshot.Claimants
 {
-    /// <summary>What one arm is for right now.</summary>
+    /// <summary>What one tentacle is for right now.</summary>
     public enum JobKind { Hold, Slipped, Grab, Severed, Eat }
 
-    /// <summary>An arm's job.</summary>
-    public readonly struct ArmJob
+    /// <summary>An tentacle's job.</summary>
+    public readonly struct TentacleJob
     {
         public readonly JobKind Kind;
 
-        private ArmJob(JobKind kind) => Kind = kind;
+        private TentacleJob(JobKind kind) => Kind = kind;
 
         /// <summary>Hold on to the truck.</summary>
-        public static ArmJob Hold => new(JobKind.Hold);
+        public static TentacleJob Hold => new(JobKind.Hold);
         /// <summary>Lost its grip: flailing for a moment.</summary>
-        public static ArmJob Slipped => new(JobKind.Slipped);
+        public static TentacleJob Slipped => new(JobKind.Slipped);
         /// <summary>Grab the person it's after (ClaimantMotor.Prey).</summary>
-        public static ArmJob Grab => new(JobKind.Grab);
-        /// <summary>Take hold of the food it's eating (ClaimantMotor.Meal) and drag it in.</summary>
-        public static ArmJob Eat => new(JobKind.Eat);
+        public static TentacleJob Grab => new(JobKind.Grab);
+        /// <summary>Take hold of the food it's eating (ClaimantBiomass.Meal) and drag it in.</summary>
+        public static TentacleJob Eat => new(JobKind.Eat);
         /// <summary>Shot off. The one job it never gets back from.</summary>
-        public static ArmJob Severed => new(JobKind.Severed);
+        public static TentacleJob Severed => new(JobKind.Severed);
 
-        // As a number from 0 to 15, so every arm's job fits in one synced value.
+        // As a number from 0 to 15, so every tentacle's job fits in one synced value.
         internal uint Code => (uint)Kind;
-        internal static ArmJob FromCode(uint code) => new((JobKind)code);
+        internal static TentacleJob FromCode(uint code) => new((JobKind)code);
     }
 
     /// <summary>Every tentacle's job, four bits each (up to 16 tentacles). Default: all of them hold on.</summary>
@@ -32,25 +32,25 @@ namespace Hotshot.Claimants
         public const int Most = 16;
         public ulong Bits;
 
-        public ArmJob this[int arm]
+        public TentacleJob this[int tentacle]
         {
-            get => ArmJob.FromCode((uint)((Bits >> (arm * 4)) & 15ul));
-            set => Bits = (Bits & ~(15ul << (arm * 4))) | ((ulong)value.Code << (arm * 4));
+            get => TentacleJob.FromCode((uint)((Bits >> (tentacle * 4)) & 15ul));
+            set => Bits = (Bits & ~(15ul << (tentacle * 4))) | ((ulong)value.Code << (tentacle * 4));
         }
 
-        /// <summary>Every arm it still has holds on.</summary>
-        public ClaimantJobs AllHolding(int arms)
+        /// <summary>Every tentacle it still has holds on.</summary>
+        public ClaimantJobs AllHolding(int tentacles)
         {
             ClaimantJobs jobs = default;
-            for (int i = 0; i < arms; i++)
+            for (int i = 0; i < tentacles; i++)
                 if (this[i].Kind == JobKind.Severed) jobs[i] = this[i];
             return jobs;
         }
 
-        public int Count(JobKind kind, int arms)
+        public int Count(JobKind kind, int tentacles)
         {
             int count = 0;
-            for (int i = 0; i < arms; i++)
+            for (int i = 0; i < tentacles; i++)
                 if (this[i].Kind == kind) count++;
             return count;
         }

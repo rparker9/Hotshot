@@ -8,13 +8,13 @@ namespace Hotshot.Claimants
     /// it through its Hitbox, the same as on a character.
     ///
     /// It has its own kinematic body so it can be moved straight away. A collider that only follows its transform
-    /// waits for the next physics step, and at speed that's half a metre behind the arm you're aiming at.
+    /// waits for the next physics step, and at speed that's half a metre behind the tentacle you're aiming at.
     /// </summary>
     public sealed class ClaimantHitbox
     {
         private const string LayerName = "Hitbox";
 
-        // Each machine moves its own arms, so the server's can be a swing away from the one that was shot.
+        // Each machine moves its own tentacles, so the server's can be a swing away from the one that was shot.
         private const float ServerTolerance = 2f;   // m
 
         private readonly Rigidbody _body;

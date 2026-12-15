@@ -41,7 +41,7 @@ namespace Hotshot.Claimants
             Grounded = Physics.Raycast(knot, Vector3.down, Radius + 0.3f, GroundMask, QueryTriggerInteraction.Ignore);
             if (_dead) return;
 
-            // Hands land; count what's holding. Tentacles given other work (or slipped) let go of what they held.
+            // Tentacles land; count what's holding. Tentacles given other work (or slipped) let go of what they held.
             Holding = HoldingVehicle = Moving = 0;
             for (int i = 0; i < _tentacles.Length; i++)
             {
@@ -174,7 +174,7 @@ namespace Hotshot.Claimants
                 Vector3 tip = tentacle.Tip;
                 Rigidbody body = hold.collider.attachedRigidbody;
                 Vector3 holdVelocity = body != null ? body.GetPointVelocity(hold.point) : Vector3.zero;
-                float speed = (panic ? handSpeed * 1.6f : handSpeed) + (velocity - holdVelocity).magnitude;
+                float speed = (panic ? strikeSpeed * 1.6f : strikeSpeed) + (velocity - holdVelocity).magnitude;
 
                 Transform on = hold.collider.transform;
                 tentacle.Collider = hold.collider;

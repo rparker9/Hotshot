@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using Hotshot.Characters;
 using Hotshot.World;
@@ -8,9 +9,10 @@ namespace Hotshot.Claimants
     /// What it can tell about the food around it. The urges only ever ask two things: can I sense this, and how
     /// dangerous is it to go for? Better perception goes in here and nothing else has to change. Server only, like the mind.
     ///
-    /// Now: range only. Anything within the food's Sense Range is sensed, through walls. Danger is every armed,
-    /// standing person (anyone it knows of: ClaimantTemper's people) within Danger Radius of the food, the food too if
-    /// it's one of them. This is the real danger: how it looks to this claimant is ClaimantTraits.Judge.
+    /// People: every spawned character, refreshed once a second (Tick). Grudges (ClaimantTemper) keep their records
+    /// for these. Food: within the food's Sense Range, through walls. Danger: every armed, standing person within
+    /// Danger Radius of the food, the food too if it's one of them. This is the real danger: how it looks to this
+    /// claimant is ClaimantTraits.Judge. Next (groups): other claimants.
     ///
     /// Later, each a method here feeding Sense (how strongly) or Danger:
     ///   - Sight: a line of sight from the knot to the food (Physics.Linecast against the ground layers). Seen food is
@@ -23,9 +25,26 @@ namespace Hotshot.Claimants
     /// </summary>
     public sealed class ClaimantSenses
     {
+        private const float LookInterval = 1f;   // s between checks for people coming and going
+
         private readonly ClaimantMind _me;
+        private readonly List<CharacterRoot> _people = new();
+        private float _nextLook;
 
         public ClaimantSenses(ClaimantMind me) => _me = me;
+
+        /// <summary>Every character it knows is around: players and NPCs, spawned. Refreshed once a second.</summary>
+        public IReadOnlyList<CharacterRoot> People => _people;
+
+        /// <summary>Every frame: once a second, who's around.</summary>
+        public void Tick()
+        {
+            if (Time.time < _nextLook) return;
+            _nextLook = Time.time + LookInterval;
+            _people.Clear();
+            foreach (CharacterRoot who in Object.FindObjectsByType<CharacterRoot>())
+                if (who.IsSpawned) _people.Add(who);
+        }
 
         /// <summary>It can sense this food, and how far off it is (m).</summary>
         public bool Sense(Organic food, out float distance)
@@ -45,9 +64,8 @@ namespace Hotshot.Claimants
         {
             ClaimantProfile.Eating eating = _me.Profile.eating;
             float radius = eating.dangerRadius, armed = 0f;
-            foreach (ClaimantTemper.Person person in _me.Temper.People)
+            foreach (CharacterRoot who in _people)
             {
-                CharacterRoot who = person.Who;
                 if (who == null || !who.IsSpawned || (who.Ragdoll != null && who.Ragdoll.IsDown)) continue;
                 if (who.Loadout == null || who.Loadout.InHandWeapon == null) continue;
                 if ((who.transform.position - at).sqrMagnitude <= radius * radius) armed++;

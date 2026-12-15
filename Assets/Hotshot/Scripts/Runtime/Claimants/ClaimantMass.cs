@@ -21,7 +21,7 @@ namespace Hotshot.Claimants
     /// hold on; Grab ones reach for their work), how fast it can go. All its tuning is in the claimant's
     /// Profile (build: its size at scale 1; tentacles: read as it goes, so it can be changed while it plays).
     ///
-    /// It grows (ClaimantMass.Growth.cs): its size follows its biomass (ClaimantMotor.Biomass), worked out the same on
+    /// It grows (ClaimantMass.Growth.cs): its size follows its biomass (ClaimantBiomass), worked out the same on
     /// every machine. It's built with every tentacle it could ever have (16); the ones it hasn't grown, or has lost,
     /// have the Severed job and aren't there. Grown back, they come out of the knot over Tentacle Regrow Time.
     /// </summary>
@@ -51,7 +51,7 @@ namespace Hotshot.Claimants
         private float ropeDamping => Pulling.ropeBounceDamping;
         private float mostPull => Pulling.maxTotalPull;
         private float settle => Pulling.swingBraking;
-        private float handSpeed => Pulling.tentacleStrikeSpeed;
+        private float strikeSpeed => Pulling.tentacleStrikeSpeed;
         private int maxMoving => Pulling.tentaclesReachingAtOnce;
         /// <summary>It won't reel in faster than this toward a hold: its top speed right now (the mind sets it).</summary>
         public float TopSpeed { get; set; } = 30f;
@@ -76,7 +76,7 @@ namespace Hotshot.Claimants
         public event System.Action<int> Torn;
 
         /// <summary>How many tentacles it's built with: every one it could ever grow (grown or not, cut off or not).</summary>
-        public int ArmCount => count;
+        public int TentacleSlots => count;
         public Vector3 RootOf(int tentacle) => RootOf(_tentacles[tentacle], transform.position);
         public float LengthOf(int tentacle) => _tentacles[tentacle].Length;
         /// <summary>
@@ -93,7 +93,7 @@ namespace Hotshot.Claimants
             return n;
         }
         /// <summary>Which tentacle this hitbox is on. False for the knot.</summary>
-        public bool TryFindArm(Hotshot.Combat.Hitbox hitbox, out int tentacle)
+        public bool TryFindTentacle(Hotshot.Combat.Hitbox hitbox, out int tentacle)
         {
             for (tentacle = 0; tentacle < _parts.GetLength(0); tentacle++)
                 for (int p = 0; p < _parts.GetLength(1); p++)
@@ -105,6 +105,7 @@ namespace Hotshot.Claimants
         private Rigidbody _rb;
         private SphereCollider _shape;
         private ClaimantMotor _motor;        // the mind's front door, and where its Profile is
+        private ClaimantBiomass _biomass;    // how much it is made of: its size follows it
         private ClaimantHitbox _hitbox;      // the knot
         private ClaimantHitbox[,] _parts = new ClaimantHitbox[0, 0];   // each tentacle's, root to tip
         private bool[] _severed = new bool[0];  // already dropped off (on this machine)
@@ -152,7 +153,7 @@ namespace Hotshot.Claimants
             int layer = LayerMask.NameToLayer(PhysicsLayer);
             if (layer >= 0) shape.layer = layer;
             else Debug.LogError($"[ClaimantMass] {name}: no '{PhysicsLayer}' layer, so it will hit people too.", this);
-            Scale = _motor.Profile.growth.Scale(_motor.Biomass);
+            Scale = _motor.Profile.growth.Scale(_biomass.Amount);
             _shape = shape.AddComponent<SphereCollider>();
             _shape.radius = Radius;
             _shape.sharedMaterial = new PhysicsMaterial("Claimant")
@@ -187,6 +188,7 @@ namespace Hotshot.Claimants
         private void Awake()
         {
             _motor = GetComponent<ClaimantMotor>();
+            _biomass = GetComponent<ClaimantBiomass>();
             if (_motor == null)
             {
                 Debug.LogError($"[ClaimantMass] {name}: no ClaimantMotor beside it, so it has no Profile and no mind. Disabled.", this);

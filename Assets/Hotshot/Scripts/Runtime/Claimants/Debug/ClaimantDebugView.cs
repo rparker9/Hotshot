@@ -189,9 +189,9 @@ namespace Hotshot.Claimants
                             $"holding {body.Holding} (truck {body.HoldingVehicle})", _label);
 
             Section("Body");
-            Bar("Biomass", motor.Biomass, profile.growth.maxBiomass, $"{motor.Biomass:0.0}  (size ×{body.Scale:0.00})", FeedColour);
+            Bar("Biomass", mind.Biomass.Amount, profile.growth.maxBiomass, $"{mind.Biomass.Amount:0.0}  (size ×{body.Scale:0.00})", FeedColour);
             if (health != null) Bar("Health", health.Current, health.Max, $"{health.Current:0} / {health.Max:0}", FightColour);
-            Bar("Tentacles", mind.Wounds.ArmsLeft, ClaimantJobs.Most, $"{mind.Wounds.ArmsLeft} / {mind.Growth.Target} wanted", StalkColour);
+            Bar("Tentacles", mind.Wounds.TentaclesLeft, ClaimantJobs.Most, $"{mind.Wounds.TentaclesLeft} / {mind.Growth.Target} wanted", StalkColour);
 
             Section("Mood");
             Bar("Hunger", mind.Feelings.Hunger, 1f, $"{mind.Feelings.Hunger:0.00}", FeedColour);
@@ -222,7 +222,7 @@ namespace Hotshot.Claimants
         {
             if (mind.Motor.Situation == ClaimantSituation.Dead) return "  DEAD";
             if (mind.Current is Feed { IsEating: true }) return "  EATING";
-            if (mind.Motor.Dragging) return "  DRAGGING";
+            if (mind.Biomass.Dragging) return "  DRAGGING";
             if (mind.Body.Stuck > 0.4f) return "  STUCK";
             return "";
         }

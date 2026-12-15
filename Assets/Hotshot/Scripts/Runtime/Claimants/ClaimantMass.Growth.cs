@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Hotshot.Claimants
 {
     /// <summary>
-    /// Growth: its size follows its biomass (ClaimantMotor.Biomass, synced), worked out the same on every machine.
+    /// Growth: its size follows its biomass (ClaimantBiomass, synced), worked out the same on every machine.
     /// The knot, the tentacles' length and thickness, the hitboxes and (on the server) its mass all scale with it.
     ///
     /// Each tentacle is there or not by its job: Severed means not there (never grown, or cut off). One that's there
@@ -32,7 +32,7 @@ namespace Hotshot.Claimants
         private void BuildGrowth()
         {
             _grown = new float[count];
-            int grown = _motor.Profile.growth.Tentacles(_motor.Biomass, Shape.tentacleCount);
+            int grown = _motor.Profile.growth.Tentacles(_biomass.Amount, Shape.tentacleCount);
             for (int i = 0; i < count; i++)
             {
                 bool there = i < grown;
@@ -47,7 +47,7 @@ namespace Hotshot.Claimants
         private void Resize(float dt)
         {
             ClaimantProfile.Growth growth = _motor.Profile.growth;
-            Scale = growth.Scale(_motor.Biomass);
+            Scale = growth.Scale(_biomass.Amount);
             float radius = Radius;
 
             if (_shape != null && !Mathf.Approximately(_shape.radius, radius)) _shape.radius = radius;
