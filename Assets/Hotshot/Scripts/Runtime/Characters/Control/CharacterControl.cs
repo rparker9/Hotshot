@@ -117,17 +117,15 @@ namespace Hotshot.Characters
         {
             if (Weapon == null) return;
             Weapon.SetTrigger(allowed && intent.Fire);
-            if (allowed && intent.Reload) Weapon.Reload();
             Weapon.SetAiming(allowed && intent.Aim);
         }
 
         /// <summary>
         /// A family in hand (the same one again: its next form), holster, or the next family. On foot only.
-        /// Ignored while the gun can't be changed (mid-reload).
         /// </summary>
         private void UpdateWeaponChoice(in CharacterIntent intent)
         {
-            if (Loadout == null || (Weapon != null && !Weapon.CanSwitch)) return;
+            if (Loadout == null) return;
 
             if (intent.Holster) Loadout.Holster();
             else if (intent.Family > 0) Loadout.Select(intent.Family - 1);

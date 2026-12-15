@@ -1,4 +1,3 @@
-using System;
 using Unity.Netcode;
 using UnityEngine;
 using Hotshot.Core;
@@ -8,7 +7,7 @@ namespace Hotshot.Characters
 {
     /// <summary>
     /// The mod gun a character carries: its four families (ModGun), which form each is on, which forms are
-    /// unlocked, each family's ammo pool and magazine, and which family is in hand, if any.
+    /// unlocked, each family's ammo pool, and which family is in hand, if any. No magazines, no reloading.
     ///
     /// - The families are SERVER-written (FamilyState): forms change and unlock on the server.
     /// - Which family is in hand is OWNER-written, so switching feels instant. The server still checks every shot
@@ -63,14 +62,8 @@ namespace Hotshot.Characters
         /// <summary>A family's name, for the HUD.</summary>
         public string FamilyName(int family) => gun != null ? gun.Get(family)?.name ?? "" : "";
 
-        /// <summary>Rounds in a family's pool, not counting its magazine. Every machine.</summary>
-        public int Reserve(int family) => Family(family).Reserve;
-
-        /// <summary>
-        /// SERVER: the rounds actually in a family's magazine right now (its ShotValidator's count), or -1 if
-        /// unknown. Set by CharacterShooting; FamilyState.Loaded is only the count when its Serial began.
-        /// </summary>
-        internal Func<int, int> ServerLoadedRounds;
+        /// <summary>Rounds in a family's pool, as the server last synced it. Every machine.</summary>
+        public int Ammo(int family) => Family(family).Ammo;
 
         // ============================================================
         // LIFECYCLE
@@ -95,8 +88,7 @@ namespace Hotshot.Characters
                 {
                     Form = 0,
                     Unlocked = 1,
-                    Loaded = (byte)Mathf.Clamp(gun.Form(f, 0).magazineSize, 0, byte.MaxValue),
-                    Reserve = (ushort)Mathf.Clamp(family.startCarried, 0, Mathf.Min(family.maxCarried, ushort.MaxValue)),
+                    Ammo = (ushort)Mathf.Clamp(family.startCarried, 0, Mathf.Min(family.maxCarried, ushort.MaxValue)),
                     Serial = FamilyState.NextSerial(),
                 });
             }

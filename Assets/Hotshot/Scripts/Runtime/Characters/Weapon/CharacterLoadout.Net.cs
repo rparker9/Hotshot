@@ -32,21 +32,12 @@ namespace Hotshot.Characters
             ServerSetForm(family, form);
         }
 
-        /// <summary>
-        /// SERVER: put a family on one of its unlocked forms. The magazine carries over (as much as the new form's
-        /// magazine holds; the rest goes back in the pool).
-        /// </summary>
+        /// <summary>SERVER: put a family on one of its unlocked forms. Its pool is shared by every form.</summary>
         public void ServerSetForm(int family, int form)
         {
             if (!RequireServer() || !ServerFamily(family, out FamilyState state)) return;
-            if (form == state.Form) return;
-            WeaponDefinition next = gun.Form(family, form);
-            if (next == null || !state.IsUnlocked(form)) return;
+            if (form == state.Form || gun.Form(family, form) == null || !state.IsUnlocked(form)) return;
 
-            int loaded = ServerLoaded(family, state);
-            int fits = Mathf.Min(loaded, next.magazineSize);
-            state.Reserve = ClampReserve(family, state.Reserve + (loaded - fits));
-            state.Loaded = (byte)Mathf.Clamp(fits, 0, byte.MaxValue);
             state.Form = (byte)form;
             state.Serial = FamilyState.NextSerial();
             _families[family] = state;
@@ -81,37 +72,28 @@ namespace Hotshot.Characters
         {
             if (!RequireServer() || !ServerFamily(family, out FamilyState state) || rounds <= 0) return 0;
 
-            int before = state.Reserve;
-            state.Reserve = ClampReserve(family, before + rounds);
-            if (state.Reserve == before) return 0;
+            int before = state.Ammo;
+            state.Ammo = ClampAmmo(family, before + Mathf.Min(rounds, ushort.MaxValue));   // no overflow from int.MaxValue
+            if (state.Ammo == before) return 0;
             _families[family] = state;
-            return state.Reserve - before;
+            return state.Ammo - before;
         }
 
-        /// <summary>SERVER: take up to this many rounds from a family's pool (for a reload). Returns how many there were.</summary>
-        public int ServerTakeAmmo(int family, int wanted)
+        /// <summary>SERVER: take one round from a family's pool, for a shot. False if it's empty.</summary>
+        public bool ServerSpendRound(int family)
         {
-            if (!RequireServer() || !ServerFamily(family, out FamilyState state) || wanted <= 0) return 0;
+            if (!RequireServer() || !ServerFamily(family, out FamilyState state) || state.Ammo == 0) return false;
 
-            int taken = Mathf.Min(wanted, state.Reserve);
-            if (taken <= 0) return 0;
-            state.Reserve = (ushort)(state.Reserve - taken);
+            state.Ammo--;
             _families[family] = state;
-            return taken;
+            return true;
         }
 
-        /// <summary>SERVER: every family's pool full and its magazine full.</summary>
+        /// <summary>SERVER: every family's pool full.</summary>
         public void ServerRefill()
         {
             if (!RequireServer() || !IsReady) return;
-            for (int f = 0; f < FamilyCount; f++)
-            {
-                FamilyState state = _families[f];
-                state.Reserve = ClampReserve(f, int.MaxValue);
-                state.Loaded = (byte)Mathf.Clamp(gun.Form(f, state.Form).magazineSize, 0, byte.MaxValue);
-                state.Serial = FamilyState.NextSerial();   // a new magazine count: everyone starts counting again
-                _families[f] = state;
-            }
+            for (int f = 0; f < FamilyCount; f++) ServerAddAmmo(f, int.MaxValue);
         }
 
         // ============================================================
@@ -132,14 +114,7 @@ namespace Hotshot.Characters
             return true;
         }
 
-        /// <summary>SERVER: what's really in a family's magazine (the validator's count), else what it began with.</summary>
-        private int ServerLoaded(int family, FamilyState state)
-        {
-            int live = ServerLoadedRounds != null ? ServerLoadedRounds(family) : -1;
-            return live >= 0 ? live : state.Loaded;
-        }
-
-        private ushort ClampReserve(int family, int rounds) =>
+        private ushort ClampAmmo(int family, int rounds) =>
             (ushort)Mathf.Clamp(rounds, 0, Mathf.Min(gun.Get(family).maxCarried, ushort.MaxValue));
 
         // ============================================================

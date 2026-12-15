@@ -19,8 +19,6 @@ MonoBehaviour:
   spreadDegrees: 0.1
   recoilPitch: 14
   recoilYaw: 2
-  magazineSize: 5
-  reloadTime: 3.292
   drawTime: 0.2
   damage: 110
   range: 200
@@ -73,13 +71,4 @@ MonoBehaviour:
   muzzleFlashPrefab: {fileID: 100000, guid: 8eaaa4f553116f44b8459bc24201c514, type: 3}
   impactPrefab: {fileID: 100006, guid: 9e95c7b2183a4f345aaf86846f8f1918, type: 3}
   fireSound: {fileID: 11400000, guid: a9efd67e1f8998a4e96a7744a2687ab8, type: 2}
-  reloadSounds:
-  - at: 0.15
-    sound: {fileID: 11400000, guid: a4ec560863f5d39438dfa986c6e4be90, type: 2}
-  - at: 0.275
-    sound: {fileID: 11400000, guid: 3dc5ea5601381ef46a3ce1517809fe7f, type: 2}
-  - at: 0.45
-    sound: {fileID: 11400000, guid: 7e034770c44e1b64384b0cc5ea544f55, type: 2}
-  - at: 0.7
-    sound: {fileID: 11400000, guid: 9187c85ef5aa1cb4c86de0cba477b6cb, type: 2}
   impactSound: {fileID: 11400000, guid: 556a2b977f57ac9478344e77ddcea235, type: 2}

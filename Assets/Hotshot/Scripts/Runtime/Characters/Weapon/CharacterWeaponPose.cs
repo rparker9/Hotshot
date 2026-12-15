@@ -20,7 +20,6 @@ namespace Hotshot.Characters
     ///      Position), plus low ready (by how far it's not out), sprint pose, sway (steadier when aiming) and kick;
     ///   2. hands (CharacterWeaponPose.Arms.cs): right hand so the Hand Socket lands on the handle, then the gun is placed
     ///      exactly (sights line up even if the arm falls short); left hand onto the gun's Left Hand Grip.
-    /// While reloading it hands the gun back to the animation clips (Pose Blend Time), so the reload shows.
     /// Drawing and putting away aren't excluded: only the owner knows their timing, and the body has no draw
     /// clips, so the gun is held in pose from the start, the same on every machine.
     /// </summary>
@@ -40,7 +39,7 @@ namespace Hotshot.Characters
         [Unit("°")] [SerializeField] private Vector3 lowReadyRotation = new(55f, -15f, 20f);
 
         [Header("Blend")]
-        [Tooltip("Seconds to hand the gun between this pose and the animation clips (reloading)")]
+        [Tooltip("Seconds to hand the gun between the animation clips and this pose, when it first comes into the hands")]
         [Unit("s")] [SerializeField, Min(0.01f)] private float poseBlendTime = 0.15f;
 
         [Header("Sprint (not while aiming)")]
@@ -204,8 +203,8 @@ namespace Hotshot.Characters
             float ads = Ads;
 
             // Posed whenever the gun is out at all (so drawing raises it and putting away lowers it). Only synced
-            // state, so every machine agrees: the clips get the gun back only while reloading.
-            bool holding = model != null && def != null && _out > 0f && !_shooting.IsReloadingShown;
+            // state, so every machine agrees.
+            bool holding = model != null && def != null && _out > 0f;
             _blend = Mathf.MoveTowards(_blend, holding ? 1f : 0f, dt / poseBlendTime);
 
             if (model == null || def == null || _blend <= 0f || !_sightline.IsReady)
@@ -236,7 +235,7 @@ namespace Hotshot.Characters
             model.transform.SetPositionAndRotation(gun.position, gun.rotation);
 
             // Left hand on its grip: fixed on the gun, so it follows every bit of sway and kick.
-            // Blended out with the pose, so the clips have it while reloading.
+            // Blended in with the pose.
             Transform grip = model.LeftHandGrip;
             if (grip != null)
                 SolveArm(ArmSide.Left, grip.position, grip.rotation, w, def.name);

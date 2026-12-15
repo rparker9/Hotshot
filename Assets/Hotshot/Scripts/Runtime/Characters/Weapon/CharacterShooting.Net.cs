@@ -8,7 +8,7 @@ using Hotshot.Core;
 namespace Hotshot.Characters
 {
     /// <summary>
-    /// The network side of CharacterShooting: the synced aiming/reloading state, the shot and reload requests the
+    /// The network side of CharacterShooting: the synced aiming state, the shot requests the
     /// server checks (ShotValidator), and what it relays to everyone else. CharacterShooting.cs is the owner's
     /// firing, reloading and gun handling, and what every machine reads.
     /// </summary>
@@ -21,8 +21,6 @@ namespace Hotshot.Characters
         // ---- Synced presentation state (owner writes; CharacterWeaponPose and the animation read it) ----
         private readonly NetworkVariable<bool> _aiming = new(
             false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
-        private readonly NetworkVariable<bool> _reloading = new(
-            false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
         // ============================================================
         // SERVER STATE
@@ -31,39 +29,12 @@ namespace Hotshot.Characters
         // ---- Server ----
         private readonly ShotValidator[] _validators = new ShotValidator[CharacterLoadout.FamilyCount];   // per family
         private readonly ushort[] _serverSerial = new ushort[CharacterLoadout.FamilyCount];
-        private int _serverHand = CharacterLoadout.Holstered;
 
         // ============================================================
-        // LIFECYCLE
+        // SERVER: GUNS
         // ============================================================
 
-        public override void OnNetworkSpawn()
-        {
-            _reloading.OnValueChanged += OnReloadingChanged;
-        }
-
-        public override void OnNetworkDespawn()
-        {
-            _reloading.OnValueChanged -= OnReloadingChanged;
-        }
-
-        /// <summary>Everyone but the owner: a reload started (the owner raised ReloadStarted in Reload()).</summary>
-        private void OnReloadingChanged(bool was, bool now)
-        {
-            if (IsOwner || !now) return;
-            _reloadSeenTime = Time.time;
-            ReloadStarted?.Invoke();
-        }
-
-        // ============================================================
-        // SERVER: GUNS AND RELOADS
-        // ============================================================
-
-        /// <summary>
-        /// SERVER: one validator per family, rebuilt (with the family's loaded rounds) whenever its Serial changes:
-        /// a new form, or a refill. Putting a family away mid-reload cancels its reload, as it does on the owner. A
-        /// reload that has run its time is finished here with rounds from the family's pool.
-        /// </summary>
+        /// <summary>SERVER: one validator per family, rebuilt whenever its Serial changes (a new form).</summary>
         private void ServerTrackGuns()
         {
             if (!_loadout.IsReady) return;
@@ -75,23 +46,8 @@ namespace Hotshot.Characters
 
                 WeaponDefinition def = _loadout.WeaponOf(f);
                 _validators[f] = def != null
-                    ? new ShotValidator(def, family.Loaded, originTolerance, hitTolerance, burstAllowance, Time.time)
+                    ? new ShotValidator(def, originTolerance, hitTolerance, burstAllowance, Time.time)
                     : null;
-            }
-
-            int hand = _loadout.InHand;
-            if (hand != _serverHand)
-            {
-                if (_serverHand != CharacterLoadout.Holstered) _validators[_serverHand]?.CancelReload();
-                _serverHand = hand;
-            }
-
-            // A reload that has run its time takes its rounds from the family's pool.
-            for (int f = 0; f < CharacterLoadout.FamilyCount; f++)
-            {
-                ShotValidator validator = _validators[f];
-                if (validator == null || !validator.ReloadDue(Time.time)) continue;
-                validator.FinishReload(_loadout.ServerTakeAmmo(f, validator.RoundsMissing));
             }
         }
 
@@ -163,19 +119,14 @@ namespace Hotshot.Characters
             SpawnProjectilesClientsRpc(origin, dirs, catchUp);
         }
 
-        [Rpc(SendTo.Server)]
-        private void ReloadServerRpc(RpcParams rpcParams = default)
-        {
-            if (rpcParams.Receive.SenderClientId != OwnerClientId) return;
-            if (_player.ServerRefuseWhileDown("a reload")) return;
-            HandValidator?.BeginReload(Time.time);
-        }
-
         // ============================================================
         // SERVER VALIDATION
         // ============================================================
 
-        /// <summary>Who may shoot is checked here; whether the shot is plausible is ShotValidator's job.</summary>
+        /// <summary>
+        /// Who may shoot, and whether the family has a round, is checked here; whether the shot is plausible is
+        /// ShotValidator's job. An accepted shot takes its round from the family's pool.
+        /// </summary>
         private bool ServerValidateShot(ulong sender, Vector3 origin, int pelletCount)
         {
             ShotValidator validator = HandValidator;
@@ -183,12 +134,19 @@ namespace Hotshot.Characters
             if (!Mode.CanShoot()) return false;
             if (_player.ServerRefuseWhileDown("a shot")) return false;
 
+            int family = _loadout.InHand;
+            if (_loadout.Ammo(family) <= 0)
+            {
+                ResyncAmmoOwnerRpc(family);
+                return false;
+            }
+
             switch (validator.CheckShot(origin, EyePosition, pelletCount, Time.time))
             {
                 case ShotValidator.Verdict.Accept:
-                    return true;
+                    return _loadout.ServerSpendRound(family);
                 case ShotValidator.Verdict.RejectAndResync:
-                    SyncAmmoOwnerRpc(_loadout.InHand, validator.Ammo);
+                    ResyncAmmoOwnerRpc(family);
                     return false;
                 default:
                     return false;
@@ -224,21 +182,23 @@ namespace Hotshot.Characters
         }
 
         /// <summary>
-        /// Corrects the owner's predicted ammo after the server rejected a shot.
-        /// Can be off by one if more shots are in flight; the next reload resyncs it.
+        /// The server refused one of our shots (too fast, or the pool was empty): it will never be counted, so
+        /// show the synced pool as it is. Shots still in flight are briefly shown one high.
         /// </summary>
         [Rpc(SendTo.Owner)]
-        private void SyncAmmoOwnerRpc(int family, int serverAmmo) => _ammo[family] = serverAmmo;
+        private void ResyncAmmoOwnerRpc(int family)
+        {
+            if (family >= 0 && family < _uncounted.Length) _uncounted[family] = 0;
+        }
 
         // ============================================================
         // HELPERS
         // ============================================================
 
-        /// <summary>Owner: keep the synced aiming/reloading in step (NetworkVariables only send on change).</summary>
+        /// <summary>Owner: drop the synced aim once the gun isn't out (NetworkVariables only send on change).</summary>
         private void PublishViewState()
         {
             if (!IsArmed && _aiming.Value) _aiming.Value = false;
-            if (_reloading.Value != IsReloading) _reloading.Value = IsReloading;
         }
 
         private float HalfRttSeconds(ulong clientId)

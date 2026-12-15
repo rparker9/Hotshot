@@ -5,7 +5,7 @@ using Hotshot.Combat;
 namespace Hotshot.Characters
 {
     /// <summary>
-    /// What a shot looks and sounds like: muzzle flash, gunshot, tracers, impacts, and the reload sound.
+    /// What a shot looks and sounds like: muzzle flash, gunshot, tracers and impacts.
     /// Runs on every machine.
     /// Driven by CharacterShooting's events; nothing here affects where shots go or what they hit.
     ///
@@ -32,14 +32,12 @@ namespace Hotshot.Characters
         {
             _weapon.Fired += OnFired;
             _weapon.HitscanShot += OnHitscanShot;
-            _weapon.ReloadStarted += OnReloadStarted;
         }
 
         private void OnDisable()
         {
             _weapon.Fired -= OnFired;
             _weapon.HitscanShot -= OnHitscanShot;
-            _weapon.ReloadStarted -= OnReloadStarted;
         }
 
         // ============================================================
@@ -65,31 +63,6 @@ namespace Hotshot.Characters
             PlayFromGun(_weapon.Weapon != null ? _weapon.Weapon.fireSound : null);
         }
 
-        // ---- Reload sounds ----
-        private const float NotReloading = 2f;
-        private float _lastReloadProgress = NotReloading;   // progress already played up to; NotReloading = idle
-
-        private void OnReloadStarted() => _lastReloadProgress = -1f;   // so a cue at 0 plays too
-
-        /// <summary>Each reload cue plays as the reload's progress passes its point. Stops if the reload does.</summary>
-        private void Update()
-        {
-            if (_lastReloadProgress == NotReloading) return;
-
-            WeaponDefinition def = _weapon.Weapon;
-            if (def == null || !_weapon.IsReloadingShown)
-            {
-                _lastReloadProgress = NotReloading;
-                return;
-            }
-
-            float progress = _weapon.ReloadProgress;
-            foreach (WeaponDefinition.ReloadCue cue in def.reloadSounds)
-                if (cue.at > _lastReloadProgress && cue.at <= progress)
-                    PlayFromGun(cue.sound);
-            _lastReloadProgress = progress;
-        }
-
         private void OnHitscanShot(ShotHit[] hits)
         {
             WeaponDefinition def = _weapon.Weapon;
@@ -112,7 +85,7 @@ namespace Hotshot.Characters
         }
 
         /// <summary>
-        /// A sound from the gun (shot, reload). Yours play in 2D, in your head (the gun is right at your ear, where
+        /// A sound from the gun (a shot). Yours play in 2D, in your head (the gun is right at your ear, where
         /// 3D panning would only wobble as you aim). Everyone else's play in 3D at the muzzle you see.
         /// </summary>
         private void PlayFromGun(SoundDef sound)

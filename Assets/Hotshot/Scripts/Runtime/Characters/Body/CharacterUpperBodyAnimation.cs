@@ -7,7 +7,7 @@ namespace Hotshot.Characters
 {
     /// <summary>
     /// EVERY BODY, presentation: the upper body's animation around the gun. Nothing here affects where shots go.
-    ///  - The Animator's "Upper Body" layer plays hold / aim / reload clips for the shown weapon's hold type,
+    ///  - The Animator's "Upper Body" layer plays hold / aim clips for the shown weapon's hold type,
     ///    fading in and out with CharacterWeaponPose's Out (so it follows the gun coming out and going away).
     ///  - After animation, while armed: the chest is turned back to face the aim (undoing the torso twist of
     ///    the strafe clips) and follows part of the look pitch, so the shoulders stay square to the gun and
@@ -41,9 +41,6 @@ namespace Hotshot.Characters
         [Tooltip("Int: 0 rifle, 1 pistol")]
         [SerializeField] private string weaponTypeParam = "WeaponType";
         [SerializeField] private string isAimingParam = "IsAiming";
-        [SerializeField] private string isReloadingParam = "IsReloading";
-        [Tooltip("Float 0..1: the reload states' Motion Time, so the clip fills exactly Reload Time")]
-        [SerializeField] private string reloadProgressParam = "ReloadProgress";
 
         private CharacterShooting _shooting;
         private CharacterWeaponPose _pose;
@@ -53,7 +50,7 @@ namespace Hotshot.Characters
         private bool _ready;
 
         private int _layer = -1;
-        private int _weaponType, _isAiming, _isReloading, _reloadProgress;
+        private int _weaponType, _isAiming;
 
         // ============================================================
         // LIFECYCLE
@@ -79,8 +76,6 @@ namespace Hotshot.Characters
                     Debug.LogError($"[CharacterUpperBodyAnimation] {name}: the Animator has no '{upperBodyLayer}' layer.", this);
                 _weaponType = Param(weaponTypeParam);
                 _isAiming = Param(isAimingParam);
-                _isReloading = Param(isReloadingParam);
-                _reloadProgress = Param(reloadProgressParam);
             }
         }
 
@@ -111,8 +106,6 @@ namespace Hotshot.Characters
             // Animator: which clips (they apply on the next animation pass).
             if (_weaponType != 0) animator.SetInteger(_weaponType, (int)def.holdType);
             if (_isAiming != 0) animator.SetBool(_isAiming, _pose.IsAimingShown);
-            if (_isReloading != 0) animator.SetBool(_isReloading, _shooting.IsReloadingShown);
-            if (_reloadProgress != 0) animator.SetFloat(_reloadProgress, _shooting.ReloadProgress);
 
             if (spineBones == null || spineBones.Length == 0 || weight <= 0f || !_sightline.IsReady) return;
             Quaternion headBefore = head != null ? head.rotation : Quaternion.identity;

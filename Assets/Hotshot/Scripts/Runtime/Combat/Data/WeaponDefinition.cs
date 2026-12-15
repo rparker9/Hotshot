@@ -1,4 +1,3 @@
-using System;
 using UnityEngine;
 using UnityEngine.Serialization;
 using Hotshot.Audio;
@@ -8,7 +7,8 @@ namespace Hotshot.Combat
 {
     /// <summary>
     /// Static data for one weapon: one form of a mod gun family (ModGun). Every machine has the same asset, so none
-    /// of this is networked. Its name is what the HUD shows.
+    /// of this is networked. Its name is what the HUD shows. No magazine and no reloading: each shot takes a
+    /// round straight from its family's pool.
     /// </summary>
     [CreateAssetMenu(menuName = "Hotshot/Weapon Definition")]
     public sealed class WeaponDefinition : ScriptableObject
@@ -40,12 +40,8 @@ namespace Hotshot.Combat
         [Tooltip("Random left/right kick, up to this much either way")]
         [Unit("°")] public float recoilYaw = 0.5f;
 
-        [Header("Ammo")]
-        [Tooltip("Rounds per magazine. Reloading takes them from its family's pool (ModGun).")]
-        [Min(1)] public int magazineSize = 8;
-        [Unit("s")][Min(0f)] public float reloadTime = 1.5f;
-        
-        [Tooltip("Time to bring the gun up, and to put it away. No firing, aiming or reloading meanwhile.")]
+        [Header("Handling")]
+        [Tooltip("Time to bring the gun up, and to put it away (a morph between forms is both). No firing or aiming meanwhile.")]
         [Unit("s")][Min(0f)] public float drawTime = 0.5f;
 
         [Header("Damage")]
@@ -112,7 +108,7 @@ namespace Hotshot.Combat
         public float kickReturnSpeed = 10f;
 
         [Header("View: Body Animation")]
-        [Tooltip("Which body animations to use (Animator WeaponType): stance, aim and reload clips")]
+        [Tooltip("Which body animations to use (Animator WeaponType): stance and aim clips")]
         public HoldType holdType = HoldType.Rifle;
 
         [Header("FX (cosmetic, local only)")]
@@ -123,20 +119,8 @@ namespace Hotshot.Combat
         [Header("Sound (cosmetic, local only)")]
         [Tooltip("Played on every machine once per shot (not per pellet).")]
         public SoundDef fireSound;
-        [Tooltip("Sounds through the reload, each at a point in it: 0 = start, 1 = end (e.g. mag out 0.15, mag in " +
-                 "0.55, slide 0.85). Both reload animations follow the same progress, so a cue stays on its moment " +
-                 "whatever Reload Time is. Cues right at 1 may not play: the reload ends that frame.")]
-        public ReloadCue[] reloadSounds = new ReloadCue[0];
         [Tooltip("Played where each bullet or projectile hits a surface.")]
         public SoundDef impactSound;
-
-        /// <summary>One reload sound and when it plays, as a fraction of the reload (0 start, 1 end).</summary>
-        [Serializable]
-        public struct ReloadCue
-        {
-            [Range(0f, 1f)] public float at;
-            public SoundDef sound;
-        }
 
         public float DamageAt(float distance) => damage * falloff.Evaluate(Mathf.Clamp01(distance / range));
 
@@ -148,11 +132,6 @@ namespace Hotshot.Combat
                 Debug.LogWarning($"[WeaponDefinition] {name}: fires projectiles but has no Projectile Visual, so they're invisible.", this);
             if (fireSound == null)
                 Debug.LogWarning($"[WeaponDefinition] {name}: no Fire Sound, so its shots are silent.", this);
-            if (reloadSounds.Length == 0)
-                Debug.LogWarning($"[WeaponDefinition] {name}: no Reload Sounds, so its reloads are silent.", this);
-            for (int i = 0; i < reloadSounds.Length; i++)
-                if (reloadSounds[i].sound == null)
-                    Debug.LogWarning($"[WeaponDefinition] {name}: Reload Sounds element {i} has no sound.", this);
             if (impactSound == null)
                 Debug.LogWarning($"[WeaponDefinition] {name}: no Impact Sound, so its hits are silent.", this);
         }

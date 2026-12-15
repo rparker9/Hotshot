@@ -9,7 +9,8 @@ namespace Hotshot.Combat
     /// unlock. Every form is an ordinary WeaponDefinition, so firing, checking, poses and effects don't know about
     /// families at all.
     ///
-    /// Each family has its own ammo pool, shared by all its forms, and its own magazine (CharacterLoadout).
+    /// Each family has its own ammo pool, shared by all its forms (CharacterLoadout). No magazines, no reloading:
+    /// every shot takes a round from the pool.
     /// Families and forms are synced as their positions in these lists, so every machine must have the same
     /// asset: never build it at runtime, and add new forms at the end of a family.
     /// </summary>
@@ -27,7 +28,7 @@ namespace Hotshot.Combat
         {
             [Tooltip("Shown on the HUD.")]
             public string name = "Family";
-            [Tooltip("Most rounds this family's pool holds, not counting its magazine.")]
+            [Tooltip("Most rounds this family's pool holds.")]
             [Min(0)] public int maxCarried = 60;
             [Tooltip("Rounds in the pool at spawn.")]
             [Min(0)] public int startCarried = 60;

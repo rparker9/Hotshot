@@ -79,7 +79,6 @@ namespace Hotshot.Player
                 Aim = input.Aim,
                 Interact = input.Interact,
                 Throw = input.Throw,
-                Reload = input.Reload,
                 Headlights = input.Headlights,
                 Family = input.Family,
                 Holster = input.Holster,

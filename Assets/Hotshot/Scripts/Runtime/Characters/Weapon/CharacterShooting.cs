@@ -24,20 +24,20 @@ namespace Hotshot.Characters
     /// sights: the trigger does nothing from the hip.
     /// While seated, every cast ignores the vehicle you're in, since your eye is inside it.
     ///
-    /// Each family keeps its own magazine: predicted per family on the owner, and checked per family on the
-    /// server (one ShotValidator per family, rebuilt when the family's Serial changes: a new form, or a refill).
-    /// Switching families, or morphing the one in hand to another form, drops a reload in progress and puts the
-    /// old form away before drawing the new one.
+    /// No magazines and no reloading: each shot takes one round from the family's pool (CharacterLoadout). The
+    /// server spends it when it accepts the shot, so the synced pool is the truth; the owner shows the synced pool
+    /// minus its own shots the server hasn't counted yet, so the number drops the moment you fire.
     ///
-    /// Reloading takes rounds from the family's own pool (CharacterLoadout). The owner decides how many when the
-    /// reload starts (all it needs, or what's left); the server takes them from the pool when its own copy of the
-    /// reload finishes.
+    /// The server checks each family's shots with its own ShotValidator (fire rate, pellets, hits), rebuilt when
+    /// the family's Serial changes (a new form). Switching families, or morphing the one in hand to another form,
+    /// puts the old form away before drawing the new one.
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(CharacterRoot), typeof(CharacterLoadout))]
     public sealed partial class CharacterShooting : NetworkBehaviour
     {
         private const float MaxCatchUp = 0.25f;      // s, cap on projectile fast-forward
+        private const float UncountedTimeout = 1f;   // s after our last shot: any shot not yet counted never will be
 
         [Header("References")]
         [Tooltip("Shot origin: the EyePoint (CharacterSightline keeps it on the body's eyes, on every machine).")]
@@ -67,15 +67,13 @@ namespace Hotshot.Characters
         private ICharacterView _camera;  // a person's: shots aim at what's under its crosshair (null for an NPC)
 
         // ---- Owner (predicted) ----
-        private readonly int[] _ammo = new int[CharacterLoadout.FamilyCount];   // per family
-        private readonly ushort[] _seenSerial = new ushort[CharacterLoadout.FamilyCount];
+        private readonly int[] _uncounted = new int[CharacterLoadout.FamilyCount];   // per family: shots fired the synced pool doesn't show yet
+        private readonly int[] _seenAmmo = new int[CharacterLoadout.FamilyCount];    // per family: the synced pool, last frame
         private int _seenHand = CharacterLoadout.Holstered;
         private ushort _seenHandSerial;
         private WeaponDefinition _seenWeapon;
         private float _nextFireTime;
-        private float _reloadEndTime = -1f;
-        private float _reloadSeenTime;        // all machines: when this machine saw the current reload start
-        private int _reloadFill;              // owner: rounds the current reload will load
+        private float _lastShotTime = float.NegativeInfinity;
         private bool _triggerHeld;
         private bool _semiAutoLatched;
         private float _aimStartTime = float.NegativeInfinity;
@@ -92,48 +90,30 @@ namespace Hotshot.Characters
         /// <summary>A hitscan shot's results, for tracers and impacts. Raised alongside Fired (before it).</summary>
         public event Action<ShotHit[]> HitscanShot;
 
-        /// <summary>A reload started: on the owner when it's pressed, on everyone else when the synced
-        /// reloading state arrives. (Like Fired.)</summary>
-        public event Action ReloadStarted;
-
         // ---- For the HUD (owner) ----
         /// <summary>The weapon in hand, or null (holstered). Every machine.</summary>
         public WeaponDefinition Weapon => _loadout.InHandWeapon;
-        /// <summary>OWNER: rounds in the magazine of the gun in hand.</summary>
-        public int Ammo => _loadout.InHand == CharacterLoadout.Holstered ? 0 : _ammo[_loadout.InHand];
-        /// <summary>OWNER: rounds in the magazine of this family, in hand or not.</summary>
-        public int AmmoIn(int family) => family >= 0 && family < _ammo.Length ? _ammo[family] : 0;
-
-        /// <summary>Rounds in the pool of the family in hand (not loaded). Synced from the server.</summary>
-        public int Reserve => _loadout.InHand == CharacterLoadout.Holstered ? 0 : _loadout.Reserve(_loadout.InHand);
-        public bool IsReloading => _reloadEndTime >= 0f;
+        /// <summary>OWNER: rounds left in the pool of the family in hand (0 when holstered).</summary>
+        public int Ammo => AmmoIn(_loadout.InHand);
+        /// <summary>
+        /// OWNER: rounds left in a family's pool: the synced pool minus our shots the server hasn't counted yet.
+        /// Elsewhere it's just the synced pool.
+        /// </summary>
+        public int AmmoIn(int family) =>
+            family >= 0 && family < CharacterLoadout.FamilyCount ? Mathf.Max(0, _loadout.Ammo(family) - _uncounted[family]) : 0;
 
         /// <summary>OWNER: still raising the gun to aim (blocks firing). Lasts the weapon's ADS Time.</summary>
         public bool IsRaisingToAim => _aiming.Value && Weapon != null && Time.time < _aimStartTime + Weapon.adsTime;
 
         /// <summary>
-        /// OWNER: putting a gun away and/or bringing one up (blocks firing, aiming, reloading). When switching, this
+        /// OWNER: putting a gun away and/or bringing one up (blocks firing and aiming). When switching, this
         /// covers both: the old gun goes away, then the new one comes up.
         /// </summary>
         public bool IsDrawing => Time.time < _drawEndTime;
 
-        /// <summary>OWNER: you can change what's in hand (switch or holster). Not mid-reload: finish it first.</summary>
-        public bool CanSwitch => !IsReloading;
-
         // ---- For presentation (all machines) ----
         /// <summary>Aiming down sights (synced).</summary>
         public bool IsAiming => _aiming.Value;
-        /// <summary>Reloading as everyone sees it: exact on the owner, synced for everyone else.</summary>
-        public bool IsReloadingShown => IsOwner ? IsReloading : _reloading.Value;
-
-        /// <summary>
-        /// How far through the reload, 0..1, on every machine (counted from when this machine saw it start), and 1
-        /// when not reloading. The one reload clock: both reload animations and the reload sounds follow it, so
-        /// Reload Time is the only reload duration.
-        /// </summary>
-        public float ReloadProgress => IsReloadingShown && Weapon != null
-            ? Mathf.Clamp01((Time.time - _reloadSeenTime) / Mathf.Max(Weapon.reloadTime, 0.01f))
-            : 1f;
 
         /// <summary>The character's mode (on foot, driver, passenger). Seats are server-written, so this works everywhere.</summary>
         private CharacterMode Mode => _riding != null ? _riding.Mode : CharacterMode.OnFoot;
@@ -158,7 +138,6 @@ namespace Hotshot.Characters
         {
             _player = GetComponent<CharacterRoot>();
             _loadout = GetComponent<CharacterLoadout>();
-            _loadout.ServerLoadedRounds = family => _validators[family] != null ? _validators[family].Ammo : -1;
             _riding = GetComponent<CharacterRiding>();
             _fx = GetComponent<CharacterWeaponFx>();
             if (_fx == null)
@@ -188,13 +167,6 @@ namespace Hotshot.Characters
             else if (!armed && _wasArmed) BeginHolster(Weapon);      // picked something up, took the wheel...
             _wasArmed = armed;
 
-            if (IsReloading && Time.time >= _reloadEndTime)
-            {
-                _ammo[hand] = Mathf.Min(Weapon.magazineSize, _ammo[hand] + _reloadFill);
-                _wasArmed = IsArmed;
-                _reloadEndTime = -1f;
-            }
-
             if (!_triggerHeld)
             {
                 _semiAutoLatched = false;
@@ -202,18 +174,19 @@ namespace Hotshot.Characters
             }
 
             // Only fires aimed down sights, once the gun is up (never from the hip).
-            if (!IsAiming || IsRaisingToAim || _semiAutoLatched || IsReloading || IsDrawing || Time.time < _nextFireTime)
+            if (!IsAiming || IsRaisingToAim || _semiAutoLatched || IsDrawing || Time.time < _nextFireTime)
                 return;
 
-            if (_ammo[hand] <= 0)
+            if (AmmoIn(hand) <= 0)
             {
-                Reload();
+                _semiAutoLatched = true;   // one dry click per pull
                 return;
             }
 
             if (!Weapon.automatic) _semiAutoLatched = true;
             _nextFireTime = Time.time + Weapon.fireInterval;
-            _ammo[hand]--;
+            _uncounted[hand]++;
+            _lastShotTime = Time.time;
             FireLocal();
         }
 
@@ -228,7 +201,7 @@ namespace Hotshot.Characters
         {
             if (!IsOwner) 
                 return;
-            bool value = aiming && IsArmed && !IsDrawing && !IsReloading;
+            bool value = aiming && IsArmed && !IsDrawing;
 
             if (_aiming.Value == value) 
                 return;
@@ -237,38 +210,26 @@ namespace Hotshot.Characters
             _aiming.Value = value;
         }
 
-        public void Reload()
-        {
-            if (!IsOwner || Weapon == null || IsReloading || IsDrawing || Ammo >= Weapon.magazineSize) return;
-            if (Reserve <= 0) return;   // nothing to load
-
-            // Decided now: the server may take these rounds from the synced reserve before we finish.
-            _reloadFill = Mathf.Min(Weapon.magazineSize - Ammo, Reserve);
-            _reloadEndTime = Time.time + Weapon.reloadTime;
-            _reloadSeenTime = Time.time;
-            ReloadServerRpc();
-            ReloadStarted?.Invoke();
-        }
-
         // ============================================================
         // GUNS (what's carried and in hand)
         // ============================================================
 
         /// <summary>
-        /// OWNER: a family's new Serial (a new form, or a refill) brings its magazine count. A different family in
-        /// hand, or the one in hand morphing to another form, drops the reload and the aim, and if the old form was
-        /// out it's put away first; the new one is drawn once it's gone (from holstered, Update's usual draw covers
-        /// it). Each takes that form's Draw Time.
+        /// OWNER: when the synced pool drops, the server has counted that many of our shots. A different family in
+        /// hand, or the one in hand morphing to another form, drops the aim, and if the old form was out it's put
+        /// away first; the new one is drawn once it's gone (from holstered, Update's usual draw covers it). Each
+        /// takes that form's Draw Time.
         /// </summary>
         private void TrackGuns()
         {
             if (!_loadout.IsReady) return;
             for (int f = 0; f < CharacterLoadout.FamilyCount; f++)
             {
-                FamilyState family = _loadout.Family(f);
-                if (family.Serial == _seenSerial[f]) continue;
-                _seenSerial[f] = family.Serial;
-                _ammo[f] = family.Loaded;
+                int synced = _loadout.Ammo(f);
+                if (synced < _seenAmmo[f]) _uncounted[f] = Mathf.Max(0, _uncounted[f] - (_seenAmmo[f] - synced));
+                _seenAmmo[f] = synced;
+                // A shot the server dropped is never counted: long after our last shot, trust the synced pool.
+                if (Time.time > _lastShotTime + UncountedTimeout) _uncounted[f] = 0;
             }
 
             int hand = _loadout.InHand;
@@ -280,7 +241,6 @@ namespace Hotshot.Characters
             _seenHandSerial = handSerial;
             _seenWeapon = now;
 
-            _reloadEndTime = -1f;
             if (_aiming.Value) _aiming.Value = false;
 
             if (before == null || !_wasArmed) return;   // nothing was out to put away

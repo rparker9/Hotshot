@@ -35,7 +35,6 @@ namespace Hotshot.Characters
 
         public bool Interact;     // this tick: use what's in front, or get out of a seat
         public bool Throw;        // this tick
-        public bool Reload;       // this tick
         public bool Headlights;   // this tick, when driving
         public int Family;        // this tick: 1-4 = that mod gun family in hand (again: its next form); 0 = none
         public bool Holster;      // this tick: put the gun away

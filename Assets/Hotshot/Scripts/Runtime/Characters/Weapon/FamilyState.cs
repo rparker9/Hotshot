@@ -5,11 +5,8 @@ using UnityEngine;
 namespace Hotshot.Characters
 {
     /// <summary>
-    /// One mod gun family as a character's loadout syncs it: which form is on, which forms are unlocked, the ammo
-    /// pool, and the magazine. A few bytes; the server writes it.
-    ///
-    /// Loaded is the magazine when this Serial began (a new form, or a refill), not live: the owner predicts the
-    /// magazine from there and the server's ShotValidator counts it. A new Serial means "start counting again".
+    /// One mod gun family as a character's loadout syncs it: which form is on, which forms are unlocked, and the
+    /// ammo pool. A few bytes; the server writes it (every accepted shot takes a round from Ammo).
     /// </summary>
     public struct FamilyState : INetworkSerializable, IEquatable<FamilyState>
     {
@@ -17,11 +14,9 @@ namespace Hotshot.Characters
         public byte Form;
         /// <summary>One bit per form: unlocked. Bit 0, the base, is always set.</summary>
         public byte Unlocked;
-        /// <summary>Rounds in the magazine when this Serial began.</summary>
-        public byte Loaded;
-        /// <summary>Rounds in the family's pool, not counting the magazine.</summary>
-        public ushort Reserve;
-        /// <summary>Changes whenever the form changes or the magazine is set anew.</summary>
+        /// <summary>Rounds in the family's pool. Every shot takes one.</summary>
+        public ushort Ammo;
+        /// <summary>Changes whenever the form changes: a different gun in hand (it morphs, and its checks start anew).</summary>
         public ushort Serial;
 
         public bool IsUnlocked(int form) => form >= 0 && form < 8 && (Unlocked & (1 << form)) != 0;
@@ -43,15 +38,13 @@ namespace Hotshot.Characters
         {
             serializer.SerializeValue(ref Form);
             serializer.SerializeValue(ref Unlocked);
-            serializer.SerializeValue(ref Loaded);
-            serializer.SerializeValue(ref Reserve);
+            serializer.SerializeValue(ref Ammo);
             serializer.SerializeValue(ref Serial);
         }
 
         public bool Equals(FamilyState other) =>
-            Form == other.Form && Unlocked == other.Unlocked && Loaded == other.Loaded &&
-            Reserve == other.Reserve && Serial == other.Serial;
+            Form == other.Form && Unlocked == other.Unlocked && Ammo == other.Ammo && Serial == other.Serial;
         public override bool Equals(object obj) => obj is FamilyState other && Equals(other);
-        public override int GetHashCode() => HashCode.Combine(Form, Unlocked, Loaded, Reserve, Serial);
+        public override int GetHashCode() => HashCode.Combine(Form, Unlocked, Ammo, Serial);
     }
 }

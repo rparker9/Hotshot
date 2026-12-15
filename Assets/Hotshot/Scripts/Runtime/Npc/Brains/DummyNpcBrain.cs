@@ -10,7 +10,7 @@ namespace Hotshot.Npc
     /// A test brain, to prove an NPC can be the same character as a player (claude/npc-character-plan.md,
     /// step 4). Not an AI: it picks the nearest player within Engage Range, turns to face them, walks up to Keep
     /// Distance (unless it's standing on a vehicle), aims down sights once it's facing them with a clear line of
-    /// sight, and fires in bursts. It reloads when empty.
+    /// sight, and fires in bursts. When a family runs dry it moves on to the next one.
     ///
     /// Runs on the server only (IOwnerOnly: the server owns NPCs, so CharacterRoot switches it on there). Leave it
     /// unticked in the prefab, like every switched part.
@@ -97,8 +97,8 @@ namespace Hotshot.Npc
             intent.Aim = facing && clear;
 
             CharacterShooting gun = _self.Shooting;
-            if (gun != null && gun.Weapon != null && gun.Ammo <= 0 && gun.Reserve > 0 && !gun.IsReloading)
-                intent.Reload = true;
+            if (gun != null && gun.Weapon != null && gun.Ammo <= 0)
+                intent.SwitchWeapon = true;   // out of this family's rounds: the next family
 
             if (intent.Aim)
             {

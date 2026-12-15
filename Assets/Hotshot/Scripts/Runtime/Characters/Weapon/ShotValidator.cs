@@ -4,8 +4,9 @@ using Hotshot.Combat;
 namespace Hotshot.Characters
 {
     /// <summary>
-    /// SERVER ONLY: the server's rules for one gun a character carries. Plain C#, owned by CharacterShooting (one per slot).
-    /// Keeps the server's own copy of ammo, reload and fire rate, and checks each claim a client sends.
+    /// SERVER ONLY: the server's rules for one mod gun form a character has on. Plain C#, owned by CharacterShooting
+    /// (one per family, rebuilt when the form changes). Keeps the server's own fire-rate clock and checks each claim
+    /// a client sends. Ammo is the family's pool, checked by CharacterShooting.
     /// Knows nothing about networking: CharacterShooting checks who sent a shot, this checks whether it's plausible.
     /// </summary>
     public sealed class ShotValidator
@@ -14,7 +15,7 @@ namespace Hotshot.Characters
         {
             Accept,
             Reject,             // malformed or implausible: drop it silently
-            RejectAndResync,    // plausible but not allowed right now (reloading, empty, too fast): tell the owner our ammo
+            RejectAndResync,    // plausible but not allowed right now (too fast): tell the owner its shot won't count
         }
 
         private readonly WeaponDefinition _weapon;
@@ -24,13 +25,8 @@ namespace Hotshot.Characters
 
         private float _fireTokens;
         private float _lastTokenTime;
-        private float _reloadEnd = -1f;
 
-        /// <summary>The server's view of the magazine.</summary>
-        public int Ammo { get; private set; }
-
-        /// <param name="loaded">Rounds in the magazine when this gun came into the character's hands.</param>
-        public ShotValidator(WeaponDefinition weapon, int loaded, float originTolerance, float hitTolerance,
+        public ShotValidator(WeaponDefinition weapon, float originTolerance, float hitTolerance,
                              int burstAllowance, float now)
         {
             _weapon = weapon;
@@ -38,37 +34,12 @@ namespace Hotshot.Characters
             _hitTolerance = hitTolerance;
             _burstAllowance = burstAllowance;
 
-            Ammo = loaded;
             _fireTokens = 1 + burstAllowance;
             _lastTokenTime = now;
         }
 
-        /// <summary>The owner started a reload. Ignored if one is already running.</summary>
-        public void BeginReload(float now)
-        {
-            if (_reloadEnd >= 0f) return;
-            // 10% leniency so jitter doesn't reject the first shot after a reload.
-            _reloadEnd = now + _weapon.reloadTime * 0.9f;
-        }
-
-        /// <summary>The owner put this gun away mid-reload: the reload never finishes.</summary>
-        public void CancelReload() => _reloadEnd = -1f;
-
-        /// <summary>A reload has run its time and is waiting for its rounds (FinishReload).</summary>
-        public bool ReloadDue(float now) => _reloadEnd >= 0f && now >= _reloadEnd;
-
-        /// <summary>Rounds needed to fill the magazine.</summary>
-        public int RoundsMissing => _weapon.magazineSize - Ammo;
-
-        /// <summary>End the reload, adding these rounds (taken from the character's reserve) to the magazine.</summary>
-        public void FinishReload(int rounds)
-        {
-            Ammo = Mathf.Min(_weapon.magazineSize, Ammo + rounds);
-            _reloadEnd = -1f;
-        }
-
         /// <summary>
-        /// Checks one shot (all its pellets) and, if accepted, spends a round and a fire token.
+        /// Checks one shot (all its pellets) and, if accepted, spends a fire token.
         /// </summary>
         /// <param name="origin">Where the client says the shot started.</param>
         /// <param name="serverEye">Where the server sees that character's eye.</param>
@@ -83,10 +54,9 @@ namespace Hotshot.Characters
             _fireTokens = Mathf.Min(1 + _burstAllowance, _fireTokens + (now - _lastTokenTime) / _weapon.fireInterval);
             _lastTokenTime = now;
 
-            if (_reloadEnd >= 0f || Ammo <= 0 || _fireTokens < 1f) return Verdict.RejectAndResync;
+            if (_fireTokens < 1f) return Verdict.RejectAndResync;
 
             _fireTokens -= 1f;
-            Ammo--;
             return Verdict.Accept;
         }
 
