@@ -13,7 +13,7 @@ namespace Hotshot.Claimants
     /// without an IFoodBody, so never a character: NPCs have their own menu). Host only: the server simulates them, and
     /// every player sees them. Starts itself in the editor and debug builds; nothing to set up beyond a spawned Vehicle,
     /// the Claimant prefab and a test body prefab (FoodBody) in the network prefab list.
-    /// The readout (bottom left, host, toggled from the menu) shows what each wants, how it's holding and how hurt it is.
+    /// What they're thinking is shown by ClaimantDebugView (tags, lines and a focus panel).
     /// </summary>
     public sealed class ClaimantDebugSpawner : MonoBehaviour
     {
@@ -30,7 +30,6 @@ namespace Hotshot.Claimants
 #endif
 
         private float _biomass = 20f;
-        private bool _readout = true;
 
         private void Start()
         {
@@ -42,7 +41,6 @@ namespace Hotshot.Claimants
             DebugCommands.Add(this, Group, "Remove them all", RemoveAll, hostOnly: true);
             DebugCommands.Add(this, "Food", "Drop a test body in front", SpawnFood, hostOnly: true);
             DebugCommands.Add(this, "Food", "Remove all test bodies", ClearFood, hostOnly: true);
-            DebugCommands.Add(this, Group, "Readout on/off", () => _readout = !_readout);
         }
 
         private static void RemoveAll()
@@ -149,36 +147,6 @@ namespace Hotshot.Claimants
                 if (entry.Prefab != null && entry.Prefab.TryGetComponent(out ClaimantMotor _))
                     return entry.Prefab.GetComponent<NetworkObject>();
             return null;
-        }
-
-        private void OnGUI()
-        {
-            NetworkManager net = NetworkManager.Singleton;
-            if (!_readout || net == null || !net.IsServer) return;
-            ClaimantMind[] all = FindObjectsByType<ClaimantMind>();
-            float y = Screen.height - 24f * (2 * all.Length + 1) - 10f;   // two lines each
-            GUI.Label(new Rect(10, y, 900, 22), "CLAIMANTS  (commands in the debug menu: `)");
-            foreach (ClaimantMind mind in all)
-            {
-                y += 24f;
-                ClaimantMass m = mind.Body;
-                string wants = mind.Current != null ? mind.Current.GetType().Name : "nothing";
-                if (mind.Current is Feed feed && feed.Target != null)
-                    wants += $" ({feed.Target.name} {feed.Target.Biomass:0}, score {feed.Score:0.0}, {Vector3.Distance(m.transform.position, feed.Target.Center):0} m)"
-                             + (feed.IsEating ? "  EATING" : mind.Motor.Dragging ? "  DRAGGING" : "");
-                GUI.Label(new Rect(10, y, 1600, 22),
-                    $"wants {wants}   hunger {mind.Feelings.Hunger:0.00}   biomass {mind.Motor.Biomass:0.0}   {mind.Motor.Situation}   holding {m.Holding} (truck {m.HoldingVehicle})   " +
-                    $"size {m.Scale:0.00}   tentacles {mind.Wounds.ArmsLeft}/{mind.Growth.Target}   health {mind.GetComponent<Hotshot.Combat.Health>().Current:0}" +
-                    (m.Stuck > 0.4f ? "   STUCK" : ""));
-
-                // Why: who it is, how it feels, and how much it wants each thing it could do.
-                y += 24f;
-                var why = new System.Text.StringBuilder();
-                why.Append($"      int {mind.Traits.Intelligence:0.00}  agg {mind.Traits.Aggression:0.00}  fear {mind.Feelings.Fear:0.00}" +
-                           $" (flees at {mind.Traits.FleeAt(mind.Current is Feed { IsEating: true }):0.00})   |");
-                for (int i = 0; i < mind.UrgeCount; i++) why.Append($"  {mind.UrgeName(i)} {mind.WantOf(i):0.00}");
-                GUI.Label(new Rect(10, y, 1600, 22), why.ToString());
-            }
         }
     }
 }
