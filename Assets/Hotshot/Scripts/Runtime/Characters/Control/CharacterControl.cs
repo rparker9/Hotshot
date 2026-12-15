@@ -1,5 +1,4 @@
 using UnityEngine;
-using Hotshot.Combat;
 
 namespace Hotshot.Characters
 {
@@ -123,15 +122,15 @@ namespace Hotshot.Characters
         }
 
         /// <summary>
-        /// Sidearm, long gun (the same choice again holsters it), or swap. On foot only.
+        /// A family in hand (the same one again: its next form), holster, or the next family. On foot only.
         /// Ignored while the gun can't be changed (mid-reload).
         /// </summary>
         private void UpdateWeaponChoice(in CharacterIntent intent)
         {
             if (Loadout == null || (Weapon != null && !Weapon.CanSwitch)) return;
 
-            if (intent.Sidearm) Loadout.Select(WeaponDefinition.Slot.Sidearm);
-            else if (intent.LongGun) Loadout.Select(WeaponDefinition.Slot.LongGun);
+            if (intent.Holster) Loadout.Holster();
+            else if (intent.Family > 0) Loadout.Select(intent.Family - 1);
             else if (intent.SwitchWeapon && Time.unscaledTime >= _nextScrollSwitch)
             {
                 _nextScrollSwitch = Time.unscaledTime + ScrollSwitchCooldown;

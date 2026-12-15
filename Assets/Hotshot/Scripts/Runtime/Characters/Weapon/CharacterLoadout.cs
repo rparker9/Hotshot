@@ -7,70 +7,68 @@ using Hotshot.Combat;
 namespace Hotshot.Characters
 {
     /// <summary>
-    /// The guns a character carries: one sidearm and one long gun (fixed slots), and which one is in hand, if any.
+    /// The mod gun a character carries: its four families (ModGun), which form each is on, which forms are
+    /// unlocked, each family's ammo pool and magazine, and which family is in hand, if any.
     ///
-    /// - The slots are SERVER-written: what you carry is the server's decision (starting guns now, the truck's
-    ///   gun locker later).
-    /// - Which slot is in hand is OWNER-written, so switching feels instant. The server still checks every shot
-    ///   against the gun actually in that slot (CharacterShooting).
+    /// - The families are SERVER-written (FamilyState): forms change and unlock on the server.
+    /// - Which family is in hand is OWNER-written, so switching feels instant. The server still checks every shot
+    ///   against the form actually on (CharacterShooting).
     ///
-    /// Guns are synced as GunItems: a position in the WeaponCatalog plus the rounds in the magazine.
-    ///
-    /// Also the ammo carried for reloading: a reserve per calibre (SERVER-written, in the catalog's calibre
-    /// order), up to each calibre's Max Carried. The starting guns' calibres start full.
-    ///
-    /// It's the character's IGunCarrier: a GunLocker moves guns and rounds in and out through it. The locker menu's
-    /// actions come here as the owner's requests, and the server checks the character is in reach of that locker.
+    /// Controls (CharacterControl): a family's key takes it in hand; pressed again, the family moves to its next
+    /// unlocked form (a request: the server switches it, and the gun morphs, a quick put-away and draw). Holster
+    /// puts the gun away; the scroll wheel steps through the families.
     /// </summary>
     [DisallowMultipleComponent]
-    public sealed partial class CharacterLoadout : NetBehaviour, IGunCarrier
+    public sealed partial class CharacterLoadout : NetBehaviour
     {
-        /// <summary>InHand when no gun is in hand.</summary>
+        /// <summary>InHand when no family is in hand.</summary>
         public const int Holstered = -1;
-        /// <summary>Number of slots (WeaponDefinition.Slot): Sidearm = 0, LongGun = 1.</summary>
-        public const int SlotCount = 2;
+        /// <summary>Number of families (ModGun.FamilyCount).</summary>
+        public const int FamilyCount = ModGun.FamilyCount;
 
-        [Tooltip("Every weapon in the game. Guns are synced as their position in this list.")]
-        [SerializeField] private WeaponCatalog catalog;
+        [Tooltip("The mod gun: its families and their forms. The same asset on every character.")]
+        [SerializeField] private ModGun gun;
 
-        [Header("Starting guns (empty = nothing in that slot)")]
-        [SerializeField] private WeaponDefinition startSidearm;
-        [SerializeField] private WeaponDefinition startLongGun;
-
-        [Tooltip("Draw a gun as soon as the starting guns arrive. Off: spawn holstered (the Player). On: armed (NPCs).")]
+        [Tooltip("Draw the gun as soon as it arrives. Off: spawn holstered (the Player). On: armed (NPCs).")]
         [SerializeField] private bool drawOnSpawn;
+        [Tooltip("Which family Draw On Spawn takes in hand (0 Scatter, 1 Precise, 2 Rapid, 3 Heavy).")]
+        [SerializeField, Range(0, FamilyCount - 1)] private int spawnFamily = 1;
 
-        private bool _drewFirstGun;   // owner: drew a gun once the starting guns arrived
+        private bool _drewFirstGun;   // owner: drew once the families arrived
+        private bool _valid;          // the ModGun asset is set up right
 
         // ============================================================
         // READ (every machine)
         // ============================================================
 
-        /// <summary>The gun in a slot, or GunItem.None.</summary>
-        public GunItem Get(int slot) => slot == (int)WeaponDefinition.Slot.Sidearm ? _sidearm.Value : _longGun.Value;
-        public GunItem Get(WeaponDefinition.Slot slot) => Get((int)slot);
+        public ModGun Gun => gun;
 
-        /// <summary>Which slot is in hand, or Holstered.</summary>
+        /// <summary>The families have arrived from the server.</summary>
+        public bool IsReady => _valid && _families != null && _families.Count == FamilyCount;
+
+        /// <summary>A family's synced state (default before it arrives).</summary>
+        public FamilyState Family(int family) =>
+            IsReady && family >= 0 && family < FamilyCount ? _families[family] : default;
+
+        /// <summary>Which family is in hand, or Holstered.</summary>
         public int InHand => _inHand.Value;
 
-        /// <summary>The weapon in hand, or null (holstered, or that slot is empty).</summary>
-        public WeaponDefinition InHandWeapon => InHand == Holstered ? null : WeaponOf(Get(InHand));
+        /// <summary>The form a family is on, or null.</summary>
+        public WeaponDefinition WeaponOf(int family) =>
+            IsReady && family >= 0 && family < FamilyCount ? gun.Form(family, Family(family).Form) : null;
 
-        /// <summary>Rounds of this calibre carried for reloading (not counting what's loaded). Every machine.</summary>
-        public int Reserve(Calibre calibre)
-        {
-            int index = catalog != null && calibre != null ? catalog.IndexOf(calibre) : -1;
-            return index >= 0 && index < _reserve.Count ? _reserve[index] : 0;
-        }
+        /// <summary>The form in hand, or null (holstered, or not arrived).</summary>
+        public WeaponDefinition InHandWeapon => InHand == Holstered ? null : WeaponOf(InHand);
 
-        /// <summary>The weapon a gun is, or null for no gun.</summary>
-        public WeaponDefinition WeaponOf(GunItem gun) => gun.IsEmpty || catalog == null ? null : catalog.Get(gun.Weapon);
+        /// <summary>A family's name, for the HUD.</summary>
+        public string FamilyName(int family) => gun != null ? gun.Get(family)?.name ?? "" : "";
 
-        public WeaponCatalog Catalog => catalog;
+        /// <summary>Rounds in a family's pool, not counting its magazine. Every machine.</summary>
+        public int Reserve(int family) => Family(family).Reserve;
 
         /// <summary>
-        /// SERVER: the rounds actually loaded in a slot's gun right now (the server's magazine count), or -1 if
-        /// unknown. Set by CharacterShooting; GunItem.Loaded is only the count when the gun arrived.
+        /// SERVER: the rounds actually in a family's magazine right now (its ShotValidator's count), or -1 if
+        /// unknown. Set by CharacterShooting; FamilyState.Loaded is only the count when its Serial began.
         /// </summary>
         internal Func<int, int> ServerLoadedRounds;
 
@@ -78,103 +76,86 @@ namespace Hotshot.Characters
         // LIFECYCLE
         // ============================================================
 
-        private void Awake() => _reserve = new NetworkList<int>();
+        private void Awake()
+        {
+            _families = new NetworkList<FamilyState>();
+            _valid = gun != null && gun.IsValid(this);
+            if (gun == null) Debug.LogError($"[CharacterLoadout] {name}: no Mod Gun, so no gun.", this);
+        }
 
         public override void OnNetworkSpawn()
         {
-            if (catalog == null)
+            if (!_valid || !IsServer) return;
+
+            _families.Clear();
+            for (int f = 0; f < FamilyCount; f++)
             {
-                Debug.LogError($"[CharacterLoadout] {name}: no Weapon Catalog, so no guns.", this);
-                return;
+                ModGun.Family family = gun.Get(f);
+                _families.Add(new FamilyState
+                {
+                    Form = 0,
+                    Unlocked = 1,
+                    Loaded = (byte)Mathf.Clamp(gun.Form(f, 0).magazineSize, 0, byte.MaxValue),
+                    Reserve = (ushort)Mathf.Clamp(family.startCarried, 0, Mathf.Min(family.maxCarried, ushort.MaxValue)),
+                    Serial = FamilyState.NextSerial(),
+                });
             }
-            if (!IsServer) return;
-
-            _reserve.Clear();
-            for (int i = 0; i < catalog.CalibreCount; i++) _reserve.Add(0);
-
-            ServerSetSlot(WeaponDefinition.Slot.Sidearm, startSidearm);
-            ServerSetSlot(WeaponDefinition.Slot.LongGun, startLongGun);
-            if (startSidearm != null) ServerAddAmmo(startSidearm.calibre, int.MaxValue);
-            if (startLongGun != null) ServerAddAmmo(startLongGun.calibre, int.MaxValue);
         }
 
-        /// <summary>OWNER: draw a gun once the starting guns arrive; holster if the gun in hand is taken away.</summary>
+        public override void OnNetworkDespawn() => DebugCommands.RemoveAll(this);
+
+        /// <summary>OWNER: draw once the families arrive (Draw On Spawn). HOST: the Weapons debug commands.</summary>
         private void Update()
         {
-            if (!IsOwner) return;
+            if (IsServer) RegisterDebugCommands();
+            if (!IsOwner || !IsReady) return;
 
-            if (InHand != Holstered && Get(InHand).IsEmpty)
-                _inHand.Value = Holstered;
-
-            if (!drawOnSpawn || _drewFirstGun || (Get(0).IsEmpty && Get(1).IsEmpty)) return;
+            if (!drawOnSpawn || _drewFirstGun) return;
             _drewFirstGun = true;
-            if (InHand == Holstered) DrawFirstCarried();
+            if (InHand == Holstered) _inHand.Value = spawnFamily;
         }
 
         // ============================================================
         // OWNER: choosing what's in hand
         // ============================================================
 
-        /// <summary>Take this slot's gun in hand. Asking for the one already in hand holsters it.</summary>
-        public void Select(WeaponDefinition.Slot slot)
+        /// <summary>Take this family in hand. Asking for the one already in hand moves it to its next unlocked form.</summary>
+        public void Select(int family)
         {
-            if (!IsOwner) return;
-            int index = (int)slot;
+            if (!IsOwner || !IsReady || family < 0 || family >= FamilyCount) return;
 
-            if (InHand == index) _inHand.Value = Holstered;
-            else if (!Get(index).IsEmpty) _inHand.Value = index;
+            if (InHand == family) NextForm(family);
+            else _inHand.Value = family;
         }
 
-        /// <summary>Switch to the other carried gun, or draw one if holstered.</summary>
+        /// <summary>Put the gun away.</summary>
+        public void Holster()
+        {
+            if (IsOwner) _inHand.Value = Holstered;
+        }
+
+        /// <summary>The next family (from holstered: the first).</summary>
         public void Cycle()
         {
-            if (!IsOwner) return;
+            if (!IsOwner || !IsReady) return;
+            _inHand.Value = InHand == Holstered ? 0 : (InHand + 1) % FamilyCount;
+        }
 
-            if (InHand == Holstered)
+        /// <summary>Ask the server to move a family to its next unlocked form, wrapping round to the base.</summary>
+        public void NextForm(int family)
+        {
+            if (!IsOwner || !IsReady) return;
+
+            FamilyState state = Family(family);
+            int count = gun.FormCount(family);
+            for (int step = 1; step < count; step++)
             {
-                DrawFirstCarried();
+                int form = (state.Form + step) % count;
+                if (!state.IsUnlocked(form)) continue;
+                FormServerRpc(family, form);
                 return;
             }
-
-            int other = (InHand + 1) % SlotCount;
-            if (!Get(other).IsEmpty) _inHand.Value = other;
-        }
-
-        /// <summary>The long gun if carried, otherwise the sidearm.</summary>
-        private void DrawFirstCarried()
-        {
-            if (!Get(WeaponDefinition.Slot.LongGun).IsEmpty) _inHand.Value = (int)WeaponDefinition.Slot.LongGun;
-            else if (!Get(WeaponDefinition.Slot.Sidearm).IsEmpty) _inHand.Value = (int)WeaponDefinition.Slot.Sidearm;
-        }
-
-        // ============================================================
-        // GUN LOCKER (owner requests, checked on the server)
-        // ============================================================
-
-        /// <summary>OWNER: take the gun at this rack place (swapping out what's in its slot).</summary>
-        public void RequestLockerTake(GunLocker locker, int rackIndex)
-        {
-            if (IsOwner && locker != null) LockerTakeServerRpc(locker, rackIndex);
-        }
-
-        /// <summary>OWNER: put the gun in this slot into the locker.</summary>
-        public void RequestLockerStore(GunLocker locker, WeaponDefinition.Slot slot)
-        {
-            if (IsOwner && locker != null) LockerStoreServerRpc(locker, (int)slot);
-        }
-
-        /// <summary>OWNER: take as much of this calibre (catalog position) as can be carried.</summary>
-        public void RequestLockerAmmo(GunLocker locker, int calibreIndex)
-        {
-            if (IsOwner && locker != null) LockerAmmoServerRpc(locker, calibreIndex);
-        }
-
-        private void OnValidate()
-        {
-            if (startSidearm != null && startSidearm.slot != WeaponDefinition.Slot.Sidearm)
-                Debug.LogWarning($"[CharacterLoadout] {name}: Start Sidearm '{startSidearm.name}' isn't a sidearm.", this);
-            if (startLongGun != null && startLongGun.slot != WeaponDefinition.Slot.LongGun)
-                Debug.LogWarning($"[CharacterLoadout] {name}: Start Long Gun '{startLongGun.name}' isn't a long gun.", this);
+            // Only one form unlocked: nothing to switch to.
         }
     }
 }

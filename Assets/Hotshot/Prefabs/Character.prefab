@@ -643,11 +643,11 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e42b799799aba3e43bf45dc21bb91218, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Hotshot.Player::Hotshot.Player.PlayerLoadout
+  m_EditorClassIdentifier: Hotshot.Characters::Hotshot.Characters.CharacterLoadout
   ShowTopMostFoldoutHeaderGroup: 1
-  catalog: {fileID: 11400000, guid: 45e0bc349c089a346ab6f575865d33a4, type: 2}
-  startSidearm: {fileID: 11400000, guid: 7e32111b75fb09745badc886cc7791fb, type: 2}
-  startLongGun: {fileID: 11400000, guid: 69d49c25c270d4b4dbb985a9932cbb44, type: 2}
+  gun: {fileID: 11400000, guid: 74306baf92bc4f68aaa273d3e847350f, type: 2}
+  drawOnSpawn: 0
+  spawnFamily: 1
 --- !u!114 &-4944683032109818304
 MonoBehaviour:
   m_ObjectHideFlags: 0

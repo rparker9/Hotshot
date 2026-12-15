@@ -81,8 +81,8 @@ namespace Hotshot.Player
                 Throw = input.Throw,
                 Reload = input.Reload,
                 Headlights = input.Headlights,
-                Sidearm = input.Sidearm,
-                LongGun = input.LongGun,
+                Family = input.Family,
+                Holster = input.Holster,
                 SwitchWeapon = input.SwitchWeapon,
             };
         }
@@ -91,7 +91,7 @@ namespace Hotshot.Player
         // PAUSE
         // ============================================================
 
-        /// <summary>Esc: closes an open menu (e.g. the gun locker) first, otherwise pauses or unpauses.</summary>
+        /// <summary>Esc: closes an open menu (e.g. the debug menu) first, otherwise pauses or unpauses.</summary>
         private void OnPausePressed(InputAction.CallbackContext _)
         {
             if (MenuFocus.IsOpen) MenuFocus.Set(false);

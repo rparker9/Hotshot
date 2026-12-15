@@ -37,8 +37,8 @@ namespace Hotshot.Characters
         public bool Throw;        // this tick
         public bool Reload;       // this tick
         public bool Headlights;   // this tick, when driving
-        public bool Sidearm;      // this tick: sidearm in hand, or holster it
-        public bool LongGun;      // this tick: long gun in hand, or holster it
-        public bool SwitchWeapon; // this tick: swap to the other carried gun
+        public int Family;        // this tick: 1-4 = that mod gun family in hand (again: its next form); 0 = none
+        public bool Holster;      // this tick: put the gun away
+        public bool SwitchWeapon; // this tick: the next family
     }
 }

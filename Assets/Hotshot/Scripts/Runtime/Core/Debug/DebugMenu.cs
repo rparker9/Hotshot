@@ -66,7 +66,7 @@ namespace Hotshot.Core
         private void Open()
         {
             _open = true;
-            _ownsFocus = !MenuFocus.IsOpen;   // another menu (the gun locker) may already have it
+            _ownsFocus = !MenuFocus.IsOpen;   // another menu may already have it
             if (_ownsFocus) MenuFocus.Set(true);
         }
 

@@ -7,7 +7,8 @@ using Hotshot.Core;
 namespace Hotshot.Combat
 {
     /// <summary>
-    /// Static data for one weapon. Every machine has the same asset, so none of this is networked.
+    /// Static data for one weapon: one form of a mod gun family (ModGun). Every machine has the same asset, so none
+    /// of this is networked. Its name is what the HUD shows.
     /// </summary>
     [CreateAssetMenu(menuName = "Hotshot/Weapon Definition")]
     public sealed class WeaponDefinition : ScriptableObject
@@ -25,17 +26,6 @@ namespace Hotshot.Combat
             Pistol
         }
 
-        /// <summary>Where it's carried: one of each per player.</summary>
-        public enum Slot
-        {
-            Sidearm,
-            LongGun
-        }
-
-        [Header("Carrying")]
-        [Tooltip("Which carry slot it takes. A player carries one sidearm and one long gun.")]
-        public Slot slot = Slot.LongGun;
-
         [Header("Firing")]
         public FireKind kind = FireKind.Hitscan;
         public bool automatic = false;
@@ -51,8 +41,7 @@ namespace Hotshot.Combat
         [Unit("°")] public float recoilYaw = 0.5f;
 
         [Header("Ammo")]
-        [Tooltip("What it fires. Reloading takes rounds from the player's reserve of this calibre.")]
-        public Calibre calibre;
+        [Tooltip("Rounds per magazine. Reloading takes them from its family's pool (ModGun).")]
         [Min(1)] public int magazineSize = 8;
         [Unit("s")][Min(0f)] public float reloadTime = 1.5f;
         
@@ -155,8 +144,8 @@ namespace Hotshot.Combat
         {
             if (modelPrefab == null)
                 Debug.LogWarning($"[WeaponDefinition] {name}: no Model Prefab, so it's invisible in the hands.", this);
-            if (calibre == null)
-                Debug.LogWarning($"[WeaponDefinition] {name}: no Calibre, so it can't be reloaded.", this);
+            if (kind == FireKind.Projectile && projectileVisual == null)
+                Debug.LogWarning($"[WeaponDefinition] {name}: fires projectiles but has no Projectile Visual, so they're invisible.", this);
             if (fireSound == null)
                 Debug.LogWarning($"[WeaponDefinition] {name}: no Fire Sound, so its shots are silent.", this);
             if (reloadSounds.Length == 0)

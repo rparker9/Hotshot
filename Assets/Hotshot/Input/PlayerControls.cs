@@ -193,7 +193,7 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
                     ""priority"": 0
                 },
                 {
-                    ""name"": ""Sidearm"",
+                    ""name"": ""Gun1"",
                     ""type"": ""Button"",
                     ""id"": ""b1c6cce6-885f-40a6-97eb-7c49bd95d49e"",
                     ""expectedControlType"": """",
@@ -203,9 +203,39 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
                     ""priority"": 0
                 },
                 {
-                    ""name"": ""LongGun"",
+                    ""name"": ""Gun2"",
                     ""type"": ""Button"",
                     ""id"": ""3b8736ef-dc20-483a-af38-46ea6ce9b337"",
+                    ""expectedControlType"": """",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": false,
+                    ""priority"": 0
+                },
+                {
+                    ""name"": ""Gun3"",
+                    ""type"": ""Button"",
+                    ""id"": ""d1288820-06ac-457b-9a4b-fe619313386f"",
+                    ""expectedControlType"": """",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": false,
+                    ""priority"": 0
+                },
+                {
+                    ""name"": ""Gun4"",
+                    ""type"": ""Button"",
+                    ""id"": ""2f0f46c5-c168-4928-add8-5094bed94085"",
+                    ""expectedControlType"": """",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": false,
+                    ""priority"": 0
+                },
+                {
+                    ""name"": ""Holster"",
+                    ""type"": ""Button"",
+                    ""id"": ""07767994-81d9-4031-ae74-f3ed3eb7154f"",
                     ""expectedControlType"": """",
                     ""processors"": """",
                     ""interactions"": """",
@@ -395,7 +425,7 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
                     ""interactions"": """",
                     ""processors"": """",
                     ""groups"": ""Keyboard&Mouse"",
-                    ""action"": ""Sidearm"",
+                    ""action"": ""Gun1"",
                     ""isComposite"": false,
                     ""isPartOfComposite"": false
                 },
@@ -406,7 +436,40 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
                     ""interactions"": """",
                     ""processors"": """",
                     ""groups"": ""Keyboard&Mouse"",
-                    ""action"": ""LongGun"",
+                    ""action"": ""Gun2"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""7553339c-988f-4c50-82aa-98c4cabf45a1"",
+                    ""path"": ""<Keyboard>/3"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": ""Keyboard&Mouse"",
+                    ""action"": ""Gun3"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""1031ae2c-910f-4ad5-befd-4ce144f37e21"",
+                    ""path"": ""<Keyboard>/4"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": ""Keyboard&Mouse"",
+                    ""action"": ""Gun4"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""5ad72aed-1095-4dfb-bf7c-9fe9c1ba3c63"",
+                    ""path"": ""<Keyboard>/x"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": ""Keyboard&Mouse"",
+                    ""action"": ""Holster"",
                     ""isComposite"": false,
                     ""isPartOfComposite"": false
                 },
@@ -1057,8 +1120,11 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
         m_Gameplay_Throw = m_Gameplay.FindAction("Throw", throwIfNotFound: true);
         m_Gameplay_Reload = m_Gameplay.FindAction("Reload", throwIfNotFound: true);
         m_Gameplay_Headlights = m_Gameplay.FindAction("Headlights", throwIfNotFound: true);
-        m_Gameplay_Sidearm = m_Gameplay.FindAction("Sidearm", throwIfNotFound: true);
-        m_Gameplay_LongGun = m_Gameplay.FindAction("LongGun", throwIfNotFound: true);
+        m_Gameplay_Gun1 = m_Gameplay.FindAction("Gun1", throwIfNotFound: true);
+        m_Gameplay_Gun2 = m_Gameplay.FindAction("Gun2", throwIfNotFound: true);
+        m_Gameplay_Gun3 = m_Gameplay.FindAction("Gun3", throwIfNotFound: true);
+        m_Gameplay_Gun4 = m_Gameplay.FindAction("Gun4", throwIfNotFound: true);
+        m_Gameplay_Holster = m_Gameplay.FindAction("Holster", throwIfNotFound: true);
         m_Gameplay_SwitchWeapon = m_Gameplay.FindAction("SwitchWeapon", throwIfNotFound: true);
         m_Gameplay_Aim = m_Gameplay.FindAction("Aim", throwIfNotFound: true);
         // UI
@@ -1165,8 +1231,11 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
     private readonly InputAction m_Gameplay_Throw;
     private readonly InputAction m_Gameplay_Reload;
     private readonly InputAction m_Gameplay_Headlights;
-    private readonly InputAction m_Gameplay_Sidearm;
-    private readonly InputAction m_Gameplay_LongGun;
+    private readonly InputAction m_Gameplay_Gun1;
+    private readonly InputAction m_Gameplay_Gun2;
+    private readonly InputAction m_Gameplay_Gun3;
+    private readonly InputAction m_Gameplay_Gun4;
+    private readonly InputAction m_Gameplay_Holster;
     private readonly InputAction m_Gameplay_SwitchWeapon;
     private readonly InputAction m_Gameplay_Aim;
     /// <summary>
@@ -1221,13 +1290,25 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
         /// </summary>
         public InputAction @Headlights => m_Wrapper.m_Gameplay_Headlights;
         /// <summary>
-        /// Provides access to the underlying input action "Gameplay/Sidearm".
+        /// Provides access to the underlying input action "Gameplay/Gun1".
         /// </summary>
-        public InputAction @Sidearm => m_Wrapper.m_Gameplay_Sidearm;
+        public InputAction @Gun1 => m_Wrapper.m_Gameplay_Gun1;
         /// <summary>
-        /// Provides access to the underlying input action "Gameplay/LongGun".
+        /// Provides access to the underlying input action "Gameplay/Gun2".
         /// </summary>
-        public InputAction @LongGun => m_Wrapper.m_Gameplay_LongGun;
+        public InputAction @Gun2 => m_Wrapper.m_Gameplay_Gun2;
+        /// <summary>
+        /// Provides access to the underlying input action "Gameplay/Gun3".
+        /// </summary>
+        public InputAction @Gun3 => m_Wrapper.m_Gameplay_Gun3;
+        /// <summary>
+        /// Provides access to the underlying input action "Gameplay/Gun4".
+        /// </summary>
+        public InputAction @Gun4 => m_Wrapper.m_Gameplay_Gun4;
+        /// <summary>
+        /// Provides access to the underlying input action "Gameplay/Holster".
+        /// </summary>
+        public InputAction @Holster => m_Wrapper.m_Gameplay_Holster;
         /// <summary>
         /// Provides access to the underlying input action "Gameplay/SwitchWeapon".
         /// </summary>
@@ -1292,12 +1373,21 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
             @Headlights.started += instance.OnHeadlights;
             @Headlights.performed += instance.OnHeadlights;
             @Headlights.canceled += instance.OnHeadlights;
-            @Sidearm.started += instance.OnSidearm;
-            @Sidearm.performed += instance.OnSidearm;
-            @Sidearm.canceled += instance.OnSidearm;
-            @LongGun.started += instance.OnLongGun;
-            @LongGun.performed += instance.OnLongGun;
-            @LongGun.canceled += instance.OnLongGun;
+            @Gun1.started += instance.OnGun1;
+            @Gun1.performed += instance.OnGun1;
+            @Gun1.canceled += instance.OnGun1;
+            @Gun2.started += instance.OnGun2;
+            @Gun2.performed += instance.OnGun2;
+            @Gun2.canceled += instance.OnGun2;
+            @Gun3.started += instance.OnGun3;
+            @Gun3.performed += instance.OnGun3;
+            @Gun3.canceled += instance.OnGun3;
+            @Gun4.started += instance.OnGun4;
+            @Gun4.performed += instance.OnGun4;
+            @Gun4.canceled += instance.OnGun4;
+            @Holster.started += instance.OnHolster;
+            @Holster.performed += instance.OnHolster;
+            @Holster.canceled += instance.OnHolster;
             @SwitchWeapon.started += instance.OnSwitchWeapon;
             @SwitchWeapon.performed += instance.OnSwitchWeapon;
             @SwitchWeapon.canceled += instance.OnSwitchWeapon;
@@ -1345,12 +1435,21 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
             @Headlights.started -= instance.OnHeadlights;
             @Headlights.performed -= instance.OnHeadlights;
             @Headlights.canceled -= instance.OnHeadlights;
-            @Sidearm.started -= instance.OnSidearm;
-            @Sidearm.performed -= instance.OnSidearm;
-            @Sidearm.canceled -= instance.OnSidearm;
-            @LongGun.started -= instance.OnLongGun;
-            @LongGun.performed -= instance.OnLongGun;
-            @LongGun.canceled -= instance.OnLongGun;
+            @Gun1.started -= instance.OnGun1;
+            @Gun1.performed -= instance.OnGun1;
+            @Gun1.canceled -= instance.OnGun1;
+            @Gun2.started -= instance.OnGun2;
+            @Gun2.performed -= instance.OnGun2;
+            @Gun2.canceled -= instance.OnGun2;
+            @Gun3.started -= instance.OnGun3;
+            @Gun3.performed -= instance.OnGun3;
+            @Gun3.canceled -= instance.OnGun3;
+            @Gun4.started -= instance.OnGun4;
+            @Gun4.performed -= instance.OnGun4;
+            @Gun4.canceled -= instance.OnGun4;
+            @Holster.started -= instance.OnHolster;
+            @Holster.performed -= instance.OnHolster;
+            @Holster.canceled -= instance.OnHolster;
             @SwitchWeapon.started -= instance.OnSwitchWeapon;
             @SwitchWeapon.performed -= instance.OnSwitchWeapon;
             @SwitchWeapon.canceled -= instance.OnSwitchWeapon;
@@ -1739,19 +1838,40 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
         /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
         void OnHeadlights(InputAction.CallbackContext context);
         /// <summary>
-        /// Method invoked when associated input action "Sidearm" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// Method invoked when associated input action "Gun1" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
         /// </summary>
         /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
         /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
         /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
-        void OnSidearm(InputAction.CallbackContext context);
+        void OnGun1(InputAction.CallbackContext context);
         /// <summary>
-        /// Method invoked when associated input action "LongGun" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// Method invoked when associated input action "Gun2" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
         /// </summary>
         /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
         /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
         /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
-        void OnLongGun(InputAction.CallbackContext context);
+        void OnGun2(InputAction.CallbackContext context);
+        /// <summary>
+        /// Method invoked when associated input action "Gun3" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// </summary>
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+        void OnGun3(InputAction.CallbackContext context);
+        /// <summary>
+        /// Method invoked when associated input action "Gun4" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// </summary>
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+        void OnGun4(InputAction.CallbackContext context);
+        /// <summary>
+        /// Method invoked when associated input action "Holster" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// </summary>
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+        void OnHolster(InputAction.CallbackContext context);
         /// <summary>
         /// Method invoked when associated input action "SwitchWeapon" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
         /// </summary>

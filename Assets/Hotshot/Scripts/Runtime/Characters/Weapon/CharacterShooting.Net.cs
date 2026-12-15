@@ -29,8 +29,8 @@ namespace Hotshot.Characters
         // ============================================================
 
         // ---- Server ----
-        private readonly ShotValidator[] _validators = new ShotValidator[CharacterLoadout.SlotCount];   // per slot
-        private readonly ushort[] _serverSerial = new ushort[CharacterLoadout.SlotCount];
+        private readonly ShotValidator[] _validators = new ShotValidator[CharacterLoadout.FamilyCount];   // per family
+        private readonly ushort[] _serverSerial = new ushort[CharacterLoadout.FamilyCount];
         private int _serverHand = CharacterLoadout.Holstered;
 
         // ============================================================
@@ -60,21 +60,22 @@ namespace Hotshot.Characters
         // ============================================================
 
         /// <summary>
-        /// SERVER: one validator per slot, rebuilt (with that gun's loaded rounds) whenever a different gun goes in
-        /// the slot. Putting a gun away mid-reload cancels its reload, as it does on the owner. A reload that has
-        /// run its time is finished here with rounds from the character's reserve.
+        /// SERVER: one validator per family, rebuilt (with the family's loaded rounds) whenever its Serial changes:
+        /// a new form, or a refill. Putting a family away mid-reload cancels its reload, as it does on the owner. A
+        /// reload that has run its time is finished here with rounds from the family's pool.
         /// </summary>
         private void ServerTrackGuns()
         {
-            for (int s = 0; s < CharacterLoadout.SlotCount; s++)
+            if (!_loadout.IsReady) return;
+            for (int f = 0; f < CharacterLoadout.FamilyCount; f++)
             {
-                GunItem gun = _loadout.Get(s);
-                if (gun.Serial == _serverSerial[s]) continue;
-                _serverSerial[s] = gun.Serial;
+                FamilyState family = _loadout.Family(f);
+                if (family.Serial == _serverSerial[f]) continue;
+                _serverSerial[f] = family.Serial;
 
-                WeaponDefinition def = _loadout.WeaponOf(gun);
-                _validators[s] = def != null
-                    ? new ShotValidator(def, gun.Loaded, originTolerance, hitTolerance, burstAllowance, Time.time)
+                WeaponDefinition def = _loadout.WeaponOf(f);
+                _validators[f] = def != null
+                    ? new ShotValidator(def, family.Loaded, originTolerance, hitTolerance, burstAllowance, Time.time)
                     : null;
             }
 
@@ -85,15 +86,12 @@ namespace Hotshot.Characters
                 _serverHand = hand;
             }
 
-            // A reload that has run its time takes its rounds from the reserve.
-            for (int s = 0; s < CharacterLoadout.SlotCount; s++)
+            // A reload that has run its time takes its rounds from the family's pool.
+            for (int f = 0; f < CharacterLoadout.FamilyCount; f++)
             {
-                ShotValidator validator = _validators[s];
+                ShotValidator validator = _validators[f];
                 if (validator == null || !validator.ReloadDue(Time.time)) continue;
-
-                WeaponDefinition def = _loadout.WeaponOf(_loadout.Get(s));
-                int taken = def != null ? _loadout.ServerTakeAmmo(def.calibre, validator.RoundsMissing) : 0;
-                validator.FinishReload(taken);
+                validator.FinishReload(_loadout.ServerTakeAmmo(f, validator.RoundsMissing));
             }
         }
 
@@ -230,7 +228,7 @@ namespace Hotshot.Characters
         /// Can be off by one if more shots are in flight; the next reload resyncs it.
         /// </summary>
         [Rpc(SendTo.Owner)]
-        private void SyncAmmoOwnerRpc(int slot, int serverAmmo) => _ammo[slot] = serverAmmo;
+        private void SyncAmmoOwnerRpc(int family, int serverAmmo) => _ammo[family] = serverAmmo;
 
         // ============================================================
         // HELPERS

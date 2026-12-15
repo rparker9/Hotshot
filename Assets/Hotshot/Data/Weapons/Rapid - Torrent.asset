@@ -1,0 +1,87 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9c68b9b789f43224eb6b1b9473aff7a6, type: 3}
+  m_Name: Rapid - Torrent
+  m_EditorClassIdentifier: Assembly-CSharp::WeaponDefinition
+  kind: 0
+  automatic: 1
+  fireInterval: 0.05
+  pelletsPerShot: 1
+  spreadDegrees: 4.5
+  recoilPitch: 1
+  recoilYaw: 0.8
+  magazineSize: 50
+  reloadTime: 2
+  drawTime: 0.1
+  damage: 9
+  range: 60
+  falloff:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 0.7
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  impactImpulse: 5
+  projectileSpeed: 60
+  gravityScale: 1
+  projectileRadius: 0.05
+  lifetime: 5
+  explosionRadius: 0
+  projectileVisual: {fileID: 0}
+  modelPrefab: {fileID: 6964559086925839187, guid: 4310edd7f411fbb4ea1a7ae3456ec742, type: 3}
+  hipPosition: {x: 0.11, y: -0.4, z: 0.5}
+  hipRotation: {x: 27.4, y: 0, z: 0}
+  adsSightPosition: {x: 0.03, y: -0.04, z: 0.5}
+  adsTime: 0.2
+  adsFovMultiplier: 0.60021
+  swayAmount: 0.05
+  swayMax: 5
+  swaySmoothing: 12
+  adsSteadiness: 0.4
+  kickUp: 3
+  kickSnappiness: 35
+  kickReturnSpeed: 12
+  holdType: 1
+  tracerPrefab: {fileID: 5009966377432985916, guid: 42adb1d07dd78c449ae89f60b74f15d5, type: 3}
+  muzzleFlashPrefab: {fileID: 100000, guid: 8eaaa4f553116f44b8459bc24201c514, type: 3}
+  impactPrefab: {fileID: 100006, guid: 9e95c7b2183a4f345aaf86846f8f1918, type: 3}
+  fireSound: {fileID: 11400000, guid: 2494068d89296204f8bc601838b1a67a, type: 2}
+  reloadSounds:
+  - at: 0.1
+    sound: {fileID: 11400000, guid: 052d60a1805ad104fb3a1a420dfa10ee, type: 2}
+  - at: 0.15
+    sound: {fileID: 11400000, guid: 50f18cb36e922924287c4b68e3423580, type: 2}
+  - at: 0.35
+    sound: {fileID: 11400000, guid: 8aa56e5bc565259489325895975ecd56, type: 2}
+  - at: 0.6
+    sound: {fileID: 11400000, guid: 2f63e18326e26214082728b03e2f048d, type: 2}
+  - at: 0.8
+    sound: {fileID: 11400000, guid: 51ac4c76783d1da4cbb7b64cac7c12a7, type: 2}
+  impactSound: {fileID: 11400000, guid: 556a2b977f57ac9478344e77ddcea235, type: 2}

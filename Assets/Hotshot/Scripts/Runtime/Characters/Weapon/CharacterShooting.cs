@@ -8,8 +8,8 @@ using Hotshot.Core;
 namespace Hotshot.Characters
 {
     /// <summary>
-    /// The character's gun in hand: whichever CharacterLoadout says (sidearm, long gun, or none). Lives on the character
-    /// root; its brain's intent comes in through CharacterControl.
+    /// The character's gun in hand: the mod gun family CharacterLoadout says is in hand (on its current form), or
+    /// none. Lives on the character root; its brain's intent comes in through CharacterControl.
     ///
     /// Owner:  trigger -> predicted ammo/cooldown -> trace or spawn locally (instant feedback) -> RPC to server.
     /// Server: checks sender and seat here, then ShotValidator checks origin, fire rate, ammo and hits
@@ -24,13 +24,14 @@ namespace Hotshot.Characters
     /// sights: the trigger does nothing from the hip.
     /// While seated, every cast ignores the vehicle you're in, since your eye is inside it.
     ///
-    /// Each carried gun keeps its own magazine: predicted per slot on the owner, and checked per slot on the
-    /// server (one ShotValidator per slot, rebuilt when a different gun goes in that slot). Switching guns
-    /// drops a reload in progress and puts one gun away before drawing the other.
+    /// Each family keeps its own magazine: predicted per family on the owner, and checked per family on the
+    /// server (one ShotValidator per family, rebuilt when the family's Serial changes: a new form, or a refill).
+    /// Switching families, or morphing the one in hand to another form, drops a reload in progress and puts the
+    /// old form away before drawing the new one.
     ///
-    /// Reloading takes rounds from the character's reserve of the gun's calibre (CharacterLoadout). The owner decides
-    /// how many when the reload starts (all it needs, or what's left); the server takes them from the reserve
-    /// when its own copy of the reload finishes.
+    /// Reloading takes rounds from the family's own pool (CharacterLoadout). The owner decides how many when the
+    /// reload starts (all it needs, or what's left); the server takes them from the pool when its own copy of the
+    /// reload finishes.
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(CharacterRoot), typeof(CharacterLoadout))]
@@ -66,8 +67,8 @@ namespace Hotshot.Characters
         private ICharacterView _camera;  // a person's: shots aim at what's under its crosshair (null for an NPC)
 
         // ---- Owner (predicted) ----
-        private readonly int[] _ammo = new int[CharacterLoadout.SlotCount];   // per slot
-        private readonly ushort[] _seenSerial = new ushort[CharacterLoadout.SlotCount];
+        private readonly int[] _ammo = new int[CharacterLoadout.FamilyCount];   // per family
+        private readonly ushort[] _seenSerial = new ushort[CharacterLoadout.FamilyCount];
         private int _seenHand = CharacterLoadout.Holstered;
         private ushort _seenHandSerial;
         private WeaponDefinition _seenWeapon;
@@ -100,11 +101,11 @@ namespace Hotshot.Characters
         public WeaponDefinition Weapon => _loadout.InHandWeapon;
         /// <summary>OWNER: rounds in the magazine of the gun in hand.</summary>
         public int Ammo => _loadout.InHand == CharacterLoadout.Holstered ? 0 : _ammo[_loadout.InHand];
-        /// <summary>OWNER: rounds in the magazine of the gun in this slot (WeaponDefinition.Slot), in hand or not.</summary>
-        public int AmmoIn(int slot) => slot >= 0 && slot < _ammo.Length ? _ammo[slot] : 0;
+        /// <summary>OWNER: rounds in the magazine of this family, in hand or not.</summary>
+        public int AmmoIn(int family) => family >= 0 && family < _ammo.Length ? _ammo[family] : 0;
 
-        /// <summary>Rounds carried for the gun in hand's calibre (not loaded). Synced from the server.</summary>
-        public int Reserve => Weapon != null ? _loadout.Reserve(Weapon.calibre) : 0;
+        /// <summary>Rounds in the pool of the family in hand (not loaded). Synced from the server.</summary>
+        public int Reserve => _loadout.InHand == CharacterLoadout.Holstered ? 0 : _loadout.Reserve(_loadout.InHand);
         public bool IsReloading => _reloadEndTime >= 0f;
 
         /// <summary>OWNER: still raising the gun to aim (blocks firing). Lasts the weapon's ADS Time.</summary>
@@ -157,7 +158,7 @@ namespace Hotshot.Characters
         {
             _player = GetComponent<CharacterRoot>();
             _loadout = GetComponent<CharacterLoadout>();
-            _loadout.ServerLoadedRounds = slot => _validators[slot] != null ? _validators[slot].Ammo : -1;
+            _loadout.ServerLoadedRounds = family => _validators[family] != null ? _validators[family].Ammo : -1;
             _riding = GetComponent<CharacterRiding>();
             _fx = GetComponent<CharacterWeaponFx>();
             if (_fx == null)
@@ -254,22 +255,24 @@ namespace Hotshot.Characters
         // ============================================================
 
         /// <summary>
-        /// OWNER: a different gun in a slot brings its own magazine. A different gun in hand drops the reload and
-        /// the aim, and if the old gun was out it's put away first; the new one is drawn once it's gone (from
-        /// holstered, Update's usual draw covers it). Each takes that gun's Draw Time.
+        /// OWNER: a family's new Serial (a new form, or a refill) brings its magazine count. A different family in
+        /// hand, or the one in hand morphing to another form, drops the reload and the aim, and if the old form was
+        /// out it's put away first; the new one is drawn once it's gone (from holstered, Update's usual draw covers
+        /// it). Each takes that form's Draw Time.
         /// </summary>
         private void TrackGuns()
         {
-            for (int s = 0; s < CharacterLoadout.SlotCount; s++)
+            if (!_loadout.IsReady) return;
+            for (int f = 0; f < CharacterLoadout.FamilyCount; f++)
             {
-                GunItem gun = _loadout.Get(s);
-                if (gun.Serial == _seenSerial[s]) continue;
-                _seenSerial[s] = gun.Serial;
-                _ammo[s] = gun.Loaded;
+                FamilyState family = _loadout.Family(f);
+                if (family.Serial == _seenSerial[f]) continue;
+                _seenSerial[f] = family.Serial;
+                _ammo[f] = family.Loaded;
             }
 
             int hand = _loadout.InHand;
-            ushort handSerial = hand == CharacterLoadout.Holstered ? (ushort)0 : _loadout.Get(hand).Serial;
+            ushort handSerial = hand == CharacterLoadout.Holstered ? (ushort)0 : _loadout.Family(hand).Serial;
             if (hand == _seenHand && handSerial == _seenHandSerial) return;
 
             WeaponDefinition before = _seenWeapon, now = Weapon;

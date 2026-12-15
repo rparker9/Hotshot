@@ -1,0 +1,85 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9c68b9b789f43224eb6b1b9473aff7a6, type: 3}
+  m_Name: Heavy - Mortar
+  m_EditorClassIdentifier: Assembly-CSharp::WeaponDefinition
+  kind: 1
+  automatic: 0
+  fireInterval: 1.6
+  pelletsPerShot: 1
+  spreadDegrees: 0.3
+  recoilPitch: 12
+  recoilYaw: 2
+  magazineSize: 2
+  reloadTime: 3.292
+  drawTime: 0.2
+  damage: 150
+  range: 150
+  falloff:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 0.85
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  impactImpulse: 20
+  projectileSpeed: 28
+  gravityScale: 1
+  projectileRadius: 0.1
+  lifetime: 5
+  explosionRadius: 6
+  projectileVisual: {fileID: 0}
+  modelPrefab: {fileID: -2096274912089651938, guid: 502ddd943ec7d564b8a897025c4e18a1, type: 3}
+  hipPosition: {x: 0.09, y: -0.43, z: 0.19}
+  hipRotation: {x: 12.1, y: -25, z: 0}
+  adsSightPosition: {x: 0, y: -0.04, z: 0.2}
+  adsTime: 0.2
+  adsFovMultiplier: 0.6
+  swayAmount: 0.05
+  swayMax: 5
+  swaySmoothing: 8
+  adsSteadiness: 0.25
+  kickUp: 10
+  kickSnappiness: 28
+  kickReturnSpeed: 8
+  holdType: 0
+  tracerPrefab: {fileID: 5009966377432985916, guid: 42adb1d07dd78c449ae89f60b74f15d5, type: 3}
+  muzzleFlashPrefab: {fileID: 100000, guid: 8eaaa4f553116f44b8459bc24201c514, type: 3}
+  impactPrefab: {fileID: 100006, guid: 9e95c7b2183a4f345aaf86846f8f1918, type: 3}
+  fireSound: {fileID: 11400000, guid: a9efd67e1f8998a4e96a7744a2687ab8, type: 2}
+  reloadSounds:
+  - at: 0.15
+    sound: {fileID: 11400000, guid: a4ec560863f5d39438dfa986c6e4be90, type: 2}
+  - at: 0.275
+    sound: {fileID: 11400000, guid: 3dc5ea5601381ef46a3ce1517809fe7f, type: 2}
+  - at: 0.45
+    sound: {fileID: 11400000, guid: 7e034770c44e1b64384b0cc5ea544f55, type: 2}
+  - at: 0.7
+    sound: {fileID: 11400000, guid: 9187c85ef5aa1cb4c86de0cba477b6cb, type: 2}
+  impactSound: {fileID: 11400000, guid: 556a2b977f57ac9478344e77ddcea235, type: 2}

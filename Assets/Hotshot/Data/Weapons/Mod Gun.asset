@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2b2ed23e722f4165836b39cc4f54f7ed, type: 3}
+  m_Name: Mod Gun
+  m_EditorClassIdentifier: Hotshot.Combat::Hotshot.Combat.ModGun
+  families:
+  - name: Scatter
+    maxCarried: 36
+    startCarried: 24
+    forms:
+    - {fileID: 11400000, guid: 2c966ea243d249839a0b5ab82c6c90e4, type: 2}
+    - {fileID: 11400000, guid: e1fa91e6e2b64385a389ade47fd15a5e, type: 2}
+  - name: Precise
+    maxCarried: 40
+    startCarried: 24
+    forms:
+    - {fileID: 11400000, guid: 69d49c25c270d4b4dbb985a9932cbb44, type: 2}
+    - {fileID: 11400000, guid: 762a600bb5e74eb79aa18265289f9627, type: 2}
+  - name: Rapid
+    maxCarried: 240
+    startCarried: 150
+    forms:
+    - {fileID: 11400000, guid: 7e32111b75fb09745badc886cc7791fb, type: 2}
+    - {fileID: 11400000, guid: 27c25e1352db4ed9a84b345b5b493e71, type: 2}
+  - name: Heavy
+    maxCarried: 12
+    startCarried: 6
+    forms:
+    - {fileID: 11400000, guid: c861b4b7da2b4a94b64edf6180ca826d, type: 2}
+    - {fileID: 11400000, guid: b0529a526d104cf4bb7653b673d1a074, type: 2}

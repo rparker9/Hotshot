@@ -20,9 +20,9 @@ namespace Hotshot.Player
         public bool Aim;          // held (right mouse). Free look when driving
         public bool Reload;       // pressed this frame
         public bool Headlights;   // pressed this frame (H). Headlights on/off when driving
-        public bool Sidearm;      // pressed this frame (1). Sidearm in hand, or holster it
-        public bool LongGun;      // pressed this frame (2). Long gun in hand, or holster it
-        public bool SwitchWeapon; // scrolled this frame. Swap to the other carried gun
+        public int Family;        // pressed this frame (1-4): that family in hand, or its next form; 0 = none
+        public bool Holster;      // pressed this frame (X). Put the gun away
+        public bool SwitchWeapon; // scrolled this frame. The next family
 
         public static PlayerInputFrame Read(PlayerControls.GameplayActions g) => new()
         {
@@ -37,8 +37,8 @@ namespace Hotshot.Player
             Aim = g.Aim.IsPressed(),
             Reload = g.Reload.triggered,
             Headlights = g.Headlights.triggered,
-            Sidearm = g.Sidearm.triggered,
-            LongGun = g.LongGun.triggered,
+            Family = g.Gun1.triggered ? 1 : g.Gun2.triggered ? 2 : g.Gun3.triggered ? 3 : g.Gun4.triggered ? 4 : 0,
+            Holster = g.Holster.triggered,
             SwitchWeapon = Mathf.Abs(g.SwitchWeapon.ReadValue<float>()) > 0.01f,
         };
     }

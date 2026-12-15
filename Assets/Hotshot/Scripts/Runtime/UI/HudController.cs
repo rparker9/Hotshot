@@ -165,7 +165,8 @@ namespace Hotshot.UI
             ammoText.gameObject.SetActive(show);
             if (!show) return;
 
-            ammoText.text = _weapon.IsReloading ? "Reloading..." : $"{_weapon.Ammo} / {_weapon.Reserve}";
+            string rounds = _weapon.IsReloading ? "Reloading..." : $"{_weapon.Ammo} / {_weapon.Reserve}";
+            ammoText.text = $"{_weapon.Weapon.name}   {rounds}";
         }
 
         // ============================================================
