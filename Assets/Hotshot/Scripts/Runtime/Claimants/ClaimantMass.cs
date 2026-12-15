@@ -114,6 +114,9 @@ namespace Hotshot.Claimants
         private ClaimantTentacle[] _tentacles = new ClaimantTentacle[0];
         private bool _built;
 
+        // Visuals only -- 
+        private Quaternion _roll = Quaternion.identity;   // dead: how far the drawn body has rolled
+
         // What it wants: a point on something, and the vehicle it's on (its holds on that steady it).
         private Transform _goalOn;
         private Vector3 _goalLocal;
@@ -212,12 +215,23 @@ namespace Hotshot.Claimants
         /// <summary>What this tentacle is for: with no mind, every one holds on.</summary>
         private JobKind JobOf(int tentacle) => _motor != null ? _motor.Jobs[tentacle].Kind : JobKind.Hold;
 
-        /// <summary>SERVER: dead. Every tentacle lets go, for good.</summary>
+        /// <summary>SERVER: dead. Every tentacle lets go, for good, and the body drags to a stop.</summary>
         public void ServerDie()
         {
             if (!RequireServer()) return;
             _dead = true;
             foreach (ClaimantTentacle tentacle in _tentacles) tentacle.LetGo(float.MaxValue);
+
+            // Alive it glides (low friction suits the rope pulls); dead it's a heavy lump that skids to a stop.
+            _shape.sharedMaterial = new PhysicsMaterial("Claimant (dead)")
+            {
+                dynamicFriction = 1f,
+                staticFriction = 1f,
+                bounciness = 0f,
+                frictionCombine = PhysicsMaterialCombine.Maximum,
+                bounceCombine = PhysicsMaterialCombine.Minimum,
+            };
+            _rb.linearDamping = 0.5f;
         }
 
         public override void OnDestroy()
@@ -237,10 +251,14 @@ namespace Hotshot.Claimants
 
         private void FixedUpdate()
         {
-            if (!_built || !IsServer) return;   // the others play it back (ClaimantMass.Net.cs)
+            // SERVER: the server simulates it; the others play it back (ClaimantMass.Net.cs)
+            if (!_built || !IsServer) 
+                return;
+
             float dt = Time.fixedDeltaTime;
             Think(dt);
-            if (!_dead) Pull(dt);
+            if (!_dead) 
+                Pull(dt);
             SendHolds();
         }
 

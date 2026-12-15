@@ -256,6 +256,17 @@ namespace Hotshot.Characters
         /// </summary>
         private void FollowBody() => transform.position = GroundUnder(IsServer ? PhysPelvis.position : pelvis.position);
 
+        /// <summary>
+        /// OWNER client, every frame while down: the root to the ground under the pose just shown. The pelvis is a
+        /// child of the root, so it's put back where the pose put it.
+        /// </summary>
+        private void KeepRootUnderShownBody()
+        {
+            pelvis.GetPositionAndRotation(out Vector3 pos, out Quaternion rot);
+            FollowBody();
+            pelvis.SetPositionAndRotation(pos, rot);
+        }
+
         // ============================================================
         // EVERY FRAME (CharacterRoot calls this, in its frame order)
         // ============================================================
@@ -277,6 +288,7 @@ namespace Hotshot.Characters
                     else
                     {
                         RemoteFollowPose(Time.deltaTime);
+                        if (IsOwner) KeepRootUnderShownBody();   // now, not next physics step: the pose may have just jumped
                     }
 
                     if (_player.IsLocal && _player.View != null)

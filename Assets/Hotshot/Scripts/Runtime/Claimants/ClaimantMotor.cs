@@ -75,7 +75,10 @@ namespace Hotshot.Claimants
         public ClaimantJobs Jobs { get; private set; }
         /// <summary>The person it's after, or null. The server decides (ClaimantMind).</summary>
         public CharacterRoot Prey { get; private set; }
-        /// <summary>The fastest it can go right now. The server decides (ClaimantMind).</summary>
+        
+        /// <summary>
+        /// The fastest it can go right now. The server decides (ClaimantMind).
+        /// </summary>
         public float Speed { get; private set; }
 
         public LayerMask GroundLayers => Profile.movement.groundLayers;
@@ -167,7 +170,9 @@ namespace Hotshot.Claimants
 
         private void Update()
         {
-            if (!IsSpawned || !_ready) return;
+            if (!IsSpawned || !_ready) 
+                return;
+
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
             if (dt <= 0f) return;
 

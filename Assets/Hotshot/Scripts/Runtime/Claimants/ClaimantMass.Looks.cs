@@ -57,6 +57,16 @@ namespace Hotshot.Claimants
             _lastKnot = knot;
             _lastKnotVelocity = velocity;
 
+            bool dead = _dead || (_motor != null && _motor.Situation == ClaimantSituation.Dead);
+            if (dead)
+            {
+                // Rolls along the way it's going, as far as it travelled: it stops rolling when it stops sliding.
+                Vector3 flat = Flat(velocity);
+                float speed = flat.magnitude;
+                if (speed > 0.01f)
+                    _roll = Quaternion.AngleAxis(speed / Radius * Mathf.Rad2Deg * dt, Vector3.Cross(Vector3.up, flat / speed)) * _roll;
+            }
+
             // Each lump on its own spring.
             float stiffness = Mathf.Lerp(240f, 50f, looseness), damping = Mathf.Lerp(14f, 7f, looseness);
             for (int i = 0; i < _lumps.Length; i++)
@@ -64,13 +74,12 @@ namespace Hotshot.Claimants
                 Vector3 shove = -_lumpOffset[i] * stiffness - _lumpVelocity[i] * damping - push * ((0.5f + Lumps[i].w) * looseness * 0.5f);
                 _lumpVelocity[i] += shove * dt;
                 _lumpOffset[i] = Vector3.ClampMagnitude(_lumpOffset[i] + _lumpVelocity[i] * dt, Radius * 0.5f);
-                _lumps[i].localPosition = (Vector3)Lumps[i] * Radius + _lumpOffset[i];
+                _lumps[i].localPosition = _roll * ((Vector3)Lumps[i] * Radius) + _lumpOffset[i];
             }
 
             _hitbox?.Span(knot + Vector3.left * (Radius * 0.3f), knot + Vector3.right * (Radius * 0.3f));
 
             float now = Time.time;
-            bool dead = _dead || (_motor != null && _motor.Situation == ClaimantSituation.Dead);
             for (int i = 0; i < _tentacles.Length; i++)
             {
                 ClaimantTentacle tentacle = _tentacles[i];
