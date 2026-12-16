@@ -604,11 +604,6 @@ MonoBehaviour:
   maxChestPitch: 40
   squareChest: 1
   maxChestYaw: 60
-  upperBodyLayer: Upper Body
-  weaponTypeParam: WeaponType
-  isAimingParam: IsAiming
-  isReloadingParam: IsReloading
-  reloadProgressParam: ReloadProgress
 --- !u!114 &6231915079640232089
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -788,7 +783,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Hotshot.Player::Hotshot.Player.PlayerRagdoll
   ShowTopMostFoldoutHeaderGroup: 1
-  debugKnockdownKey: 97
   debugLaunchSpeed: 5
   debugLift: 3
   poseDelay: 0.1

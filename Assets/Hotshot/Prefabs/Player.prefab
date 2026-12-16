@@ -157,6 +157,10 @@ PrefabInstance:
       propertyPath: GlobalObjectIdHash
       value: 1578878903
       objectReference: {fileID: 0}
+    - target: {fileID: 6231915079640232089, guid: 4119e415e0b09b243903ae4a90ab7804, type: 3}
+      propertyPath: hitMask.m_Bits
+      value: 961
+      objectReference: {fileID: 0}
     - target: {fileID: 7066926710435745881, guid: 4119e415e0b09b243903ae4a90ab7804, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0

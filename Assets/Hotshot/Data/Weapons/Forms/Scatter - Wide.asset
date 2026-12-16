@@ -21,7 +21,7 @@ MonoBehaviour:
   recoilPitch: 8
   recoilYaw: 2
   drawTime: 0.2
-  damage: 9
+  damage: 18
   range: 20
   falloff:
     serializedVersion: 2
@@ -53,6 +53,8 @@ MonoBehaviour:
   projectileRadius: 0.05
   lifetime: 5
   explosionRadius: 0
+  blastLaunchSpeed: 0
+  blastLift: 4
   projectileVisual: {fileID: 0}
   modelPrefab: {fileID: -2096274912089651938, guid: 502ddd943ec7d564b8a897025c4e18a1, type: 3}
   hipPosition: {x: 0.18, y: -0.31, z: 0.15}
