@@ -69,5 +69,5 @@ MonoBehaviour:
   tracerPrefab: {fileID: 5009966377432985916, guid: 42adb1d07dd78c449ae89f60b74f15d5, type: 3}
   muzzleFlashPrefab: {fileID: 100000, guid: 8eaaa4f553116f44b8459bc24201c514, type: 3}
   impactPrefab: {fileID: 100006, guid: 9e95c7b2183a4f345aaf86846f8f1918, type: 3}
-  fireSound: {fileID: 11400000, guid: a9efd67e1f8998a4e96a7744a2687ab8, type: 2}
+  fireSound: {fileID: 11400000, guid: ca446fb77b6e88041b04576f7099be1a, type: 2}
   impactSound: {fileID: 11400000, guid: 556a2b977f57ac9478344e77ddcea235, type: 2}
