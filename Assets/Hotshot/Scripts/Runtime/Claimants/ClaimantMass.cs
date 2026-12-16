@@ -237,6 +237,7 @@ namespace Hotshot.Claimants
         public override void OnDestroy()
         {
             foreach (ClaimantTentacle tentacle in _tentacles) tentacle.Destroy();
+            _blob?.Destroy();
             if (_bodyMaterial != null) Destroy(_bodyMaterial);
             base.OnDestroy();
         }

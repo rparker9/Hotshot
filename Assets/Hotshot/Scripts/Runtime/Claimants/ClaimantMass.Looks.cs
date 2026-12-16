@@ -3,7 +3,8 @@ using UnityEngine;
 namespace Hotshot.Claimants
 {
     /// <summary>
-    /// Looks: the knot is a few lumps, each on its own spring so it squashes and trails; each tentacle is a soft chain
+    /// Looks: the knot is a few lumps, each on its own spring so it squashes and trails, drawn as one fleshy surface
+    /// that swells into every tentacle (ClaimantBlob); each tentacle is a soft chain
     /// (ClaimantTentacle). A reaching tentacle cocks back toward the knot, then strikes at its hold in an arc off the
     /// surface. Drawn from the interpolated knot every frame.
     /// </summary>
@@ -17,7 +18,17 @@ namespace Hotshot.Claimants
         };
 
         private Transform _looks;
-        private Transform[] _lumps;
+        private ClaimantBlob _blob;
+        private Vector3[] _lumpCenter;   // each lump's centre now, in the Looks space (the knot's centre, world axes)
+        private float[] _lumpRadius;
+        private Vector3[] _bulgeDirection;
+        private float[] _bulgeAmount, _bulgeCos;
+
+        // The body surface (ClaimantBlob), as shares of the knot's radius.
+        private const float BlobSmoothing = 0.12f;   // how soft the creases between lumps are
+        private const float BulgeBase = 0.8f;        // where the tentacle bulges start (inside the lumps)
+        private const float BulgeLength = 0.5f;      // how far a fully grown tentacle's bulge stands out past that
+        private const float BulgeWidth = 1.8f;       // a bulge's half-width at the surface, in tentacle widths
         private Vector3[] _lumpOffset, _lumpVelocity;
         private Vector3 _lastKnot, _lastKnotVelocity;
 
@@ -83,21 +94,14 @@ namespace Hotshot.Claimants
             _looks = new GameObject("Looks").transform;
             _looks.SetParent(transform, false);
 
-            _lumps = new Transform[Lumps.Length];
             _lumpOffset = new Vector3[Lumps.Length];
             _lumpVelocity = new Vector3[Lumps.Length];
-            for (int i = 0; i < Lumps.Length; i++)
-            {
-                GameObject lump = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                lump.name = $"Lump {i + 1}";
-                Collider c = lump.GetComponent<Collider>();
-                c.enabled = false;
-                Destroy(c);
-                if (_bodyMaterial != null) lump.GetComponent<MeshRenderer>().sharedMaterial = _bodyMaterial;
-                lump.transform.SetParent(_looks, false);
-                lump.transform.localScale = Vector3.one * (Lumps[i].w * Radius * 2f);
-                _lumps[i] = lump.transform;
-            }
+            _lumpCenter = new Vector3[Lumps.Length];
+            _lumpRadius = new float[Lumps.Length];
+            _bulgeDirection = new Vector3[count];
+            _bulgeAmount = new float[count];
+            _bulgeCos = new float[count];
+            _blob = new ClaimantBlob(_looks, _bodyMaterial);
             _lastKnot = transform.position;
         }
 
@@ -127,12 +131,13 @@ namespace Hotshot.Claimants
 
             // Each lump on its own spring.
             float stiffness = Mathf.Lerp(240f, 50f, looseness), damping = Mathf.Lerp(14f, 7f, looseness);
-            for (int i = 0; i < _lumps.Length; i++)
+            for (int i = 0; i < Lumps.Length; i++)
             {
                 Vector3 shove = -_lumpOffset[i] * stiffness - _lumpVelocity[i] * damping - push * ((0.5f + Lumps[i].w) * looseness * 0.5f);
                 _lumpVelocity[i] += shove * dt;
                 _lumpOffset[i] = Vector3.ClampMagnitude(_lumpOffset[i] + _lumpVelocity[i] * dt, Radius * 0.5f);
-                _lumps[i].localPosition = _roll * ((Vector3)Lumps[i] * Radius) + _lumpOffset[i];
+                _lumpCenter[i] = _roll * ((Vector3)Lumps[i] * Radius) + _lumpOffset[i];
+                _lumpRadius[i] = Lumps[i].w * Radius;
             }
 
             _hitbox?.Span(knot + Vector3.left * (Radius * 0.3f), knot + Vector3.right * (Radius * 0.3f));
@@ -176,6 +181,29 @@ namespace Hotshot.Claimants
                 tentacle.Draw(root, tip, velocity, dt, dead, dead ? GroundMask : 0);
                 SpanParts(i, tentacle);
             }
+
+            ShapeBody();
+        }
+
+        /// <summary>
+        /// The body surface: the lumps as they are now, and a bulge toward every tentacle that's there (none for one
+        /// that's cut off or not grown), turning with the dead body's roll like the tentacle roots do.
+        /// </summary>
+        private void ShapeBody()
+        {
+            if (_blob == null) return;
+            float radius = Radius;
+            for (int i = 0; i < _tentacles.Length; i++)
+            {
+                ClaimantTentacle tentacle = _tentacles[i];
+                bool there = JobOf(i) != JobKind.Severed && !_severed[i];
+                _bulgeDirection[i] = _roll * tentacle.Root;
+                _bulgeAmount[i] = there ? BulgeLength * radius * _grown[i] : 0f;
+                float halfAngle = Mathf.Clamp(Mathf.Atan2(tentacle.Width * BulgeWidth, radius), 0.15f, 0.7f);
+                _bulgeCos[i] = Mathf.Cos(halfAngle);
+            }
+            _blob.Shape(_lumpCenter, _lumpRadius, Lumps.Length, _bulgeDirection, _bulgeAmount, _bulgeCos, _tentacles.Length,
+                        BulgeBase * radius, BlobSmoothing * radius);
         }
 
         /// <summary>The tentacle's hitboxes along its chain, as drawn.</summary>

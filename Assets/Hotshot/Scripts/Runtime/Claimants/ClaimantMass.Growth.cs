@@ -53,7 +53,6 @@ namespace Hotshot.Claimants
             if (_shape != null && !Mathf.Approximately(_shape.radius, radius)) _shape.radius = radius;
             if (_rb != null && IsServer) _rb.mass = mass * Scale * Scale * Scale;
             if (_hitbox != null) _hitbox.Radius = radius * 1.3f;
-            for (int i = 0; i < _lumps.Length; i++) _lumps[i].localScale = Vector3.one * (Lumps[i].w * radius * 2f);
 
             float step = dt / growth.tentacleRegrowTime;
             for (int i = 0; i < _tentacles.Length; i++)
