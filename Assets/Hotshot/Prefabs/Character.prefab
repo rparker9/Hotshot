@@ -395,7 +395,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 2542771192
+  GlobalObjectIdHash: 3158538400
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -605,6 +605,7 @@ MonoBehaviour:
   maxChestPitch: 40
   squareChest: 1
   maxChestYaw: 60
+  bladeAngle: 25
 --- !u!114 &6231915079640232089
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -660,6 +661,7 @@ MonoBehaviour:
   elbowHint: {x: 0.35, y: -0.6, z: -0.2}
   maxShoulderAngle: 20
   reachTolerance: 0.01
+  gripLayer: Hands
   handSocket: {fileID: 4242657956937025821}
   lowReadyPosition: {x: 0.02, y: -0.22, z: -0.1}
   lowReadyRotation: {x: 55, y: -15, z: 20}

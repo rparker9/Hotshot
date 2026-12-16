@@ -35,6 +35,10 @@ namespace Hotshot.Characters
         [Tooltip("Most the chest is turned to square it, so a sharp twist never wrings the spine")]
         [Unit("°")] [SerializeField, Range(0f, 90f)] private float maxChestYaw = 60f;
 
+        [Tooltip("While armed, how far the chest turns past square, left shoulder forward (a shooter's bladed stance), " +
+         "so the left hand reaches the underside of the gun. 0 = square to the aim.")]
+        [Unit("°")][SerializeField, Range(0f, 60f)] private float bladeAngle = 25f;
+
         private CharacterWeaponPose _pose;
         private CharacterSightline _sightline;
         private CharacterRoot _player;
@@ -102,11 +106,11 @@ namespace Hotshot.Characters
             }
         }
 
-        /// <summary>Turn the chest back to face the aim (not while seated: the seat sets the body).</summary>
+        /// <summary>Turn the chest to face the aim, bladed by Blade Angle (not while seated: the seat sets the body).</summary>
         private void SquareChest(float weight)
         {
             if (!squareChest || (_player != null && _player.IsSeated)) return;
-            float yaw = Mathf.Clamp(ChestTwist, -maxChestYaw, maxChestYaw) * weight;
+            float yaw = Mathf.Clamp(ChestTwist + bladeAngle, -maxChestYaw, maxChestYaw) * weight;
             TurnSpine(Quaternion.AngleAxis(yaw, Vector3.up));
         }
 

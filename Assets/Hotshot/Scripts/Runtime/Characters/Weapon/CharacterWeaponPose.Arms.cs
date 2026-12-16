@@ -26,6 +26,12 @@ namespace Hotshot.Characters
         [Tooltip("A hand further than this from its target counts as out of reach (warning + red gizmo line)")]
         [Unit("m")] [SerializeField, Min(0.001f)] private float reachTolerance = 0.01f;
 
+        [Tooltip("Animator layer (fingers-only mask, Override) whose pose curls the fingers around the gun. " +
+         "Code sets its weight from how far the gun is out.")]
+        [SerializeField] private string gripLayer = "Hands";
+
+        private int _gripLayer = -1;
+
         private sealed class Arm
         {
             public Transform Shoulder, Upper, Lower, Hand;
@@ -66,6 +72,11 @@ namespace Hotshot.Characters
             }
             if (_right.Shoulder == null || _left.Shoulder == null)
                 Debug.LogWarning($"[CharacterWeaponPose] {name}: the humanoid has no Shoulder bones, so no shoulder assist.", this);
+
+            // The Animator layer that curls the fingers around the gun (Override, fingers-only mask). Code sets its weight from how far the gun is out.
+            _gripLayer = animator.GetLayerIndex(gripLayer);
+            if (_gripLayer < 0)
+                Debug.LogError($"[CharacterWeaponPose] {name}: the Animator has no '{gripLayer}' layer, so hands stay open on the gun.", this);
 
             ArmsReady = true;
         }
@@ -128,6 +139,12 @@ namespace Hotshot.Characters
         {
             if (Time.frameCount - arm.MissFrame <= 1 && arm.Miss > reachTolerance)
                 Gizmos.DrawLine(arm.Hand.position, arm.Target);
+        }
+
+        /// <summary>Curls the fingers (the grip layer) as far as the gun is out. Applies from the next animation update.</summary>
+        private void ApplyGrip()
+        {
+            if (_gripLayer >= 0) animator.SetLayerWeight(_gripLayer, Mathf.SmoothStep(0f, 1f, _out));
         }
     }
 }

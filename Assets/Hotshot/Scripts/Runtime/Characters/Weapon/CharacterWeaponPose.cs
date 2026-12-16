@@ -207,6 +207,10 @@ namespace Hotshot.Characters
             bool holding = model != null && def != null && _out > 0f;
             _blend = Mathf.MoveTowards(_blend, holding ? 1f : 0f, dt / poseBlendTime);
 
+            // Curl the fingers (the grip layer) as far as the gun is out. Applies from the next animation update.
+            ApplyGrip();
+
+
             if (model == null || def == null || _blend <= 0f || !_sightline.IsReady)
             {
                 // Back on the socket exactly, for the clips (the pose moves it off).
