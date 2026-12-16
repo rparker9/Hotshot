@@ -52,6 +52,7 @@ namespace Hotshot.Combat
         private readonly Collider[] _overlap = new Collider[64];
         private readonly HashSet<Health> _damaged = new();
         private readonly HashSet<Rigidbody> _pushed = new();
+        private readonly HashSet<IBlastReceiver> _thrown = new();
 
         public void Spawn(WeaponDefinition def, Vector3 origin, Vector3 direction, int mask,
                           Transform ignoreShooter, Transform ignoreVehicle, ulong attackerClientId, bool authoritative,
@@ -163,25 +164,37 @@ namespace Hotshot.Combat
                 return;
             }
 
-            // Explosion: each Health is damaged once, by its closest hitbox. No multipliers.
+            // Explosion: each Health is damaged once, by its closest hitbox. No multipliers. Each character or
+            // creature (IBlastReceiver beside its Health) is thrown once, whether or not it takes damage, so a
+            // blast knocks players over even without friendly fire.
             float radius = p.Def.explosionRadius;
             int count = Physics.OverlapSphereNonAlloc(hit.point, radius, _overlap, p.Mask, QueryTriggerInteraction.Ignore);
             _damaged.Clear();
             _pushed.Clear();
+            _thrown.Clear();
 
             for (int i = 0; i < count; i++)
             {
-                // Shove each physics object once (skips kinematic bodies, like ImpactPhysics.Push).
+                // Shove each physics object once (skips kinematic bodies, like ImpactPhysics.Push). Bodies that
+                // belong to a blast receiver are thrown by it instead.
                 Rigidbody rb = _overlap[i].attachedRigidbody;
-                if (rb != null && !rb.isKinematic && p.Def.impactImpulse > 0f && _pushed.Add(rb))
+                if (rb != null && !rb.isKinematic && p.Def.impactImpulse > 0f && _pushed.Add(rb) &&
+                    rb.GetComponentInParent<IBlastReceiver>() == null)
                     rb.AddExplosionForce(p.Def.impactImpulse, hit.point, radius, 0.3f, ForceMode.Impulse);
 
                 if (!_overlap[i].TryGetComponent(out Hitbox hitbox) || hitbox.Owner == null) continue;
                 Health health = hitbox.Owner;
-                if (!health.DamagedByPlayers || !_damaged.Add(health)) continue;
-
                 float distance = Vector3.Distance(hit.point, _overlap[i].ClosestPoint(hit.point));
                 float scale = 1f - Mathf.Clamp01(distance / radius);
+
+                if (p.Def.blastLaunchSpeed > 0f && health.TryGetComponent(out IBlastReceiver receiver) && _thrown.Add(receiver))
+                {
+                    Vector3 away = Vector3.ProjectOnPlane(health.transform.position - hit.point, Vector3.up);
+                    away = away.sqrMagnitude > 1e-4f ? away.normalized : Vector3.zero;   // right on top: straight up
+                    receiver.ServerBlast(hit.point, (away * p.Def.blastLaunchSpeed + Vector3.up * p.Def.blastLift) * scale);
+                }
+
+                if (!health.DamagedByPlayers || !_damaged.Add(health)) continue;
                 health.ServerApplyDamage(new DamageInfo
                 {
                     Amount = p.Def.damage * scale,

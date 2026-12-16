@@ -27,7 +27,7 @@ namespace Hotshot.Claimants
     /// </summary>
     [DefaultExecutionOrder(-10)]   // Awake: its hitbox has to be there before Health looks for it
     [DisallowMultipleComponent]
-    public sealed partial class ClaimantMass : NetBehaviour
+    public sealed partial class ClaimantMass : NetBehaviour, Hotshot.Combat.IBlastReceiver
     {
         private const string PhysicsLayer = "Ragdoll";
 
@@ -247,6 +247,17 @@ namespace Hotshot.Claimants
             foreach (ClaimantTentacle tentacle in _tentacles) tentacle.LetGo(0.5f);
             _rb.linearVelocity += push;
             Stuck = 0f;
+        }
+
+        /// <summary>
+        /// SERVER (IBlastReceiver): caught in an explosion. Alive: every hold torn off and thrown (ServerShakeOff); it
+        /// has to come back. Dead: the body is just thrown.
+        /// </summary>
+        public void ServerBlast(Vector3 center, Vector3 launch)
+        {
+            if (!_built || !IsServer) return;
+            if (_dead) _rb.linearVelocity += launch;
+            else ServerShakeOff(launch);
         }
 
         private void FixedUpdate()

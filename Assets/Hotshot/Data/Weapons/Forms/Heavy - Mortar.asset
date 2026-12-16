@@ -53,6 +53,8 @@ MonoBehaviour:
   projectileRadius: 0.1
   lifetime: 5
   explosionRadius: 6
+  blastLaunchSpeed: 16
+  blastLift: 6
   projectileVisual: {fileID: 4515641805778659328, guid: 323f1839fcd32ca49bf3edd59a157f4b, type: 3}
   modelPrefab: {fileID: -2096274912089651938, guid: 502ddd943ec7d564b8a897025c4e18a1, type: 3}
   hipPosition: {x: 0.18, y: -0.31, z: 0.15}

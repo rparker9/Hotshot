@@ -60,6 +60,12 @@ namespace Hotshot.Combat
         [Unit("s")][Min(0.1f)] public float lifetime = 5f;
         [Tooltip("> 0 makes impacts explode, with damage falling off linearly to the edge")]
         [Unit("m")][Min(0f)] public float explosionRadius = 0f;
+        [Tooltip("Explosions: how fast characters and creatures are thrown away from the centre (m/s), falling to 0 " +
+                 "at the edge. Knocks characters down as ragdolls and tears claimants loose. 0 = nobody is thrown. " +
+                 "Physics props are shoved by Impact Impulse instead.")]
+        [Unit("m/s")][Min(0f)] public float blastLaunchSpeed = 0f;
+        [Tooltip("Explosions: extra upward speed at the centre (m/s), falling off the same way, so the thrown fly up and out.")]
+        [Unit("m/s")][Min(0f)] public float blastLift = 4f;
         public GameObject projectileVisual;
 
         [Header("View: Model")]
