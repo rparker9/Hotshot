@@ -812,6 +812,26 @@ MonoBehaviour:
   blendTime: 0.3
   orbitDistance: 4
   orbitHeight: 0.6
+--- !u!114 &2890948589390795441
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 754087115129105432}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 509cb708f52b48d5a9535774a997dbf7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.Characters::Hotshot.Characters.CharacterHitReaction
+  hitFx: {fileID: 11400000, guid: aad47813331643059301f4f37099d10e, type: 2}
+  kick: 260
+  twist: 3
+  maxStrength: 3
+  maxAngle: 20
+  stiffness: 170
+  damping: 15
+  localPlayerScale: 0.3
 --- !u!1 &790930942084468401
 GameObject:
   m_ObjectHideFlags: 0
@@ -4505,23 +4525,3 @@ Transform:
   - {fileID: 554530283410247793}
   m_Father: {fileID: 2840476504435090142}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &2890948589390795441
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 754087115129105432}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 509cb708f52b48d5a9535774a997dbf7, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Hotshot.Characters::Hotshot.Characters.CharacterHitReaction
-  hitFx: {fileID: 11400000, guid: aad47813331643059301f4f37099d10e, type: 2}
-  kick: 260
-  twist: 3
-  maxStrength: 3
-  maxAngle: 20
-  stiffness: 170
-  damping: 15
-  localPlayerScale: 0.3
