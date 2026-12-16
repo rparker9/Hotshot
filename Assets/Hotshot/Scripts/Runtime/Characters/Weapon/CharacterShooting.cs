@@ -20,8 +20,9 @@ namespace Hotshot.Characters
     /// the shooter says what it hit and the server checks the claim is plausible (near the hitbox,
     /// no wall in the way). It trusts clients more than a competitive shooter would, which is fine for co-op.
     ///
-    /// Shooting is on foot only for now (CharacterMode.CanShoot: seated, the gun is put away), and only aimed down
-    /// sights: the trigger does nothing from the hip.
+    /// Shooting is on foot only for now (CharacterMode.CanShoot: seated, the gun is put away). It fires from the
+    /// hip or aimed down sights; from the hip the spread is wider (the form's Hip Spread Multiplier), and while
+    /// the gun is still coming up to aim it doesn't fire at all.
     /// While seated, every cast ignores the vehicle you're in, since your eye is inside it.
     ///
     /// No magazines and no reloading: each shot takes one round from the family's pool (CharacterLoadout). The
@@ -173,8 +174,8 @@ namespace Hotshot.Characters
                 return;
             }
 
-            // Only fires aimed down sights, once the gun is up (never from the hip).
-            if (!IsAiming || IsRaisingToAim || _semiAutoLatched || IsDrawing || Time.time < _nextFireTime)
+            // From the hip or aimed down sights, but not mid-raise (the gun is moving between the two).
+            if (!armed || IsRaisingToAim || _semiAutoLatched || IsDrawing || Time.time < _nextFireTime)
                 return;
 
             if (AmmoIn(hand) <= 0)
@@ -317,8 +318,9 @@ namespace Hotshot.Characters
 
         private Vector3 ApplySpread(Vector3 direction)
         {
-            if (Weapon.spreadDegrees <= 0f) return direction;
-            Vector2 r = Random.insideUnitCircle * Mathf.Tan(Weapon.spreadDegrees * Mathf.Deg2Rad);
+            float spread = Weapon.spreadDegrees * (IsAiming ? 1f : Weapon.hipSpreadMultiplier);
+            if (spread <= 0f) return direction;
+            Vector2 r = Random.insideUnitCircle * Mathf.Tan(Mathf.Min(spread, 60f) * Mathf.Deg2Rad);
             return (Quaternion.LookRotation(direction) * new Vector3(r.x, r.y, 1f)).normalized;
         }
 

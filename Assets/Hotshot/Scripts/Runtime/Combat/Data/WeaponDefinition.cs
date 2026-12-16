@@ -25,8 +25,10 @@ namespace Hotshot.Combat
         [Unit("s")][Min(0.01f)] public float fireInterval = 0.25f;
         [Tooltip("Rays or projectiles per trigger pull (shotgun > 1)")]
         [Min(1)] public int pelletsPerShot = 1;
-        [Tooltip("Half-angle of the spread cone")]
+        [Tooltip("Half-angle of the spread cone, aimed down sights")]
         [Unit("°")][Min(0f)] public float spreadDegrees = 0.5f;
+        [Tooltip("Spread when firing from the hip, as a multiple of Spread Degrees (a shotgun may want less, a rifle more)")]
+        [Min(1f)] public float hipSpreadMultiplier = 2.5f;
 
         [Header("Recoil (owner camera kick)")]
         [Unit("°")] public float recoilPitch = 1.5f;
