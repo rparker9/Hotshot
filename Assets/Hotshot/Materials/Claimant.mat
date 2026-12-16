@@ -25,10 +25,17 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
+    - _Anger: 0
     - _BaseVariation: 0.5
+    - _Excite: 1
+    - _ExciteGlow: 5
+    - _ExcitePulse: 3
+    - _Life: 1
     - _Metallic: 0
+    - _Pale: 0
     - _PulseLength: 1.6
     - _PulseMin: 0.25
+    - _PulsePhase: 0
     - _PulseSpeed: 2.2
     - _RimPower: 8
     - _Smoothness: 0.82
@@ -39,8 +46,9 @@ Material:
     - _WobbleScale: 2.5
     - _WobbleSpeed: 0.9
     m_Colors:
+    - _AngerColor: {r: 9.5312195, g: 0.08793414, b: 0, a: 1}
     - _BaseColor: {r: 0.035, g: 0.02, b: 0.05, a: 1}
-    - _RimColor: {r: 0.23584908, g: 0.23584908, b: 0.23584908, a: 1}
-    - _VeinColor: {r: 0.1964833, g: 0.010659396, b: 0, a: 1}
+    - _RimColor: {r: 0, g: 0, b: 0, a: 1}
+    - _VeinColor: {r: 0, g: 0.0099356705, b: 0.028301895, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
