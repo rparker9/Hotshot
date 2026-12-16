@@ -17,6 +17,7 @@ MonoBehaviour:
   fireInterval: 0.6
   pelletsPerShot: 12
   spreadDegrees: 11
+  hipSpreadMultiplier: 2.5
   recoilPitch: 8
   recoilYaw: 2
   drawTime: 0.2
@@ -54,8 +55,8 @@ MonoBehaviour:
   explosionRadius: 0
   projectileVisual: {fileID: 0}
   modelPrefab: {fileID: -2096274912089651938, guid: 502ddd943ec7d564b8a897025c4e18a1, type: 3}
-  hipPosition: {x: 0.09, y: -0.43, z: 0.19}
-  hipRotation: {x: 12.1, y: -25, z: 0}
+  hipPosition: {x: 0.18, y: -0.31, z: 0.15}
+  hipRotation: {x: 0, y: 0, z: 0}
   adsSightPosition: {x: 0, y: -0.04, z: 0.2}
   adsTime: 0.2
   adsFovMultiplier: 0.6

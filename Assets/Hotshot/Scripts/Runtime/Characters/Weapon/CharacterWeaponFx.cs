@@ -22,6 +22,8 @@ namespace Hotshot.Characters
 
         private CharacterRoot _player;
 
+        private const int ImpactSoundsPerShot = 3;   // a shotgun's pellets land together: a few sounds, not one each
+
         private void Awake()
         {
             _weapon = GetComponent<CharacterShooting>();
@@ -68,19 +70,23 @@ namespace Hotshot.Characters
             WeaponDefinition def = _weapon.Weapon;
             if (def == null) return;   // switched away before the shot arrived
             Vector3 from = MuzzlePosition;
+            int sounds = 0;
 
             for (int i = 0; i < hits.Length; i++)
             {
                 if (def.tracerPrefab != null)
                     Instantiate(def.tracerPrefab).Init(from, hits[i].Point);
 
-                if (!hits[i].HitSurface) 
+                if (!hits[i].HitSurface)
                     continue;
 
                 if (def.impactPrefab != null)
                     Destroy(Instantiate(def.impactPrefab, hits[i].Point, Quaternion.LookRotation(hits[i].Normal)), 3f);
-                if (def.impactSound != null)
+                if (def.impactSound != null && sounds < ImpactSoundsPerShot)
+                {
                     AudioService.PlayAt(def.impactSound, hits[i].Point);
+                    sounds++;
+                }
             }
         }
 
