@@ -63,7 +63,7 @@ namespace Hotshot.Vehicles
         [Unit("s")][SerializeField, Min(0f)] private float counterSteerGap = 0.25f;
 
         [Header("Breaking")]
-        [Tooltip("Damage a light takes before it's smashed. A rifle round (~30) on the lamp breaks it at 25.")]
+        [Tooltip("Damage a light takes before it's smashed. A bullet doing ~30 on the lamp breaks it at 25.")]
         [SerializeField, Min(0.1f)] private float lightStrength = 25f;
         [Tooltip("Bullets further than this (m) from a light don't touch it. Closer in counts for more: " +
                  "full at the light, nothing at this distance.")]

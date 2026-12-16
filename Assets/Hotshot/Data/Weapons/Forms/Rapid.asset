@@ -10,18 +10,18 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 9c68b9b789f43224eb6b1b9473aff7a6, type: 3}
-  m_Name: Scatter
+  m_Name: Rapid
   m_EditorClassIdentifier: Assembly-CSharp::WeaponDefinition
   kind: 0
-  automatic: 0
-  fireInterval: 0.7
-  pelletsPerShot: 8
-  spreadDegrees: 6
-  recoilPitch: 8
-  recoilYaw: 2
-  drawTime: 0.2
+  automatic: 1
+  fireInterval: 0.09
+  pelletsPerShot: 1
+  spreadDegrees: 2.5
+  recoilPitch: 1.5
+  recoilYaw: 0.8
+  drawTime: 0.1
   damage: 12
-  range: 30
+  range: 60
   falloff:
     serializedVersion: 2
     m_Curve:
@@ -36,7 +36,7 @@ MonoBehaviour:
       outWeight: 0
     - serializedVersion: 3
       time: 1
-      value: 0.3
+      value: 0.7
       inSlope: 0
       outSlope: 0
       tangentMode: 0
@@ -46,29 +46,28 @@ MonoBehaviour:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
-  impactImpulse: 3
+  impactImpulse: 5
   projectileSpeed: 60
   gravityScale: 1
   projectileRadius: 0.05
   lifetime: 5
   explosionRadius: 0
   projectileVisual: {fileID: 0}
-  modelPrefab: {fileID: -2096274912089651938, guid: 502ddd943ec7d564b8a897025c4e18a1, type: 3}
-  hipPosition: {x: 0.09, y: -0.43, z: 0.19}
-  hipRotation: {x: 12.1, y: -25, z: 0}
-  adsSightPosition: {x: 0, y: -0.04, z: 0.2}
+  modelPrefab: {fileID: 6964559086925839187, guid: 4310edd7f411fbb4ea1a7ae3456ec742, type: 3}
+  hipPosition: {x: 0.11, y: -0.4, z: 0.5}
+  hipRotation: {x: 27.4, y: 0, z: 0}
+  adsSightPosition: {x: 0.03, y: -0.04, z: 0.5}
   adsTime: 0.2
-  adsFovMultiplier: 0.6
+  adsFovMultiplier: 0.60021
   swayAmount: 0.05
   swayMax: 5
-  swaySmoothing: 8
-  adsSteadiness: 0.25
-  kickUp: 10
-  kickSnappiness: 28
-  kickReturnSpeed: 8
-  holdType: 0
+  swaySmoothing: 12
+  adsSteadiness: 0.4
+  kickUp: 3
+  kickSnappiness: 35
+  kickReturnSpeed: 12
   tracerPrefab: {fileID: 5009966377432985916, guid: 42adb1d07dd78c449ae89f60b74f15d5, type: 3}
   muzzleFlashPrefab: {fileID: 100000, guid: 8eaaa4f553116f44b8459bc24201c514, type: 3}
   impactPrefab: {fileID: 100006, guid: 9e95c7b2183a4f345aaf86846f8f1918, type: 3}
-  fireSound: {fileID: 11400000, guid: a9efd67e1f8998a4e96a7744a2687ab8, type: 2}
+  fireSound: {fileID: 11400000, guid: 2494068d89296204f8bc601838b1a67a, type: 2}
   impactSound: {fileID: 11400000, guid: 556a2b977f57ac9478344e77ddcea235, type: 2}

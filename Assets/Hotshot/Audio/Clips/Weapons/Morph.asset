@@ -10,15 +10,15 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: cdd5cbcec4684724e9739829911f5b5e, type: 3}
-  m_Name: PistolReloadSlideLock
+  m_Name: Morph
   m_EditorClassIdentifier: Hotshot.Audio::Hotshot.Audio.SoundDef
   clips:
-  - {fileID: 8300000, guid: 3de7713f7dd4a144fb85bdf1efdc1ead, type: 3}
+  - {fileID: 8300000, guid: d80439cbec359c2429722491566cc218, type: 3}
   output: {fileID: 5912075751707633521, guid: b02ad9b2b029e1b42a5173b49ada3bd7, type: 2}
   volumeMin: 0.9
   volumeMax: 1
   pitchMin: 0.95
   pitchMax: 1.05
-  minDistance: 2
-  maxDistance: 60
+  minDistance: 1
+  maxDistance: 10
   rolloff: 0

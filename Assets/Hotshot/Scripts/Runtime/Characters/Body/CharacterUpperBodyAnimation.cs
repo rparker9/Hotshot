@@ -1,17 +1,16 @@
 using UnityEngine;
 using UnityEngine.Serialization;
-using Hotshot.Combat;
 using Hotshot.Core;
 
 namespace Hotshot.Characters
 {
     /// <summary>
-    /// EVERY BODY, presentation: the upper body's animation around the gun. Nothing here affects where shots go.
-    ///  - The Animator's "Upper Body" layer plays hold / aim clips for the shown weapon's hold type,
-    ///    fading in and out with CharacterWeaponPose's Out (so it follows the gun coming out and going away).
-    ///  - After animation, while armed: the chest is turned back to face the aim (undoing the torso twist of
-    ///    the strafe clips) and follows part of the look pitch, so the shoulders stay square to the gun and
-    ///    the hands can reach it. The head is put back afterwards, so head aim isn't doubled.
+    /// EVERY BODY, presentation: the upper body around the gun, all procedural (no clips, so any gun of any
+    /// size or shape works the same). Nothing here affects where shots go.
+    ///  - After the locomotion animation, while the gun is out (weighted by CharacterWeaponPose's Out, so it
+    ///    follows the gun coming out and going away): the chest is turned back to face the aim (undoing the
+    ///    torso twist of the strafe clips) and follows part of the look pitch, so the shoulders stay square to
+    ///    the gun and the hands can reach it. The head is put back afterwards, so head aim isn't doubled.
     /// CharacterWeaponPose then places the gun and puts the hands on it.
     /// </summary>
     [DisallowMultipleComponent]
@@ -36,21 +35,11 @@ namespace Hotshot.Characters
         [Tooltip("Most the chest is turned to square it, so a sharp twist never wrings the spine")]
         [Unit("°")] [SerializeField, Range(0f, 90f)] private float maxChestYaw = 60f;
 
-        [Header("Animator")]
-        [SerializeField] private string upperBodyLayer = "Upper Body";
-        [Tooltip("Int: 0 rifle, 1 pistol")]
-        [SerializeField] private string weaponTypeParam = "WeaponType";
-        [SerializeField] private string isAimingParam = "IsAiming";
-
-        private CharacterShooting _shooting;
         private CharacterWeaponPose _pose;
         private CharacterSightline _sightline;
         private CharacterRoot _player;
         private Transform _leftUpperArm, _rightUpperArm;
         private bool _ready;
-
-        private int _layer = -1;
-        private int _weaponType, _isAiming;
 
         // ============================================================
         // LIFECYCLE
@@ -58,7 +47,6 @@ namespace Hotshot.Characters
 
         private void Awake()
         {
-            _shooting = GetComponent<CharacterShooting>();
             _pose = GetComponent<CharacterWeaponPose>();
             _sightline = GetComponent<CharacterSightline>();
             _player = GetComponent<CharacterRoot>();
@@ -67,15 +55,6 @@ namespace Hotshot.Characters
             {
                 _leftUpperArm = animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
                 _rightUpperArm = animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
-            }
-
-            if (animator != null)
-            {
-                _layer = animator.GetLayerIndex(upperBodyLayer);
-                if (_layer < 0)
-                    Debug.LogError($"[CharacterUpperBodyAnimation] {name}: the Animator has no '{upperBodyLayer}' layer.", this);
-                _weaponType = Param(weaponTypeParam);
-                _isAiming = Param(isAimingParam);
             }
         }
 
@@ -87,7 +66,6 @@ namespace Hotshot.Characters
                 Debug.LogError($"[CharacterUpperBodyAnimation] {name}: needs an Animator. No upper-body animation.", this);
                 return;
             }
-            if (_layer >= 0) animator.SetLayerWeight(_layer, 0f);
             _ready = true;
         }
 
@@ -98,14 +76,7 @@ namespace Hotshot.Characters
 
             // Fade with the gun coming out / going away.
             float weight = _pose.Out;
-            if (_layer >= 0) animator.SetLayerWeight(_layer, weight);
-
-            WeaponDefinition def = _pose.Shown;
-            if (def == null) return;
-
-            // Animator: which clips (they apply on the next animation pass).
-            if (_weaponType != 0) animator.SetInteger(_weaponType, (int)def.holdType);
-            if (_isAiming != 0) animator.SetBool(_isAiming, _pose.IsAimingShown);
+            if (_pose.Shown == null) return;
 
             if (spineBones == null || spineBones.Length == 0 || weight <= 0f || !_sightline.IsReady) return;
             Quaternion headBefore = head != null ? head.rotation : Quaternion.identity;
@@ -159,21 +130,6 @@ namespace Hotshot.Characters
             Quaternion step = Quaternion.Slerp(Quaternion.identity, turn, 1f / spineBones.Length);
             foreach (Transform bone in spineBones)
                 if (bone != null) bone.rotation = step * bone.rotation;
-        }
-
-        // ============================================================
-        // HELPERS
-        // ============================================================
-
-        /// <summary>Hash of a parameter the Animator has, or 0 (skipped, with a warning) if it doesn't.</summary>
-        private int Param(string paramName)
-        {
-            if (animator.runtimeAnimatorController == null) return 0;
-            foreach (var p in animator.parameters)
-                if (p.name == paramName) return p.nameHash;
-
-            Debug.LogWarning($"[CharacterUpperBodyAnimation] Animator has no '{paramName}' parameter; it will be skipped.", this);
-            return 0;
         }
     }
 }

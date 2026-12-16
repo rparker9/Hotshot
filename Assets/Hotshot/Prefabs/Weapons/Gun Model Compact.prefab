@@ -42,7 +42,7 @@ GameObject:
   - component: {fileID: 4794711717349089762}
   - component: {fileID: 6964559086925839187}
   m_Layer: 0
-  m_Name: PistolPrefab
+  m_Name: Gun Model Compact
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

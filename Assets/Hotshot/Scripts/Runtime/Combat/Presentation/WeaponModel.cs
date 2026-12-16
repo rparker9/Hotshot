@@ -16,8 +16,8 @@ namespace Hotshot.Combat
     {
         [Tooltip("End of the barrel: tracers and projectiles start here")]
         [SerializeField] private Transform muzzle;
-        [Tooltip("The left (support) hand goes here, on every body: the fore-end of a long gun, or under the right " +
-                 "hand on a pistol. Rotate it so the left palm wraps the gun. Empty = one-handed.")]
+        [Tooltip("The left (support) hand goes here, on every body: the fore-end of a two-handed gun, or under the " +
+                 "right hand on a compact one. Rotate it so the left palm wraps the gun. Empty = one-handed.")]
         [SerializeField] private Transform leftHandGrip;
         [Tooltip("The point that lines up with your eye when aiming (rear sight, or a scope's eyepiece). The " +
                  "weapon's ADS Sight Position says where it sits; the camera slides onto its line.")]

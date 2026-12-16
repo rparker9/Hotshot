@@ -12,7 +12,7 @@ namespace Hotshot.Characters
     /// elbow from frame to frame.
     ///
     /// Optional shoulder assist: when the target is out of reach, the shoulder (clavicle) turns toward it,
-    /// up to a limit, before the arm solves. Like reaching forward for a rifle's fore-end.
+    /// up to a limit, before the arm solves. Like reaching forward for a gun's fore-end.
     /// </summary>
     public static class TwoBoneIK
     {

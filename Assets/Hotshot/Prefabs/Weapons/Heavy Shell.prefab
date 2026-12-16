@@ -101,7 +101,7 @@ GameObject:
   - component: {fileID: 562752849692632258}
   - component: {fileID: 6792803650915583502}
   m_Layer: 0
-  m_Name: HeavyShell
+  m_Name: Heavy Shell
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

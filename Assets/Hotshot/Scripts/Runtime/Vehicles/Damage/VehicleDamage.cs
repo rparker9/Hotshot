@@ -80,7 +80,7 @@ namespace Hotshot.Vehicles
         [SerializeField, Range(1, HoleSlots)] private int maxHoles = HoleSlots;
         [Tooltip("Hole mark width (m) for a hit doing Hole Reference Damage. Weaker hits make smaller marks.")]
         [Unit("m")][SerializeField, Min(0.01f)] private float holeSize = 0.12f;
-        [Tooltip("Damage of a hit that makes a Hole Size mark (a typical rifle round)")]
+        [Tooltip("Damage of a hit that makes a Hole Size mark (a typical bullet)")]
         [SerializeField, Min(0.01f)] private float holeReferenceDamage = 30f;
         [Tooltip("Smallest and largest mark width (m), whatever the damage")]
         [Unit("m")][SerializeField] private Vector2 holeSizeLimits = new(0.05f, 0.25f);
