@@ -177,7 +177,7 @@ namespace Hotshot.Claimants
                 int place = Spread(i);
                 float y = 1f - 2f * (place + 0.5f) / count, ring = Mathf.Sqrt(1f - y * y), turn = place * 2.39996f;
                 Vector3 root = new(Mathf.Cos(turn) * ring, y, Mathf.Sin(turn) * ring);
-                _tentacles[i] = new ClaimantTentacle(root, length * Roll(uneven), thickness * Roll(0.2f), _looks, material);
+                _tentacles[i] = new ClaimantTentacle(root, length * Roll(uneven), thickness * Roll(0.2f), _looks, _bodyMaterial);
             }
             _sent = new NetHold[count];
             _touching = new bool[count];
@@ -237,6 +237,7 @@ namespace Hotshot.Claimants
         public override void OnDestroy()
         {
             foreach (ClaimantTentacle tentacle in _tentacles) tentacle.Destroy();
+            if (_bodyMaterial != null) Destroy(_bodyMaterial);
             base.OnDestroy();
         }
 

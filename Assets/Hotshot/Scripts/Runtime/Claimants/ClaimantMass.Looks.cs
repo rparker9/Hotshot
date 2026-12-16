@@ -21,8 +21,65 @@ namespace Hotshot.Claimants
         private Vector3[] _lumpOffset, _lumpVelocity;
         private Vector3 _lastKnot, _lastKnotVelocity;
 
+        // ---- Mood on the body (every machine) ----
+        private Material _bodyMaterial;
+        private float _excite, _anger, _pale, _life = 1f, _pulsePhase;
+        private static readonly int ExciteId = Shader.PropertyToID("_Excite");
+        private static readonly int AngerId = Shader.PropertyToID("_Anger");
+        private static readonly int PaleId = Shader.PropertyToID("_Pale");
+        private static readonly int LifeId = Shader.PropertyToID("_Life");
+        private static readonly int PulsePhaseId = Shader.PropertyToID("_PulsePhase");
+        private static readonly int PulseSpeedId = Shader.PropertyToID("_PulseSpeed");
+        private static readonly int ExcitePulseId = Shader.PropertyToID("_ExcitePulse");
+        private const float MoodBlendRate = 3f;    // how fast the looks follow the mood (1/s)
+        private const float DeathFadeTime = 4f;    // seconds for the glow to drain out when it dies
+
+        /// <summary>
+        /// Every machine: the synced mood onto its material. Feeding and eating make the veins flare and pulse fast,
+        /// fighting turns them hot, fear and fleeing pale and flicker them, death drains the glow and stops the breathing.
+        /// </summary>
+        private void ApplyMood(float dt)
+        {
+            if (_bodyMaterial == null || _motor == null) return;
+            ClaimantMood mood = _motor.Mood;
+            bool dead = _dead || _motor.Situation == ClaimantSituation.Dead;
+
+            float excite = mood.Kind switch
+            {
+                ClaimantMoodKind.Eating => 1f,
+                ClaimantMoodKind.Feeding => 0.6f,
+                ClaimantMoodKind.Fighting => 0.7f,
+                ClaimantMoodKind.Fleeing => 0.3f,
+                ClaimantMoodKind.Stalking => 0.1f + 0.35f * mood.Hunger,
+                _ => 0f,
+            };
+            float anger = mood.Kind == ClaimantMoodKind.Fighting ? 1f : 0f;
+            float pale = mood.Kind == ClaimantMoodKind.Fleeing ? 1f : 0.6f * mood.Fear;
+            if (dead) excite = anger = pale = 0f;
+
+            float blend = 1f - Mathf.Exp(-MoodBlendRate * dt);
+            _excite = Mathf.Lerp(_excite, excite, blend);
+            _anger = Mathf.Lerp(_anger, anger, blend);
+            _pale = Mathf.Lerp(_pale, pale, blend);
+            _life = Mathf.MoveTowards(_life, dead ? 0f : 1f, dt / DeathFadeTime);
+
+            // The extra pulse from excitement is counted here, so speeding up never jumps the pulse's phase.
+            float extra = _bodyMaterial.GetFloat(PulseSpeedId) * (_bodyMaterial.GetFloat(ExcitePulseId) - 1f) * _excite;
+            _pulsePhase = Mathf.Repeat(_pulsePhase + extra * dt, 2f * Mathf.PI * 1000f);
+
+            _bodyMaterial.SetFloat(ExciteId, _excite);
+            _bodyMaterial.SetFloat(AngerId, _anger);
+            _bodyMaterial.SetFloat(PaleId, _pale);
+            _bodyMaterial.SetFloat(LifeId, _life);
+            _bodyMaterial.SetFloat(PulsePhaseId, _pulsePhase);
+        }
+
         private void BuildLooks()
         {
+            // Its own copy of the body material, so its mood shows on it alone (ApplyMood). Still SRP Batcher friendly:
+            // that batches by shader, not by material. Destroyed with the claimant.
+            if (material != null) _bodyMaterial = new Material(material) { name = $"{material.name} ({name})" };
+
             _looks = new GameObject("Looks").transform;
             _looks.SetParent(transform, false);
 
@@ -36,7 +93,7 @@ namespace Hotshot.Claimants
                 Collider c = lump.GetComponent<Collider>();
                 c.enabled = false;
                 Destroy(c);
-                if (material != null) lump.GetComponent<MeshRenderer>().sharedMaterial = material;
+                if (_bodyMaterial != null) lump.GetComponent<MeshRenderer>().sharedMaterial = _bodyMaterial;
                 lump.transform.SetParent(_looks, false);
                 lump.transform.localScale = Vector3.one * (Lumps[i].w * Radius * 2f);
                 _lumps[i] = lump.transform;
@@ -50,6 +107,7 @@ namespace Hotshot.Claimants
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
             if (dt <= 0f) return;
             Resize(dt);
+            ApplyMood(dt);
 
             Vector3 knot = transform.position;   // interpolated
             Vector3 velocity = (knot - _lastKnot) / dt;

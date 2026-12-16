@@ -132,8 +132,19 @@ namespace Hotshot.Claimants
             Current.Act(dt);
             if (IsThinking) Tentacles.Think(Current);
             Motor.ServerSetSpeed(RunningSpeed);
+            Motor.ServerSetMood(new ClaimantMood(MoodKind, feelings.Hunger, feelings.Fear));
 
         }
+
+        /// <summary>What it's up to, as its looks show it.</summary>
+        private ClaimantMoodKind MoodKind => Current switch
+        {
+            Feed feed => feed.IsEating ? ClaimantMoodKind.Eating : ClaimantMoodKind.Feeding,
+            Fight => ClaimantMoodKind.Fighting,
+            Flee => ClaimantMoodKind.Fleeing,
+            Stalk => ClaimantMoodKind.Stalking,
+            _ => ClaimantMoodKind.Calm,
+        };
 
         private void LateUpdate()
         {

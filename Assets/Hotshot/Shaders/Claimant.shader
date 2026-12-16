@@ -5,6 +5,8 @@
 //  - Rim: a coloured glow at the silhouette, so it reads against dusk and dark ground.
 //  - Breathing: the surface is pushed in and out along its normals by animated noise, the same in every pass (so
 //    shadows and depth match), which also hides the seams between the knot's lumps.
+//  - Mood (set per claimant by ClaimantMass on its own copy of this material): Excite flares and quickens the veins,
+//    Anger turns them hot, Pale drains and flickers them, Life fades the glow and the breathing out when it dies.
 // Everything is in world space (no UVs needed; the pattern stays the same size as it grows).
 // Hand-written for URP 17 (Unity 6): forward (with shadows, additional lights, Forward+), shadow caster, depth, depth
 // normals. All material properties are in UnityPerMaterial, so it stays SRP Batcher compatible.
@@ -30,6 +32,17 @@ Shader "Hotshot/Claimant"
         [Header(Rim)]
         [HDR] _RimColor ("Rim Color", Color) = (0.08, 0.7, 0.6, 1)
         _RimPower ("Rim Power", Range(0.5, 8)) = 3
+
+        [Header(Mood)]
+        [HDR] _AngerColor ("Anger Color", Color) = (3.0, 0.45, 0.1, 1)
+        _ExciteGlow ("Excited Glow (x)", Float) = 2
+        _ExcitePulse ("Excited Pulse Speed (x)", Float) = 3
+        [Header(Mood set by code (here for previewing))]
+        _Excite ("Excite", Range(0, 1)) = 0
+        _Anger ("Anger", Range(0, 1)) = 0
+        _Pale ("Pale", Range(0, 1)) = 0
+        _Life ("Life", Range(0, 1)) = 1
+        [HideInInspector] _PulsePhase ("Pulse Phase", Float) = 0
 
         [Header(Breathing)]
         _WobbleAmount ("Wobble Amount (m)", Float) = 0.025
@@ -61,6 +74,14 @@ Shader "Hotshot/Claimant"
             float _WobbleAmount;
             float _WobbleScale;
             float _WobbleSpeed;
+            half4 _AngerColor;
+            half _ExciteGlow;
+            half _ExcitePulse;
+            half _Excite;
+            half _Anger;
+            half _Pale;
+            half _Life;
+            float _PulsePhase;
         CBUFFER_END
 
         // Value noise, 0..1 (Inigo Quilez's hash), smooth between lattice points.
@@ -86,7 +107,7 @@ Shader "Hotshot/Claimant"
         float3 ClaimantBreathe(float3 positionWS, float3 normalWS)
         {
             float n = ClaimantNoise(positionWS * _WobbleScale + _Time.y * _WobbleSpeed) - 0.5;
-            return positionWS + normalWS * (n * 2.0 * _WobbleAmount);
+            return positionWS + normalWS * (n * 2.0 * _WobbleAmount * _Life);   // dead: still
         }
         ENDHLSL
 
@@ -150,7 +171,7 @@ Shader "Hotshot/Claimant"
                 vein *= vein;
 
                 // A pulse travelling through the body.
-                float wave = sin(time * _PulseSpeed - dot(positionWS, float3(0.57, 0.57, 0.57)) * (6.2831853 / max(_PulseLength, 0.01)));
+                float wave = sin(time * _PulseSpeed + _PulsePhase - dot(positionWS, float3(0.57, 0.57, 0.57)) * (6.2831853 / max(_PulseLength, 0.01)));
                 half pulse = lerp(_PulseMin, 1.0, wave * 0.5 + 0.5);
 
                 half rim = pow(1.0 - saturate(dot(normalWS, viewWS)), _RimPower);
@@ -161,7 +182,14 @@ Shader "Hotshot/Claimant"
                 surface.smoothness = _Smoothness;
                 surface.occlusion = 1.0;
                 surface.alpha = 1.0;
-                surface.emission = _VeinColor.rgb * (vein * pulse) + _RimColor.rgb * rim;
+                // Mood: excited flares, angry runs hot, pale drains to grey and flickers, dead fades out.
+                half3 veinColor = lerp(_VeinColor.rgb, _AngerColor.rgb, _Anger) * lerp(1.0, _ExciteGlow, _Excite);
+                half3 rimColor = lerp(_RimColor.rgb, _AngerColor.rgb * 0.35, _Anger);
+                half flicker = lerp(1.0, 0.4 + 0.6 * step(0.4, ClaimantNoise(float3(time * 11.0, 0.0, 0.0))), _Pale);
+                half3 emission = veinColor * (vein * pulse) + rimColor * rim;
+                half grey = dot(emission, half3(0.3, 0.59, 0.11));
+                emission = lerp(emission, grey.xxx * 0.35, _Pale) * flicker * _Life;
+                surface.emission = emission;
 
                 InputData inputData = (InputData)0;
                 inputData.positionWS = positionWS;

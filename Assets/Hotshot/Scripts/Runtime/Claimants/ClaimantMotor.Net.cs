@@ -17,6 +17,16 @@ namespace Hotshot.Claimants
         private readonly NetworkVariable<float> _netSpeed = new(0f);
         private readonly NetworkVariable<NetworkObjectReference> _netPrey = new();
         private readonly NetworkVariable<NetworkObjectReference> _netVehicle = new();
+        private readonly NetworkVariable<ClaimantMood> _netMood = new();
+
+        /// <summary>What it's up to, for its looks. Every machine; the server's mind writes it (ServerSetMood).</summary>
+        public ClaimantMood Mood => _netMood.Value;
+
+        /// <summary>SERVER: what it's up to now. Only sent when it changes.</summary>
+        public void ServerSetMood(ClaimantMood mood)
+        {
+            if (IsServer && !_netMood.Value.Equals(mood)) _netMood.Value = mood;
+        }
 
         public override void OnNetworkSpawn()
         {
