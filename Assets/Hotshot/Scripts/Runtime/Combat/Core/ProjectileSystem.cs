@@ -52,7 +52,7 @@ namespace Hotshot.Combat
         private readonly Collider[] _overlap = new Collider[64];
         private readonly HashSet<Health> _damaged = new();
         private readonly HashSet<Rigidbody> _pushed = new();
-        private readonly HashSet<IBlastReceiver> _thrown = new();
+        private readonly HashSet<IHitReactor> _thrown = new();
 
         public void Spawn(WeaponDefinition def, Vector3 origin, Vector3 direction, int mask,
                           Transform ignoreShooter, Transform ignoreVehicle, ulong attackerClientId, bool authoritative,
@@ -134,11 +134,15 @@ namespace Hotshot.Combat
                 return;
             }
 
-            // Cosmetic copy (every machine, host included): effects only.
-            if (p.Def.impactPrefab != null)
-                Destroy(Instantiate(p.Def.impactPrefab, hit.point, Quaternion.LookRotation(hit.normal)), 3f);
-            if (p.Def.impactSound != null)
-                AudioService.PlayAt(p.Def.impactSound, hit.point);
+            // Cosmetic copy (every machine, host included): effects only. A body hit directly shows its own impact
+            // and flinches; an explosion shows the weapon's (the server knocks down whoever it catches).
+            IHitReactor body = null;
+            if (p.Def.explosionRadius <= 0f && hit.collider.TryGetComponent(out Hitbox hitbox))
+            {
+                body = HitReactions.Of(hitbox);
+                body?.Flinch(hit.point, p.Velocity.normalized, HitReactions.Strength(p.Def.damage * hitbox.Multiplier));
+            }
+            HitReactions.PlayImpact(body, p.Def.impactPrefab, p.Def.impactSound, hit.point, hit.normal, withSound: true);
         }
 
         private void ApplyDamage(Projectile p, RaycastHit hit)
@@ -164,9 +168,9 @@ namespace Hotshot.Combat
                 return;
             }
 
-            // Explosion: each Health is damaged once, by its closest hitbox. No multipliers. Each character or
-            // creature (IBlastReceiver beside its Health) is thrown once, whether or not it takes damage, so a
-            // blast knocks players over even without friendly fire.
+            // Explosion: each Health is damaged once, by its closest hitbox. No multipliers. Each body (IHitReactor
+            // beside its Health) is knocked down once, whether or not it takes damage, so a blast throws players
+            // even without friendly fire.
             float radius = p.Def.explosionRadius;
             int count = Physics.OverlapSphereNonAlloc(hit.point, radius, _overlap, p.Mask, QueryTriggerInteraction.Ignore);
             _damaged.Clear();
@@ -176,10 +180,10 @@ namespace Hotshot.Combat
             for (int i = 0; i < count; i++)
             {
                 // Shove each physics object once (skips kinematic bodies, like ImpactPhysics.Push). Bodies that
-                // belong to a blast receiver are thrown by it instead.
+                // belong to an IHitReactor are thrown by it instead.
                 Rigidbody rb = _overlap[i].attachedRigidbody;
                 if (rb != null && !rb.isKinematic && p.Def.impactImpulse > 0f && _pushed.Add(rb) &&
-                    rb.GetComponentInParent<IBlastReceiver>() == null)
+                    rb.GetComponentInParent<IHitReactor>() == null)
                     rb.AddExplosionForce(p.Def.impactImpulse, hit.point, radius, 0.3f, ForceMode.Impulse);
 
                 if (!_overlap[i].TryGetComponent(out Hitbox hitbox) || hitbox.Owner == null) continue;
@@ -187,11 +191,12 @@ namespace Hotshot.Combat
                 float distance = Vector3.Distance(hit.point, _overlap[i].ClosestPoint(hit.point));
                 float scale = 1f - Mathf.Clamp01(distance / radius);
 
-                if (p.Def.blastLaunchSpeed > 0f && health.TryGetComponent(out IBlastReceiver receiver) && _thrown.Add(receiver))
+                if (p.Def.blastLaunchSpeed > 0f && health.TryGetComponent(out IHitReactor body) && _thrown.Add(body))
                 {
                     Vector3 away = Vector3.ProjectOnPlane(health.transform.position - hit.point, Vector3.up);
                     away = away.sqrMagnitude > 1e-4f ? away.normalized : Vector3.zero;   // right on top: straight up
-                    receiver.ServerBlast(hit.point, (away * p.Def.blastLaunchSpeed + Vector3.up * p.Def.blastLift) * scale);
+                    Vector3 launch = (away * p.Def.blastLaunchSpeed + Vector3.up * p.Def.blastLift) * scale;
+                    body.ServerKnockDown(launch, hit.point, launch);
                 }
 
                 if (!health.DamagedByPlayers || !_damaged.Add(health)) continue;

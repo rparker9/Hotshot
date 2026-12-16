@@ -27,7 +27,7 @@ namespace Hotshot.Claimants
     /// </summary>
     [DefaultExecutionOrder(-10)]   // Awake: its hitbox has to be there before Health looks for it
     [DisallowMultipleComponent]
-    public sealed partial class ClaimantMass : NetBehaviour, Hotshot.Combat.IBlastReceiver
+    public sealed partial class ClaimantMass : NetBehaviour, Hotshot.Combat.IHitReactor
     {
         private const string PhysicsLayer = "Ragdoll";
 
@@ -249,11 +249,34 @@ namespace Hotshot.Claimants
             Stuck = 0f;
         }
 
+        // ============================================================
+        // BEING HIT (IHitReactor)
+        // ============================================================
+
+        public Hotshot.Combat.SurfaceFx HitFx => _motor != null ? _motor.Profile.wounds.hitFx : null;
+
         /// <summary>
-        /// SERVER (IBlastReceiver): caught in an explosion. Alive: every hold torn off and thrown (ServerShakeOff); it
-        /// has to come back. Dead: the body is just thrown.
+        /// EVERY MACHINE, looks: a hit shoves the knot's lumps (they spring back) and whips the tentacles near it.
         /// </summary>
-        public void ServerBlast(Vector3 center, Vector3 launch)
+        public void Flinch(Vector3 point, Vector3 direction, float strength)
+        {
+            if (!_built || _motor == null || direction.sqrMagnitude < 1e-6f) return;
+            ClaimantProfile.Wounds wounds = _motor.Profile.wounds;
+            float s = Mathf.Min(strength, 3f);
+            Vector3 d = direction.normalized;
+
+            if (_lumpVelocity != null)
+                for (int i = 0; i < _lumpVelocity.Length; i++) _lumpVelocity[i] += d * (wounds.knotFlinch * s);
+            foreach (ClaimantTentacle tentacle in _tentacles)
+                tentacle.Kick(point, d * (wounds.tentacleFlinch * s), wounds.flinchReach * Scale);
+        }
+
+        /// <summary>
+        /// SERVER: knocked down (an explosion). For now: alive, every hold is torn off and it's thrown (ServerShakeOff),
+        /// so it has to come back; dead, the body is just thrown. To become a real knockdown like the characters'
+        /// (claude/claimant-behavior.md, "Later: knockdown").
+        /// </summary>
+        public void ServerKnockDown(Vector3 launch, Vector3 point, Vector3 push)
         {
             if (!_built || !IsServer) return;
             if (_dead) _rb.linearVelocity += launch;

@@ -95,3 +95,7 @@ MonoBehaviour:
     tentacleHealth: 20
     severDamageToBody: 60
     damageToLoseGrip: 60
+    hitFx: {fileID: 11400000, guid: ab4254f1719943a5a3b4dd60fbcb2e42, type: 2}
+    knotFlinch: 2.5
+    tentacleFlinch: 0.12
+    flinchReach: 0.8

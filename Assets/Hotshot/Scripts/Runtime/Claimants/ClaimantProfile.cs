@@ -278,6 +278,16 @@ namespace Hotshot.Claimants
             [Min(0f)] public float severDamageToBody = 60f;
             [Tooltip("Damage to one tentacle that makes it lose its grip.")]
             [Min(1f)] public float damageToLoseGrip = 60f;
+
+            [Header("Being hit (looks only, every machine)")]
+            [Tooltip("What a hit on it looks and sounds like (its goo) instead of the weapon's world impact.")]
+            public Hotshot.Combat.SurfaceFx hitFx;
+            [Tooltip("How hard a hit shoves the knot's lumps (m/s per unit of strength; a 30-damage hit is 1).")]
+            [Min(0f)] public float knotFlinch = 2.5f;
+            [Tooltip("How far a hit whips the tentacle points near it (m per unit of strength), so they snap back.")]
+            [Min(0f)] public float tentacleFlinch = 0.12f;
+            [Tooltip("How far from the hit (m, at base size) the tentacles feel it.")]
+            [Min(0f)] public float flinchReach = 0.8f;
         }
     }
 }

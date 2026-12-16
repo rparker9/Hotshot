@@ -74,6 +74,7 @@ namespace Hotshot.Characters
         private CharacterInteraction _interaction;
         private CharacterRiding _riding;
         private CharacterRagdoll _ragdoll;
+        private CharacterHitReaction _hitReaction;
         private Health _health;
         private KinematicCharacterMotor _motor;
 
@@ -94,6 +95,7 @@ namespace Hotshot.Characters
         public CharacterInteraction Interaction => Part(ref _interaction);
         public CharacterRiding Riding => Part(ref _riding);
         public CharacterRagdoll Ragdoll => Part(ref _ragdoll);
+        public CharacterHitReaction HitReaction => Part(ref _hitReaction);
         public Health Health => Part(ref _health);
         public KinematicCharacterMotor Motor => Part(ref _motor);
 
@@ -165,12 +167,17 @@ namespace Hotshot.Characters
             // 2. Where you're looking (recoil settles).
             if (On(Aim)) Aim.LateTick();
 
-            // 3. The body, after the Animator: legs and look, then the upper body around the gun.
+            // 3. The body, after the Animator: legs and look, then the upper body around the gun, then hit flinches.
             //    Limp (ragdoll): physics has the body, so the animation steps are skipped.
             bool limp = Ragdoll != null && Ragdoll.IsLimp;
             if (!limp && On(Locomotion)) Locomotion.LateTick();
             if (!limp && On(Sightline)) Sightline.HeadAimTick();      // the head's target, for the next animation pass
             if (!limp && On(UpperBody)) UpperBody.LateTick();
+            if (On(HitReaction))
+            {
+                if (limp) HitReaction.ResetFlinch();
+                else HitReaction.LateTick();   // the chest flinches from hits, after it's posed
+            }
 
             // 3b. Ragdoll: while down, the hitbox follows the body and your camera orbits it; getting up, the
             //     fallen pose blends into the animation.

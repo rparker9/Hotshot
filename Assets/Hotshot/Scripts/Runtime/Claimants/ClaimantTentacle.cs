@@ -103,6 +103,20 @@ namespace Hotshot.Claimants
             return root + Vector3.ClampMagnitude(out_, Length);
         }
 
+        /// <summary>
+        /// Every machine, looks: a hit. The points near it jump by push (m), less further away (none beyond reach), and
+        /// the chain snaps back on its own.
+        /// </summary>
+        public void Kick(Vector3 point, Vector3 push, float reach)
+        {
+            if (reach <= 0f) return;
+            for (int i = 1; i < Nodes; i++)
+            {
+                float w = 1f - Vector3.Distance(_nodes[i], point) / reach;
+                if (w > 0f) _previous[i] -= push * w;   // Verlet: moving the last position back is a kick forward
+            }
+        }
+
         /// <summary>No work this frame: next time it starts from where its tip is.</summary>
         public void StopWork() => _working = false;
 

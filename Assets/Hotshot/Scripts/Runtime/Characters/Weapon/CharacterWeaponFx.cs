@@ -80,14 +80,26 @@ namespace Hotshot.Characters
                 if (!hits[i].HitSurface)
                     continue;
 
-                if (def.impactPrefab != null)
-                    Destroy(Instantiate(def.impactPrefab, hits[i].Point, Quaternion.LookRotation(hits[i].Normal)), 3f);
-                if (def.impactSound != null && sounds < ImpactSoundsPerShot)
+                // A body shows its own impact and flinches; anything else gets the weapon's impact.
+                IHitReactor body = null;
+                if (hits[i].HitTarget && TryGetHitbox(hits[i], out Hitbox hitbox))
                 {
-                    AudioService.PlayAt(def.impactSound, hits[i].Point);
-                    sounds++;
+                    body = HitReactions.Of(hitbox);
+                    body?.Flinch(hits[i].Point, (hits[i].Point - from).normalized,
+                                 HitReactions.Strength(def.damage * hitbox.Multiplier));
                 }
+                if (HitReactions.PlayImpact(body, def.impactPrefab, def.impactSound, hits[i].Point, hits[i].Normal,
+                                            withSound: sounds < ImpactSoundsPerShot))
+                    sounds++;
             }
+        }
+
+        /// <summary>The hitbox a hit reports, on this machine's copy of the target (gone if it despawned).</summary>
+        private static bool TryGetHitbox(in ShotHit hit, out Hitbox hitbox)
+        {
+            hitbox = null;
+            return hit.Target.TryGet(out Unity.Netcode.NetworkObject target) && target != null &&
+                   target.TryGetComponent(out Health health) && health.TryGetHitbox(hit.HitboxIndex, out hitbox);
         }
 
         /// <summary>

@@ -1,6 +1,5 @@
 using UnityEngine;
 using Hotshot.Core;
-using Hotshot.Combat;
 
 namespace Hotshot.Characters
 {
@@ -34,7 +33,7 @@ namespace Hotshot.Characters
     /// collides with the world and vehicles but not with Player or Hitbox.
     /// </summary>
     [DisallowMultipleComponent]
-    public sealed partial class CharacterRagdoll : NetBehaviour, IBlastReceiver
+    public sealed partial class CharacterRagdoll : NetBehaviour
     {
         [Header("Body")]
         [Tooltip("The hips bone (the Ragdoll Wizard's Pelvis). Empty = the humanoid Animator's Hips.")]
@@ -230,25 +229,13 @@ namespace Hotshot.Characters
             SetPhase(Phase.Down);
         }
 
-        /// <summary>
-        /// SERVER (IBlastReceiver): caught in an explosion. Standing: knocked down and thrown, the push landing on the
-        /// side facing the blast, so it tumbles away from it. Already down: the whole body is thrown again. Seated or
-        /// getting up: nothing (as for any knockdown).
-        /// </summary>
-        public void ServerBlast(Vector3 center, Vector3 launch)
+        /// <summary>SERVER: already down? Then the whole body is thrown again (velocity added). False if it isn't down.</summary>
+        public bool ServerThrowIfDown(Vector3 launch)
         {
-            if (!_ready || !IsServer || !IsSpawned) return;
-
-            if (_phase == Phase.Down)
-            {
-                foreach (Rigidbody body in _phys) body.linearVelocity += launch;
-                _stillTime = 0f;
-                return;
-            }
-
-            Vector3 towardBlast = center - pelvis.position;
-            Vector3 hitPoint = pelvis.position + (towardBlast.sqrMagnitude > 1e-4f ? towardBlast.normalized * 0.2f : Vector3.zero);
-            ServerKnockDown(launch, hitPoint, launch);
+            if (!_ready || !IsServer || !IsSpawned || _phase != Phase.Down) return false;
+            foreach (Rigidbody body in _phys) body.linearVelocity += launch;
+            _stillTime = 0f;
+            return true;
         }
 
         /// <summary>
