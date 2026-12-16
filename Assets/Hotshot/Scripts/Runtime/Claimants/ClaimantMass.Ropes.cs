@@ -19,7 +19,8 @@ namespace Hotshot.Claimants
     /// </summary>
     public sealed partial class ClaimantMass
     {
-        private const float Arriving = 1.5f;             // m from its goal: it reels in more gently from here
+        private const float Arriving = 1.5f;             // m from its goal: the least distance it starts reeling in more gently from
+        private const float ArrivingMargin = 1.5f;       // starts easing off this many times its stopping distance out
         private const float WeightCarried = 0.8f;        // how much "up" counts toward a hold being useful
 
         private Vector3[] _tension;   // each rope's pull this step (m/s²), before Max Total Pull shares it out
@@ -32,8 +33,9 @@ namespace Hotshot.Claimants
             Vector3 toGoal = Goal - knot;
             float goalDistance = toGoal.magnitude;
             Vector3 helps = (toGoal / Mathf.Max(goalDistance, 1e-3f) + Vector3.up * WeightCarried).normalized;
-            float arriving = Mathf.Min(1f, goalDistance / Arriving);
             Vector3 goalVelocity = TrackGoal(dt);
+            float cap = mostPull * -Physics.gravity.y;   // m/s², all ropes together
+            float arriving = Mathf.Min(1f, goalDistance / ArrivingDistance(velocity - goalVelocity, toGoal, goalDistance, cap));
 
             float most = strength * -Physics.gravity.y;   // m/s², per tentacle
             float k = most / give, c = 2f * Mathf.Sqrt(k) * ropeDamping;
@@ -65,7 +67,7 @@ namespace Hotshot.Claimants
                 float reel = 0f;
                 if (useful > 0.2f && closing < TopSpeed)
                 {
-                    reel = Mathf.Max(0f, closing) + reelSpeed * Mathf.Min(1f, useful + 0.2f) * arriving;
+                    reel = Mathf.Max(0f, closing) * arriving + reelSpeed * Mathf.Min(1f, useful + 0.2f) * arriving;
                     tentacle.Rope = Mathf.Max(0.05f, Mathf.Min(tentacle.Rope, distance) - reel * dt);
                 }
                 else tentacle.Rope = Mathf.Max(tentacle.Rope, Mathf.Min(tentacle.Length, distance));   // slack
@@ -81,7 +83,6 @@ namespace Hotshot.Claimants
             }
 
             // However many ropes pull, together they pull no harder than Max Total Pull; what they hold feels the same share.
-            float cap = mostPull * -Physics.gravity.y;
             float share = pull.magnitude > cap ? cap / pull.magnitude : 1f;
             for (int i = 0; i < _tentacles.Length; i++)
             {
@@ -111,6 +112,20 @@ namespace Hotshot.Claimants
             Vector3 unwanted = relative - toward * (approach * arriving);   // arriving: 1 far out, 0 at the goal
             unwanted.y = Mathf.Min(unwanted.y, 0f) * 0.3f + Mathf.Max(unwanted.y, 0f);   // let it fall; gravity isn't a swing
             return Vector3.ClampMagnitude(-unwanted * settle, cap);
+        }
+
+        /// <summary>
+        /// How far out from its goal it starts easing off (m): far enough to stop from how fast it's closing in, never
+        /// nearer than Arriving. Braking is Swing Braking (slowing in proportion to speed) or Max Total Pull, whichever
+        /// is weaker at this speed. As it slows, the zone shrinks with it, so it comes in on a speed it can stop from.
+        /// </summary>
+        private float ArrivingDistance(Vector3 relative, Vector3 toGoal, float goalDistance, float cap)
+        {
+            float approach = Vector3.Dot(relative, toGoal / Mathf.Max(goalDistance, 1e-3f));
+            if (approach <= 0f) return Arriving;
+            float byBraking = settle > 0f ? approach / settle : float.PositiveInfinity;   // proportional braking
+            float byStrength = approach * approach / (2f * Mathf.Max(cap, 0.1f));        // braking at full pull
+            return Mathf.Max(Arriving, Mathf.Max(byBraking, byStrength) * ArrivingMargin);
         }
 
         /// <summary>How fast its goal is moving (world), from where it was last step. A jump (new goal, teleport) counts as still.</summary>

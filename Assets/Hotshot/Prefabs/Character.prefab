@@ -709,7 +709,7 @@ MonoBehaviour:
     m_Bits: 257
   obstaclePadding: 0.15
   ignoreHeldCollision: 1
-  throwImpulse: 1000
+  throwImpulse: 120
   eye: {fileID: 5164063342185096184}
 --- !u!114 &1260412740578818392
 MonoBehaviour:

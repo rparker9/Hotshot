@@ -115,10 +115,13 @@ namespace Hotshot.Claimants
             [Header("Speed")]
             [Tooltip("What counts as ground under it (standing, and where dead tentacles lie). Leave vehicles out.")]
             public LayerMask groundLayers = 1;
+
             [Tooltip("Top speed when it isn't hungry. Its tentacles won't reel it in faster than this.")]
             [Unit("m/s")][Min(1f)] public float calmTopSpeed = 24f;
+
             [Tooltip("Top speed when it's starving.")]
             [Unit("m/s")][Min(1f)] public float desperateTopSpeed = 34f;
+
             [Tooltip("How much slower it is when it's nearly dead. 0.7 = 70% slower. Lost tentacles and lost health count equally.")]
             [Range(0f, 1f)] public float woundedSlowdown = 0.7f;
 
@@ -128,22 +131,30 @@ namespace Hotshot.Claimants
             [Tooltip("The most all its tentacles together can pull, as a multiple of its weight. Stops many holds adding up " +
                      "to a slingshot. Below ~1.5 hard braking shakes it off the truck.")]
             [Min(0.5f)] public float maxTotalPull = 2.5f;
+
             [Tooltip("How fast a tentacle reels it in toward its hold, on top of keeping up with how fast it's already going.")]
             [Unit("m/s")][Min(0f)] public float reelInSpeed = 8f;
+
             [Tooltip("How far a rope stretches before it pulls as hard as it can. Higher = soft, gooey lurching; " +
                      "lower = stiff ropes that snap it about.")]
             [Unit("m")][Range(0.05f, 1f)] public float ropeStretch = 0.35f;
+
             [Tooltip("How much ropes resist bouncing. 1 = no bounce; below 1 they twang; above 1 they feel like syrup.")]
             [Range(0.2f, 2f)] public float ropeBounceDamping = 1f;
+
+            // With Swing Braking at 2, stopping from 24 m/s puts the zone about 18 m out. If it now creeps in too early and looks timid, raise Swing Braking (the zone shrinks as braking gets stronger) or drop ArrivingMargin to about 1.2.
+            // With Swing Braking at 0, byBraking is infinite, so it would ease off everywhere.That was already a broken setting, but now you'd see it as a claimant that barely moves.
             [Tooltip("How quickly its holds brake motion it doesn't want: swinging, overshooting, coming in too fast. " +
                      "Never slows it heading for its goal. 0 = swings like a pendulum; 2 = a wobble or two; 6 = stops dead.")]
             [Unit("1/s")][Range(0f, 10f)] public float swingBraking = 2f;
+         
             [Tooltip("When it's stuck, how much its ropes pump to swing it free.")]
             [Range(0f, 0.4f)] public float stuckSwingPump = 0.15f;
 
             [Header("Reaching for holds")]
             [Tooltip("How fast a tentacle strikes at a new hold, on top of how fast it's moving.")]
             [Unit("m/s")][Min(0.5f)] public float tentacleStrikeSpeed = 14f;
+
             [Tooltip("Tentacles reaching for new holds at once while it has a steady hold. (In a panic, all of them.)")]
             [Range(1, 8)] public int tentaclesReachingAtOnce = 3;
         }

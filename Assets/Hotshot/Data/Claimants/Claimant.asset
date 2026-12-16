@@ -24,10 +24,10 @@ MonoBehaviour:
   growth:
     startingBiomass: 20
     biomassAtBaseSize: 20
-    maxBiomass: 107
+    maxBiomass: 207
     minBiomass: 3
     minTentacles: 4
-    healthPerBiomass: 50
+    healthPerBiomass: 20
     speedBonusFromSize: 0.5
     biomassLostPerSeveredTentacle: 1
     tentacleRegrowTime: 3

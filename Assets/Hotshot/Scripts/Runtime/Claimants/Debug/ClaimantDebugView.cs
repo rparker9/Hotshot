@@ -111,7 +111,7 @@ namespace Hotshot.Claimants
             foreach (ClaimantMind mind in _minds)
             {
                 if (mind == null || !mind.Motor.IsSpawned) continue;
-                if (_lines) DrawTargetLine(cam, mind);
+                if (_lines && !mind.Wounds.IsDead) DrawTargetLine(cam, mind);
                 if (_tags || mind == focused) DrawTag(cam, mind, mind == focused);
             }
             if (_focusPanel) DrawPanel(focused);

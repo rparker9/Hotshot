@@ -136,9 +136,6 @@ namespace Hotshot.Claimants
                     _roll = Quaternion.AngleAxis(speed / Radius * Mathf.Rad2Deg * dt, Vector3.Cross(Vector3.up, flat / speed)) * _roll;
             }
 
-            // Dead bodies can be carried; live ones can't (the Pickup only lists itself while enabled).
-            if (_pickup != null && _pickup.enabled != dead) _pickup.enabled = dead;
-
             // Each lump on its own spring.
             float stiffness = Mathf.Lerp(240f, 50f, looseness), damping = Mathf.Lerp(14f, 7f, looseness);
             for (int i = 0; i < Lumps.Length; i++)

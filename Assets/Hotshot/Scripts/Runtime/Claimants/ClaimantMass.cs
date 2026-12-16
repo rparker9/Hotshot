@@ -205,16 +205,22 @@ namespace Hotshot.Claimants
         {
             _motor = GetComponent<ClaimantMotor>();
             _biomass = GetComponent<ClaimantBiomass>();
+            _pickup = GetComponent<Pickup>();
+
             if (_motor == null)
             {
                 Debug.LogError($"[ClaimantMass] {name}: no ClaimantMotor beside it, so it has no Profile and no mind. Disabled.", this);
                 enabled = false;
                 return;
             }
+
             // Hitboxes now (Health finds them in its Awake): the knot, and a few along each tentacle.
-            if (!TryGetComponent(out Hotshot.Combat.Health _)) return;
+            if (!TryGetComponent(out Hotshot.Combat.Health _))
+                return;
+
             _hitbox = new ClaimantHitbox(transform, "Hitbox", Radius * 1.3f);
             _parts = new ClaimantHitbox[count, PartRadii.Length];
+
             for (int i = 0; i < count; i++)
                 for (int p = 0; p < PartRadii.Length; p++)
                     _parts[i, p] = new ClaimantHitbox(transform, $"Tentacle {i + 1} hitbox {p + 1}", PartRadii[p]);

@@ -166,7 +166,7 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   verb: Grab
   priority: 0
-  promptAnchor: {fileID: 0}
+  promptAnchor: {fileID: 5527063880149211002}
   promptAngle: 10
   interactRange: 2.5
   carryFollowSpeed: 20
