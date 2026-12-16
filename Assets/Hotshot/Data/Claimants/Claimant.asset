@@ -24,7 +24,7 @@ MonoBehaviour:
   growth:
     startingBiomass: 20
     biomassAtBaseSize: 20
-    maxBiomass: 207
+    maxBiomass: 107
     minBiomass: 3
     minTentacles: 4
     healthPerBiomass: 50

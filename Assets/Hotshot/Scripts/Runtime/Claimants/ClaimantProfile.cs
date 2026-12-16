@@ -82,7 +82,7 @@ namespace Hotshot.Claimants
             [Tooltip("The biomass at which it's exactly the size in Body (size 1).")]
             [Min(1f)] public float biomassAtBaseSize = 20f;
             [Tooltip("It never gets bigger than this. About 107 keeps it no bigger than the truck.")]
-            [Min(1f)] public float maxBiomass = 107f;
+            [Min(1f)] public float maxBiomass = 207f;
             [Tooltip("It never gets smaller than this, however much it loses.")]
             [Min(0.5f)] public float minBiomass = 3f;
 

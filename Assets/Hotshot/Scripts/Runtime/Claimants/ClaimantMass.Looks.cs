@@ -119,8 +119,15 @@ namespace Hotshot.Claimants
             _lastKnot = knot;
             _lastKnotVelocity = velocity;
 
+            // Dead bodies roll along the way they were going, and can be picked up; live ones can't (the Pickup only lists itself while enabled).
             bool dead = _dead || (_motor != null && _motor.Situation == ClaimantSituation.Dead);
-            if (dead)
+
+            // The Pickup is enabled only when the body is dead, so the player can pick it up.
+            if (_pickup != null && _pickup.enabled != dead) 
+                _pickup.enabled = dead;
+
+            // The knot rolls along the way it was going, as far as it travelled: it stops rolling when it stops sliding.
+            if (dead && (_pickup == null || !_pickup.IsHeld))
             {
                 // Rolls along the way it's going, as far as it travelled: it stops rolling when it stops sliding.
                 Vector3 flat = Flat(velocity);
@@ -128,6 +135,9 @@ namespace Hotshot.Claimants
                 if (speed > 0.01f)
                     _roll = Quaternion.AngleAxis(speed / Radius * Mathf.Rad2Deg * dt, Vector3.Cross(Vector3.up, flat / speed)) * _roll;
             }
+
+            // Dead bodies can be carried; live ones can't (the Pickup only lists itself while enabled).
+            if (_pickup != null && _pickup.enabled != dead) _pickup.enabled = dead;
 
             // Each lump on its own spring.
             float stiffness = Mathf.Lerp(240f, 50f, looseness), damping = Mathf.Lerp(14f, 7f, looseness);

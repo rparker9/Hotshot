@@ -1,6 +1,7 @@
 using UnityEngine;
 using Unity.Netcode;
 using Hotshot.Core;
+using Hotshot.Interaction;
 
 namespace Hotshot.Claimants
 {
@@ -104,6 +105,7 @@ namespace Hotshot.Claimants
 
         private Rigidbody _rb;
         private SphereCollider _shape;
+        private Pickup _pickup;
         private ClaimantMotor _motor;        // the mind's front door, and where its Profile is
         private ClaimantBiomass _biomass;    // how much it is made of: its size follows it
         private ClaimantHitbox _hitbox;      // the knot
@@ -140,10 +142,14 @@ namespace Hotshot.Claimants
         /// <summary>Make it, from the fields above, when it spawns: the server simulates it, the others only draw it.</summary>
         private void Build()
         {
-            if (_built) return;
-            if (material == null) Debug.LogError($"[ClaimantMass] {name}: no Material. It'll be drawn pink.", this);
+            if (_built) 
+                return;
 
-            _rb = gameObject.AddComponent<Rigidbody>();
+            if (material == null) 
+                Debug.LogError($"[ClaimantMass] {name}: no Material. It'll be drawn pink.", this);
+
+            // The knot's body: the one on the prefab (the Pickup needs it there), configured here.
+            if (!TryGetComponent(out _rb)) _rb = gameObject.AddComponent<Rigidbody>();
             _rb.mass = mass;
             _rb.isKinematic = !IsServer;   // the others place it where the server has it
             _rb.interpolation = IsServer ? RigidbodyInterpolation.Interpolate : RigidbodyInterpolation.None;
@@ -151,6 +157,7 @@ namespace Hotshot.Claimants
             _rb.constraints = RigidbodyConstraints.FreezeRotation;
             _rb.linearDamping = 0f;
 
+            // The knot's collider is on a layer that hits the world and vehicles, but not people or bullets. It doesn't turn.
             var shape = new GameObject("Physics");
             shape.transform.SetParent(transform, false);
             int layer = LayerMask.NameToLayer(PhysicsLayer);
@@ -165,7 +172,9 @@ namespace Hotshot.Claimants
                 frictionCombine = PhysicsMaterialCombine.Minimum, bounceCombine = PhysicsMaterialCombine.Minimum,
             };
 
+            // Build the knot's lumps and the tentacles' chains (ClaimantMass.Looks.cs).
             BuildLooks();
+
             // Every machine builds the same tentacles: the lengths come from its network id, not chance.
             var dice = new System.Random((int)(NetworkObjectId * 7919UL + 13UL));
             float Roll(float spread) => 1f + spread * (float)(dice.NextDouble() * 2.0 - 1.0);
@@ -182,9 +191,13 @@ namespace Hotshot.Claimants
             _sent = new NetHold[count];
             _touching = new bool[count];
             _severed = new bool[count];
+
+            // Build the knot's lumps and the tentacles' chains (ClaimantMass.Looks.cs).
             BuildGrowth();
             foreach (ClaimantTentacle tentacle in _tentacles)   // laid out once, so the first reach starts from its tip
                 tentacle.Draw(RootOf(tentacle, transform.position), null, Vector3.zero, 0f);
+
+            // Flag that it's built, so the server can simulate it and the others play it back.
             _built = true;
         }
 
