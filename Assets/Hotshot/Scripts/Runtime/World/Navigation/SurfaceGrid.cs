@@ -117,7 +117,7 @@ namespace Hotshot.World
 
         private void OnDrawGizmosSelected()
         {
-            Gizmos.color = new Color(0.4f, 0.8f, 1f, 0.5f);
+            Gizmos.color = new Color(0.4f, 0.8f, 1f, 0.5f); // Color: cyan, semi-transparent
             Gizmos.matrix = transform.localToWorldMatrix;
             Gizmos.DrawWireCube(Vector3.zero, size);
             Gizmos.matrix = Matrix4x4.identity;
@@ -129,7 +129,7 @@ namespace Hotshot.World
             if (view != null && view.camera != null) eye = view.camera.transform.position;
 #endif
             float radiusSq = drawRadius * drawRadius;
-            float dot = data.CellSize * 0.15f;
+            float dot = data.CellSize * 0.05f;
             Color crawl = new(0.6f, 0.6f, 0.6f, 0.35f), drop = new(0.3f, 0.5f, 1f, 0.8f);
 
             for (int i = 0; i < data.NodeCount; i++)
@@ -142,7 +142,7 @@ namespace Hotshot.World
                 {
                     float room = Mathf.InverseLerp(1f, 6f, data.Clearance[i]);
                     Gizmos.color = Color.Lerp(Color.red, Color.green, room);
-                    Gizmos.DrawCube(p, Vector3.one * dot);
+                    Gizmos.DrawSphere(p, dot);
                 }
                 if (!drawLinks) continue;
                 Gizmos.color = crawl;
