@@ -145,12 +145,13 @@ namespace Hotshot.Claimants
         // TAKING HOLD
         // ============================================================
 
-        /// <summary>A work tentacle can reach what its job needs (it's touching it).</summary>
+        /// <summary>A work tentacle can reach what its job needs (it's touching it), with nothing of the place in the way.</summary>
         private bool Reaches(int i, Vector3 knot)
         {
             Vector3 root = RootOf(_tentacles[i], knot);
             return _motor != null && _motor.WorkTarget(i, root, out Vector3 point)
-                   && Vector3.Distance(root, point) <= _tentacles[i].Length * 1.02f;
+                   && Vector3.Distance(root, point) <= _tentacles[i].Length * 1.02f
+                   && ClearOfPlace(root, point);
         }
 
         /// <summary>The ground, for standing on: the mind's ground layers, or everything but itself and people.</summary>
