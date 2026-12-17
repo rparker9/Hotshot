@@ -4,8 +4,8 @@ namespace Hotshot.Claimants
 {
     /// <summary>
     /// Where to be for what it wants. The urges say what to get to; this turns that into a goal. Getting there is the
-    /// body's business (ClaimantMass finds its own holds round, over and onto anything), so there's no route-finding
-    /// here: only a place. Server only, like the mind.
+    /// body's business (ClaimantMass finds its own holds, and its way round the place on a SurfaceGrid), so there's no
+    /// route-finding here: only a place, on a real surface where there's a grid. Server only, like the mind.
     ///
     /// Every way of getting somewhere goes through here, so an urge only says what it wants to get to.
     /// </summary>
@@ -16,6 +16,8 @@ namespace Hotshot.Claimants
         private readonly ClaimantMind _me;
         private bool _braced;       // holding its ground: the spot was fixed when it started (Brace)
         private Vector3 _bracedAt;  // world
+        private Vector3 _reachFor;  // world: what ReachFor last worked out a spot for
+        private Vector3? _reachSpot;
 
         public ClaimantRoutes(ClaimantMind me) => _me = me;
 
@@ -38,10 +40,19 @@ namespace Hotshot.Claimants
                 if (_me.IsThinking) ClimbTo(Motor.Vehicle.InverseTransformPoint(at));
                 return;
             }
-            Vector3 away = _me.Body.transform.position - at;
-            away.y = 0f;
-            if (away.sqrMagnitude < 0.01f) away = Vector3.forward;
-            StandAt(at + away.normalized * (_me.Profile.body.tentacleLength * _me.Body.Scale * share));
+            // On a surface within reach of it that can see it, if the place has a surface grid (food on top of a wall:
+            // the top of the wall beside it). Worked out again when it thinks, or when the thing has moved.
+            float reach = _me.Profile.body.tentacleLength * _me.Body.Scale * share;
+            if (_me.IsThinking || (at - _reachFor).sqrMagnitude > 0.25f || !_reachSpot.HasValue)
+            {
+                _reachFor = at;
+                Vector3 away = _me.Body.transform.position - at;
+                away.y = 0f;
+                if (away.sqrMagnitude < 0.01f) away = Vector3.forward;
+                Vector3 ideal = at + away.normalized * reach;   // on the side it's coming from, at the thing's height
+                _reachSpot = _me.Body.TryStandNear(at, reach, ideal, out Vector3 spot) ? spot : ideal;
+            }
+            StandAt(_reachSpot.Value);
         }
 
         /// <summary>Hold its ground where it is now (pulling something in): the spot is fixed until it goes anywhere else.</summary>

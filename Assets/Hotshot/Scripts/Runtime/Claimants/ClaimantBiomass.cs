@@ -108,7 +108,8 @@ namespace Hotshot.Claimants
 
         /// <summary>
         /// Every machine: food its tentacles have hold of is dragged toward its knot, by the food's center, so the rest of
-        /// it trails behind. On the server the claimant feels the same pull back.
+        /// it trails behind, but only while nothing of the place is in between (it isn't hauled into a wall). On the server
+        /// the claimant feels the same pull back.
         /// </summary>
         private void FixedUpdate()
         {
@@ -119,6 +120,7 @@ namespace Hotshot.Claimants
             if (!Dragging || Meal == null || knotVelocity.magnitude > 80f) return;   // a jump: placed, not moved
             Rigidbody food = Meal.CenterBody;
             if (food == null || food.isKinematic) return;   // nothing to drag right now (Organic reports a missing body)
+            if (!_mass.ClearOfPlace(food.position, knot)) return;   // only along a clear line: never into a wall
 
             Vector3 wanted = (knot - food.position) * DragStiffness + (knotVelocity - food.linearVelocity) * DragDamping;   // m/s²
             Vector3 force = Vector3.ClampMagnitude(wanted * Meal.TotalMass, Profile.eating.foodDragForce);   // N

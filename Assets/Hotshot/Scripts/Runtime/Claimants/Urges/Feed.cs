@@ -9,9 +9,10 @@ namespace Hotshot.Claimants
     /// it goes for the highest; it sticks with what it's after unless something is clearly better (Food Switch Margin), so it
     /// doesn't dither between two bodies, and once it's absorbing it doesn't switch at all.
     ///
-    /// Eating: it stops at tentacle's length (Grab Food At Reach), and a few tentacles (Tentacles On Food) take hold of the food. Then it
+    /// Eating: it stops at tentacle's length (Grab Food At Reach), on a surface that can see the food where the place has
+    /// a surface grid, and a few tentacles (Tentacles On Food) take hold of the food. Then, with a clear line to it, it
     /// braces where it stands while they drag the food in (ClaimantBiomass drags it, on every machine, and the claimant
-    /// feels the pull back). Close enough to the knot, it absorbs it: biomass moves from the food to the claimant, hunger
+    /// feels the pull back); with something in the way, it climbs to the food first. Close enough to the knot, it absorbs it: biomass moves from the food to the claimant, hunger
     /// drops, and it slows right down. Eaten to nothing, the food is gone.
     /// </summary>
     public sealed class Feed : ClaimantUrge
@@ -59,8 +60,10 @@ namespace Hotshot.Claimants
                 if (Me.Motor.Jobs[i].Kind == JobKind.Eat && Me.Body.IsTouching(i)) holding++;
             Me.Biomass.ServerSetMeal(_target, holding > 0);
             if (holding > 0) _target.ServerHeld(Me.Body.transform.position);   // a character goes down, and stays down
-            // It has it: hold its ground and haul it in. (On the truck there's no ground to hold: it keeps climbing to it.)
-            if (holding > 0 && !Me.Motor.IsOnVehicle(_target.Center)) Me.Routes.Brace();
+            // It has it: hold its ground and haul it in, if nothing of the place is in the way (it can only haul along a
+            // clear line). Otherwise it climbs to it first. (On the truck there's no ground to hold: it keeps climbing.)
+            bool clear = holding > 0 && Me.Body.ClearOfPlace(_target.Center, Me.Body.transform.position);
+            if (clear && !Me.Motor.IsOnVehicle(_target.Center)) Me.Routes.Brace();
             else Me.Routes.ReachFor(_target.Center, Me.Profile.eating.grabFoodAtReach);
 
             ClaimantProfile.Eating eating = Me.Profile.eating;
