@@ -352,6 +352,8 @@ namespace Hotshot.Characters
         // LIFECYCLE
         // ============================================================
 
+        private CharacterDebugSubject _debug;
+
         public override void OnNetworkSpawn()
         {
             _held.OnValueChanged += OnHeldValueChanged;
@@ -370,6 +372,9 @@ namespace Hotshot.Characters
             if (Locomotion != null) Locomotion.OnPlayerSpawned();
             if (UpperBody != null) UpperBody.OnPlayerSpawned();
             if (WeaponPose != null) WeaponPose.OnPlayerSpawned();
+
+            _debug = new CharacterDebugSubject(this);
+            DebugSubjects.Add(this, _debug);   // the debug overlay (F3)
 
             if (!IsOwner) return;
 
@@ -397,6 +402,7 @@ namespace Hotshot.Characters
         public override void OnNetworkDespawn()
         {
             _held.OnValueChanged -= OnHeldValueChanged;
+            DebugSubjects.Remove(_debug);
 
             // Let the switched parts clean up (cursor, fallback camera...) before the character goes away.
             foreach (Behaviour behaviour in _localOnly)

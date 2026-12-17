@@ -4504,7 +4504,6 @@ GameObject:
   - component: {fileID: 3901544354220286005}
   - component: {fileID: 2655588921673910568}
   - component: {fileID: 8638739372998249457}
-  - component: {fileID: 1003303925689780710}
   - component: {fileID: 7131317309329726832}
   m_Layer: 0
   m_Name: AppRoot
@@ -4680,22 +4679,6 @@ MonoBehaviour:
   toggleKey: 96
   visibleOnStart: 0
   scale: 1
---- !u!114 &1003303925689780710
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8413015381769043336}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 853dca6cb5f8f3e4794d8edb837a7940, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Hotshot.Player::Hotshot.Player.PlayerDebugOverlay
-  toggleKey: 96
-  visibleOnStart: 0
-  scale: 1
-  width: 420
 --- !u!114 &7131317309329726832
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -5,8 +5,8 @@ using Hotshot.Core;
 namespace Hotshot.Characters
 {
     /// <summary>
-    /// Debugging: what the F3 readout (CharacterDebugOverlay) shows about this ragdoll, and "Knock me down" in the debug
-    /// menu (` to open; DebugCommands) that knocks your own player down on demand (editor and development builds only).
+    /// Debugging: what the debug overlay (F3: CharacterDebugSubject) shows about this ragdoll, and "Knock me down" in the
+    /// debug menu (` to open; DebugCommands) that knocks your own player down on demand (editor and development builds only).
     /// </summary>
     public sealed partial class CharacterRagdoll
     {
@@ -69,35 +69,49 @@ namespace Hotshot.Characters
                                            : IsOwner ? "server, its NPC: simulates" : "server: simulates")
                                         : (IsOwner ? "owner: plays back, moves the root" : "client: plays back");
 
-        /// <summary>One or two lines of rich text for the debug overlay.</summary>
-        public string DebugSummary()
+        /// <summary>For the debug overlay's tag: down or getting up (with how long), else nothing.</summary>
+        internal string DebugPhase(out Color colour)
         {
-            if (!_ready) return "<color=#ff6060>not set up (see the errors)</color>";
-
-            RagdollState net = _state.Value;
-            string phase = _phase switch
+            colour = DebugStyle.Neutral;
+            if (!_ready || _phase == Phase.Up) return "";
+            float time = Time.time - _phaseStartTime;
+            if (_phase == Phase.Down)
             {
-                Phase.Up => "Up",
-                Phase.Down => "<color=#ffb040><b>DOWN</b></color>",
-                _ => $"<color=#80c0ff>GETTING UP {_blend:0.00}</color>",
-            };
-            string netPhase = net.Down ? "down" : "up";
-            string knock = net.Knockdowns == _knockdowns ? $"#{_knockdowns}" : $"<color=#ff6060>#{_knockdowns} vs net #{net.Knockdowns}</color>";
+                colour = DebugStyle.Warn;
+                return $"DOWN {time:0.0}s";
+            }
+            colour = DebugStyle.Vehicle;
+            return $"GETTING UP {_blend:0.00}";
+        }
+
+        /// <summary>The debug overlay's Ragdoll section: phase, network, this machine's part, and anything wrong.</summary>
+        internal void DebugRows(DebugSheet sheet)
+        {
+            if (!_ready)
+            {
+                sheet.Row("State", "not set up (see the errors)", DebugStyle.Bad);
+                return;
+            }
+            RagdollState net = _state.Value;
+            string phase = _phase switch { Phase.Up => "Up", Phase.Down => "DOWN", _ => $"GETTING UP {_blend:0.00}" };
+            Color phaseColour = _phase switch { Phase.Up => DebugStyle.Text, Phase.Down => DebugStyle.Warn, _ => DebugStyle.Vehicle };
+            sheet.Row("Phase", $"{phase} for {Time.time - _phaseStartTime:0.0}s", phaseColour);
+
+            bool agrees = net.Knockdowns == _knockdowns;
+            sheet.Row("Net", $"{(net.Down ? "down" : "up")} #{net.Knockdowns}" + (agrees ? "" : $" (here #{_knockdowns})"),
+                      agrees ? (Color?)null : DebugStyle.Bad);
+            if (_missedKnockdowns > 0) sheet.Row("Missed", $"{_missedKnockdowns} knockdowns", DebugStyle.Warn);
+            sheet.Row("Here", Role);
 
             float gap = RootGap();
-            string gapText = gap > MaxRootGap ? $"<color=#ff6060>{gap:0.00} m</color>" : $"{gap:0.00} m";
-            string body = PhysicsOn ? "   simulating" : "";
-            string missed = _missedKnockdowns > 0 ? $"   missed {_missedKnockdowns}" : "";
-            string poses = "";
+            sheet.Row("Root gap", $"{gap:0.00} m{(PhysicsOn ? ", simulating" : "")}", gap > MaxRootGap ? DebugStyle.Bad : (Color?)null);
             if (!IsServer && _phase == Phase.Down)
             {
                 (int count, float behind) = PoseBuffer();
-                poses = count == 0 ? "   <color=#ff6060>no poses yet</color>" : $"   poses {count}, {behind * 1000f:0} ms behind";
+                sheet.Row("Poses", count == 0 ? "none yet" : $"{count}, {behind * 1000f:0} ms behind",
+                          count == 0 ? DebugStyle.Bad : (Color?)null);
             }
-            string errors = _invariantErrors > 0 ? $"   <color=#ff6060><b>{_invariantErrors} invariant errors</b></color>" : "";
-
-            return $"{phase} for {Time.time - _phaseStartTime:0.0}s   net {netPhase} {knock}{missed}   ({Role})\n" +
-                   $"   root→pelvis {gapText}{body}{poses}{errors}";
+            if (_invariantErrors > 0) sheet.Row("Errors", $"{_invariantErrors} invariant errors", DebugStyle.Bad);
         }
     }
 }
