@@ -30,12 +30,12 @@ namespace Hotshot.Claimants
         private void Pull(float dt)
         {
             Vector3 knot = _rb.position, velocity = _rb.linearVelocity;
-            Vector3 toGoal = Goal - knot;
+            Vector3 toGoal = Steer - knot;   // its goal, or the next bit of the way round to it
             float goalDistance = toGoal.magnitude;
             Vector3 helps = (toGoal / Mathf.Max(goalDistance, 1e-3f) + Vector3.up * WeightCarried).normalized;
             Vector3 goalVelocity = TrackGoal(dt);
             float cap = mostPull * -Physics.gravity.y;   // m/s², all ropes together
-            float arriving = Mathf.Min(1f, goalDistance / ArrivingDistance(velocity - goalVelocity, toGoal, goalDistance, cap));
+            float arriving = Mathf.Min(1f, WayLeft(goalDistance) / ArrivingDistance(velocity - goalVelocity, toGoal, goalDistance, cap));
 
             float most = strength * -Physics.gravity.y;   // m/s², per tentacle
             float k = most / give, c = 2f * Mathf.Sqrt(k) * ropeDamping;

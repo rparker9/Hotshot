@@ -33,10 +33,12 @@ namespace Hotshot.Claimants
         private void Think(float dt)
         {
             _ = Mask;   // worked out once, before anything casts with it
-            Vector3 knot = _rb.position, velocity = _rb.linearVelocity, goal = Goal;
+            // It heads for Steer (its goal, or the next bit of the way round to it); how far it has to go is all the way.
+            Vector3 knot = _rb.position, velocity = _rb.linearVelocity, goal = Steer;
             Vector3 toGoal = goal - knot;
-            float goalDistance = toGoal.magnitude;
-            Vector3 goalWay = toGoal / Mathf.Max(goalDistance, 1e-3f);
+            float steerDistance = toGoal.magnitude;
+            float goalDistance = WayLeft(steerDistance);
+            Vector3 goalWay = toGoal / Mathf.Max(steerDistance, 1e-3f);
             Vector3 helps = (goalWay + Vector3.up * WeightCarried).normalized;
             float now = Time.time;
 

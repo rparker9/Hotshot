@@ -9,7 +9,8 @@ namespace Hotshot.Claimants
     /// <summary>
     /// What claimants are thinking, on screen. Three layers, each switched in the debug menu (` > Claimant view):
     ///   Tags:   over every claimant, what it's doing (colour = urge) and its state, so a swarm reads at a glance.
-    ///   Lines:  from every claimant to what it's after: food (green), a person (red), else where it's going (grey).
+    ///   Lines:  from every claimant to what it's after: food (green), a person (red), else where it's going (grey);
+    ///           cyan along the route ahead when it's finding its way round something (SurfaceGrid).
     ///   Focus:  one claimant in full, in a panel on the right: body, mood, every urge's want as a bar, its target.
     ///           By default the one nearest the middle of the screen (look at it); "Focus next" pins one instead,
     ///           "Focus what I look at" goes back to following your view. The focused one is ringed.
@@ -25,6 +26,7 @@ namespace Hotshot.Claimants
         private static readonly Color FeedColour = new(0.45f, 0.9f, 0.35f);
         private static readonly Color FightColour = new(1f, 0.35f, 0.3f);
         private static readonly Color FleeColour = new(1f, 0.85f, 0.25f);
+        private static readonly Color RouteColour = new(0.3f, 0.9f, 1f);
 
 #if UNITY_EDITOR || DEBUG
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -157,8 +159,21 @@ namespace Hotshot.Claimants
                 to = mind.Body.Goal;
                 colour = new Color(1f, 1f, 1f, 0.35f);
             }
+            DrawRoute(cam, mind.Body);
             if (!OnScreen(cam, from, out Vector2 a) || !OnScreen(cam, to, out Vector2 b)) return;
             Line(a, b, colour, 2f);
+        }
+
+        /// <summary>Following a route round something: the bit ahead it's looked along (cyan), from its knot.</summary>
+        private void DrawRoute(Camera cam, ClaimantMass body)
+        {
+            if (!body.Routing || body.Route.Count == 0) return;
+            Vector3 last = body.transform.position;
+            foreach (Vector3 p in body.Route)
+            {
+                if (OnScreen(cam, last, out Vector2 a) && OnScreen(cam, p, out Vector2 b)) Line(a, b, RouteColour, 3f);
+                last = p;
+            }
         }
 
         private void DrawPanel(ClaimantMind mind)

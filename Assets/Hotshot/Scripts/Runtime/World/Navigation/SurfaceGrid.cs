@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using Hotshot.Core;
 
@@ -11,6 +12,8 @@ namespace Hotshot.World
     ///
     /// Debug: select it to see the nodes (coloured by room: red = tight, green = open) and links (grey = crawl,
     /// blue = drop) near the Scene camera.
+    ///
+    /// Creatures find the grid they're in with At(position). Not baked: an error when something asks for it.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class SurfaceGrid : MonoBehaviour
@@ -34,6 +37,41 @@ namespace Hotshot.World
         [Unit("m")][SerializeField, Min(1f)] private float drawRadius = 25f;
         [Tooltip("Only draw nodes with at least this much room (cells). 1 = all.")]
         [SerializeField, Range(1, SurfaceGridBaker.MaxClearance)] private int drawMinClearance = 1;
+
+        private static readonly List<SurfaceGrid> s_all = new();
+        private bool _warnedUnbaked;
+
+        /// <summary>The enabled, baked grid whose box holds this point, or null.</summary>
+        public static SurfaceGrid At(Vector3 world)
+        {
+            foreach (SurfaceGrid grid in s_all)
+            {
+                if (!grid.Contains(world)) continue;
+                if (grid.data != null && grid.data.IsValid) return grid;
+                if (!grid._warnedUnbaked)
+                {
+                    Debug.LogError($"[SurfaceGrid] {grid.name}: not baked (or baked by an older version), so nothing " +
+                                   "can find its way here. Press Bake in its Inspector.", grid);
+                    grid._warnedUnbaked = true;
+                }
+            }
+            return null;
+        }
+
+        private void OnEnable() => s_all.Add(this);
+        private void OnDisable() => s_all.Remove(this);
+
+        // Statics survive Play Mode when domain reload is off; start each session clean.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => s_all.Clear();
+
+        /// <summary>This point (world) is inside the grid's box.</summary>
+        public bool Contains(Vector3 world)
+        {
+            Vector3 local = transform.InverseTransformPoint(world);
+            return Mathf.Abs(local.x) <= size.x * 0.5f && Mathf.Abs(local.y) <= size.y * 0.5f
+                && Mathf.Abs(local.z) <= size.z * 0.5f;
+        }
 
         public Vector3 Size => size;
         public float CellSize => cellSize;
@@ -59,7 +97,7 @@ namespace Hotshot.World
         /// <summary>The node nearest a world point, searching up to Radius cells around it; -1 if none.</summary>
         public int NearestNode(Vector3 world, int radius = 2)
         {
-            if (data == null || data.NodeCount == 0) return -1;
+            if (data == null || !data.IsValid) return -1;
             Vector3Int centre = CellAt(world);
             int best = -1;
             float bestSq = float.MaxValue;
@@ -84,7 +122,7 @@ namespace Hotshot.World
             Gizmos.DrawWireCube(Vector3.zero, size);
             Gizmos.matrix = Matrix4x4.identity;
 
-            if (data == null || data.NodeCount == 0 || (!drawNodes && !drawLinks)) return;
+            if (data == null || !data.IsValid || (!drawNodes && !drawLinks)) return;
             Vector3 eye = transform.position;
 #if UNITY_EDITOR
             var view = UnityEditor.SceneView.lastActiveSceneView;
@@ -107,14 +145,15 @@ namespace Hotshot.World
                     Gizmos.DrawCube(p, Vector3.one * dot);
                 }
                 if (!drawLinks) continue;
-                for (int l = data.LinkStart[i]; l < data.LinkStart[i + 1]; l++)
+                Gizmos.color = crawl;
+                for (int bit = 0; bit < SurfaceGridData.Around.Length; bit++)
                 {
-                    bool isDrop = data.LinkKinds[l] == (byte)SurfaceGridData.LinkKind.Drop;
-                    int to = data.LinkTo[l];
-                    if (!isDrop && to < i) continue;   // crawl links go both ways: draw each once
-                    Gizmos.color = isDrop ? drop : crawl;
-                    Gizmos.DrawLine(p, NodePosition(to));
+                    int to = data.StepTo(i, bit);
+                    if (to > i) Gizmos.DrawLine(p, NodePosition(to));   // crawls go both ways: draw each once
                 }
+                data.DropsFrom(i, out int start, out int end);
+                Gizmos.color = drop;
+                for (int d = start; d < end; d++) Gizmos.DrawLine(p, NodePosition(data.DropTo[d]));
             }
         }
     }

@@ -11,8 +11,8 @@ namespace Hotshot.World
     ///  2. Distance: how far each empty cell is from the nearest solid one (cells, counting diagonals).
     ///  3. Nodes: empty cells touching solid (distance 1).
     ///  4. Clearance: from each node, how far open space runs straight out from its surface.
-    ///  5. Links: Crawl to every neighbouring node (26 around) unless the step would cut through a solid corner;
-    ///     Drop from a node with open air below to the next node underneath, within Max Drop.
+    ///  5. Steps: crawl to every neighbouring node (26 around) unless the step would cut through a solid corner, as a
+    ///     bit each; drops from a node with open air below to the next node underneath, within Max Drop.
     /// </summary>
     public static class SurfaceGridBaker
     {
@@ -138,49 +138,43 @@ namespace Hotshot.World
             for (int k = 0; k < nodes.Count; k++)
                 clearance[k] = ClearanceAt(Cell(nodes[k], n), n, solid, distance);
 
-            // ---- 5. Links ----
+            // ---- 5. Steps and drops ----
             progress?.Invoke(0.94f, "Linking");
             int maxDrop = Mathf.Max(2, Mathf.RoundToInt(grid.MaxDrop / cell));
-            var linkStart = new int[nodes.Count + 1];
-            var linkTo = new List<int>(nodes.Count * 8);
-            var linkKind = new List<byte>(nodes.Count * 8);
+            var steps = new int[nodes.Count];
+            var dropFrom = new List<int>();
+            var dropTo = new List<int>();
+            int crawls = 0;
             for (int k = 0; k < nodes.Count; k++)
             {
-                linkStart[k] = linkTo.Count;
                 Vector3Int c = Cell(nodes[k], n);
 
                 for (int a = 0; a < Around.Length; a++)
                 {
                     Vector3Int o = c + Around[a];
                     if (!Inside(o, n)) continue;
-                    int other = nodeOf[Index(o.x, o.y, o.z, n)];
-                    if (other < 0 || !CanStep(c, a, n, solid)) continue;
-                    linkTo.Add(other);
-                    linkKind.Add((byte)SurfaceGridData.LinkKind.Crawl);
+                    if (nodeOf[Index(o.x, o.y, o.z, n)] < 0 || !CanStep(c, a, n, solid)) continue;
+                    steps[k] |= 1 << a;
+                    crawls++;
                 }
 
                 // Drop: open air straight below (no node, no solid), so it can let go and fall to the next surface.
                 Vector3Int below = c + Vector3Int.down;
-                if (Inside(below, n))
+                if (!Inside(below, n)) continue;
+                int b = Index(below.x, below.y, below.z, n);
+                if (solid[b] || nodeOf[b] >= 0) continue;
+                for (int fall = 2; fall <= maxDrop; fall++)
                 {
-                    int b = Index(below.x, below.y, below.z, n);
-                    if (!solid[b] && nodeOf[b] < 0)
-                    {
-                        for (int fall = 2; fall <= maxDrop; fall++)
-                        {
-                            Vector3Int f = c + Vector3Int.down * fall;
-                            if (!Inside(f, n)) break;
-                            int fi = Index(f.x, f.y, f.z, n);
-                            if (solid[fi]) break;
-                            if (nodeOf[fi] < 0) continue;
-                            linkTo.Add(nodeOf[fi]);
-                            linkKind.Add((byte)SurfaceGridData.LinkKind.Drop);
-                            break;
-                        }
-                    }
+                    Vector3Int f = c + Vector3Int.down * fall;
+                    if (!Inside(f, n)) break;
+                    int fi = Index(f.x, f.y, f.z, n);
+                    if (solid[fi]) break;
+                    if (nodeOf[fi] < 0) continue;
+                    dropFrom.Add(k);
+                    dropTo.Add(nodeOf[fi]);
+                    break;
                 }
             }
-            linkStart[nodes.Count] = linkTo.Count;
 
             // ---- Store ----
             data.CellSize = cell;
@@ -188,13 +182,14 @@ namespace Hotshot.World
             data.Nodes = new int[nodes.Count];
             for (int k = 0; k < nodes.Count; k++) data.Nodes[k] = SurfaceGridData.PackCell(Cell(nodes[k], n));
             data.Clearance = clearance;
-            data.LinkStart = linkStart;
-            data.LinkTo = linkTo.ToArray();
-            data.LinkKinds = linkKind.ToArray();
-            data.LinkGates = new byte[linkTo.Count];
+            data.Steps = steps;
+            data.Gates = new byte[nodes.Count];
+            data.DropFrom = dropFrom.ToArray();
+            data.DropTo = dropTo.ToArray();
             data.ClearLookup();
             data.BakeInfo = $"{System.DateTime.Now:yyyy-MM-dd HH:mm}: {n.x}×{n.y}×{n.z} cells of {cell:0.##} m, " +
-                            $"{nodes.Count:N0} nodes, {linkTo.Count:N0} links, {timer.Elapsed.TotalSeconds:0.0} s";
+                            $"{nodes.Count:N0} nodes, {crawls:N0} crawl steps, {dropFrom.Count:N0} drops, " +
+                            $"{timer.Elapsed.TotalSeconds:0.0} s";
             return true;
         }
 
@@ -202,24 +197,14 @@ namespace Hotshot.World
         // HELPERS
         // ============================================================
 
-        /// <summary>The 26 cells around one.</summary>
-        private static readonly Vector3Int[] Around = BuildAround();
+        /// <summary>The 26 cells around one, in the order the grid's step bits use.</summary>
+        private static readonly Vector3Int[] Around = SurfaceGridData.Around;
 
         /// <summary>
         /// For each of the 26 steps, the in-between cells of every order its axis moves can be taken in. A diagonal
         /// step is allowed if at least one order passes only empty cells: it wraps round an edge, never through a corner.
         /// </summary>
         private static readonly Vector3Int[][][] Paths = BuildPaths();
-
-        private static Vector3Int[] BuildAround()
-        {
-            var list = new List<Vector3Int>(26);
-            for (int y = -1; y <= 1; y++)
-            for (int z = -1; z <= 1; z++)
-            for (int x = -1; x <= 1; x++)
-                if (x != 0 || y != 0 || z != 0) list.Add(new Vector3Int(x, y, z));
-            return list.ToArray();
-        }
 
         private static Vector3Int[][][] BuildPaths()
         {

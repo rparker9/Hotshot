@@ -311,6 +311,7 @@ namespace Hotshot.Claimants
                 return;
 
             float dt = Time.fixedDeltaTime;
+            FindWay();
             Think(dt);
             if (!_dead) 
                 Pull(dt);
