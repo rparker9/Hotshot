@@ -90,7 +90,7 @@ namespace Hotshot.Player
         // PAUSE
         // ============================================================
 
-        /// <summary>Esc: closes an open menu (e.g. the debug menu) first, otherwise pauses or unpauses.</summary>
+        /// <summary>Esc: closes an open menu (e.g. the debug console) first, otherwise pauses or unpauses.</summary>
         private void OnPausePressed(InputAction.CallbackContext _)
         {
             if (MenuFocus.IsOpen) MenuFocus.Set(false);

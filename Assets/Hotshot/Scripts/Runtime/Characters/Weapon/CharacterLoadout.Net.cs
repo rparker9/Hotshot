@@ -116,28 +116,5 @@ namespace Hotshot.Characters
 
         private ushort ClampAmmo(int family, int rounds) =>
             (ushort)Mathf.Clamp(rounds, 0, Mathf.Min(gun.Get(family).maxCarried, ushort.MaxValue));
-
-        // ============================================================
-        // DEBUG (host)
-        // ============================================================
-
-        private bool _registeredDebug;
-
-        /// <summary>HOST: once its own player exists, add the Weapons commands. They act on every character.</summary>
-        private void RegisterDebugCommands()
-        {
-            if (_registeredDebug || !IsReady) return;
-            if (!TryGetComponent(out CharacterRoot player) || !player.IsLocal) return;
-            _registeredDebug = true;
-
-            DebugCommands.Add(this, "Weapons", "Unlock every mod (everyone)", () =>
-            {
-                foreach (CharacterLoadout loadout in FindObjectsByType<CharacterLoadout>()) loadout.ServerUnlockAll();
-            }, hostOnly: true);
-            DebugCommands.Add(this, "Weapons", "Refill ammo (everyone)", () =>
-            {
-                foreach (CharacterLoadout loadout in FindObjectsByType<CharacterLoadout>()) loadout.ServerRefill();
-            }, hostOnly: true);
-        }
     }
 }

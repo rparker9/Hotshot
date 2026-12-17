@@ -94,12 +94,9 @@ namespace Hotshot.Characters
             }
         }
 
-        public override void OnNetworkDespawn() => DebugCommands.RemoveAll(this);
-
-        /// <summary>OWNER: draw once the families arrive (Draw On Spawn). HOST: the Weapons debug commands.</summary>
+        /// <summary>OWNER: draw once the families arrive (Draw On Spawn).</summary>
         private void Update()
         {
-            if (IsServer) RegisterDebugCommands();
             if (!IsOwner || !IsReady) return;
 
             if (!drawOnSpawn || _drewFirstGun) return;

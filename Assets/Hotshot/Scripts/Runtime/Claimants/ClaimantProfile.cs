@@ -77,7 +77,7 @@ namespace Hotshot.Claimants
         public sealed class Growth
         {
             [Header("Biomass")]
-            [Tooltip("Biomass a new one has, unless whoever spawns it says otherwise (the debug menu's Spawn Biomass slider).")]
+            [Tooltip("Biomass a new one has, unless whoever spawns it says otherwise (the console: spawn claimant x y z biomass).")]
             [Min(1f)] public float startingBiomass = 20f;
             [Tooltip("The biomass at which it's exactly the size in Body (size 1).")]
             [Min(1f)] public float biomassAtBaseSize = 20f;

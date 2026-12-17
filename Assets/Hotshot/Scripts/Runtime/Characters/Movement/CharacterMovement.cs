@@ -263,6 +263,7 @@ namespace Hotshot.Characters
 
         public void BeforeCharacterUpdate(float deltaTime)
         {
+            ApplyTeleport();   // a teleport waiting (CharacterMovement.Teleport.cs)
             if (_platform == null) return;
 
             // A kinematic copy (client) is moved by its transform; make sure its colliders are there before we

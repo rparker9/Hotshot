@@ -1,3 +1,4 @@
+using Unity.Netcode;
 using UnityEngine;
 using Hotshot.Combat;
 using Hotshot.Core;
@@ -11,8 +12,9 @@ namespace Hotshot.Claimants
     ///  - Sheet: body (biomass, health, tentacles), and on the host its mind: mood, every urge's want, what it's after,
     ///    its route. Actions (host): Kill, Knock down, Feed +20, Starve.
     ///  - Lines (host): to what it's after (food green, a person red, else its goal grey) and its route ahead (cyan).
+    ///  - Console target (IConsoleTarget): type claimant.
     /// </summary>
-    public sealed class ClaimantDebugSubject : IDebugSubject
+    public sealed class ClaimantDebugSubject : IConsoleTarget
     {
         private readonly ClaimantMotor _motor;
         private readonly ClaimantMind _mind;
@@ -107,8 +109,8 @@ namespace Hotshot.Claimants
                 AfterRows(sheet);
             }
 
-            sheet.Button("Kill", Kill, hostOnly: true);
-            sheet.Button("Knock down", KnockDown, hostOnly: true);
+            sheet.Button("Kill", () => Kill(), hostOnly: true);
+            sheet.Button("Knock down", () => KnockDown(), hostOnly: true);
             sheet.Button("Feed +20", () => _biomass.ServerAdd(20f), hostOnly: true);
             sheet.Button("Starve", () => _mind.Feelings.Fed(-1f), hostOnly: true);   // Fed takes hunger away: -1 fills it
         }
@@ -133,21 +135,61 @@ namespace Hotshot.Claimants
                       _body.Routing ? DebugStyle.Route : (Color?)null);
         }
 
-        private void Kill()
+        private void ServerKill()
         {
-            if (_health == null || _health.IsDead) return;
             _health.ServerApplyDamage(new DamageInfo
             {
                 Amount = _health.Current + 1f, Point = _body.transform.position, Direction = Vector3.down,
             });
         }
 
-        private void KnockDown()
+        public TargetResult KnockDown()
         {
             Vector2 flat = Random.insideUnitCircle.normalized * 3f;
             Vector3 launch = new Vector3(flat.x, 6f, flat.y);
             _body.ServerKnockDown(launch, _body.transform.position, Vector3.zero);
+            return TargetResult.Did("knocked down");
         }
+
+        // ============================================================
+        // CONSOLE (host)
+        // ============================================================
+
+        public string TargetType => ConsoleTypes.Claimant;
+        public NetworkObject TargetObject => _motor.NetworkObject;
+        public Vector3 TargetPosition => _body.transform.position;
+        public Vector3 TargetArrival => _body.transform.position + Vector3.up * (_body.Radius + 1.5f);   // on top of it
+
+        public TargetResult Remove()
+        {
+            _motor.NetworkObject.Despawn(true);
+            return TargetResult.Did("removed");
+        }
+
+        public TargetResult Kill()
+        {
+            if (_health == null) return TargetResult.Skip("no Health");
+            if (_health.IsDead) return TargetResult.Skip("already dead");
+            ServerKill();
+            return TargetResult.Did("killed");
+        }
+
+        /// <summary>Lets go of everything first, so its holds don't drag it back.</summary>
+        public TargetResult Teleport(Vector3 to)
+        {
+            Rigidbody body = _body.Body;
+            if (body == null) return TargetResult.Skip("no body yet");
+            _body.ServerShakeOff(Vector3.zero);
+            Vector3 centre = to + Vector3.up * _body.Radius;
+            body.position = centre;
+            body.linearVelocity = Vector3.zero;
+            body.angularVelocity = Vector3.zero;
+            _body.transform.position = centre;
+            return TargetResult.Did("moved");
+        }
+
+        public TargetResult Flip() => TargetResult.Skip("not a vehicle");
+        public TargetResult Give(string what) => TargetResult.Skip("not a character");
 
         // ============================================================
         // LINES

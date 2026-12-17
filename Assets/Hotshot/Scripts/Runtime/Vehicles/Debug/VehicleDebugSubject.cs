@@ -1,4 +1,7 @@
+using Unity.Netcode;
+using Unity.Netcode.Components;
 using UnityEngine;
+using Hotshot.Combat;
 using Hotshot.Core;
 
 namespace Hotshot.Vehicles
@@ -9,8 +12,9 @@ namespace Hotshot.Vehicles
     ///  - Sheet: damage (synced, so live everywhere), then what the server simulates: control, body, the last impact
     ///    and each wheel. The host reads it live; a client asks for snapshots only while the sheet is on screen
     ///    (Vehicle.WantDebugSnapshots). Actions (host): Flip upright, To me (in front of the camera).
+    ///  - Console target (IConsoleTarget): type vehicle. Can't be removed (claimants hunt it); kill wrecks it.
     /// </summary>
-    public sealed class VehicleDebugSubject : IDebugSubject
+    public sealed class VehicleDebugSubject : IConsoleTarget
     {
         private const float TippedAngle = 60f;   // degrees from upright: the tag says TIPPED (any machine)
 
@@ -81,7 +85,7 @@ namespace Hotshot.Vehicles
             if (snap.HasValue) SnapshotRows(sheet, snap.Value);
             sheet.Row("Data", source, DebugStyle.Dim);
 
-            sheet.Button("Flip upright", FlipUpright, hostOnly: true);
+            sheet.Button("Flip upright", () => Flip(), hostOnly: true);
             sheet.Button("To me", ToMe, hostOnly: true);
         }
 
@@ -150,7 +154,7 @@ namespace Hotshot.Vehicles
         // ACTIONS (host)
         // ============================================================
 
-        private void FlipUpright()
+        public TargetResult Flip()
         {
             Rigidbody body = _vehicle.Body;
             Vector3 flat = Vector3.ProjectOnPlane(_vehicle.transform.forward, Vector3.up);
@@ -159,6 +163,7 @@ namespace Hotshot.Vehicles
             body.angularVelocity = Vector3.zero;
             body.position += Vector3.up * 1.5f;
             body.rotation = Quaternion.LookRotation(flat.normalized, Vector3.up);
+            return TargetResult.Did("flipped");
         }
 
         /// <summary>Upright, on the ground 8 m in front of the camera.</summary>
@@ -178,6 +183,53 @@ namespace Hotshot.Vehicles
             body.position = spot + Vector3.up * 1.5f;
             body.rotation = Quaternion.LookRotation(Vector3.Cross(flat, Vector3.up), Vector3.up);   // side on to you
         }
+
+        // ============================================================
+        // CONSOLE (host)
+        // ============================================================
+
+        public string TargetType => ConsoleTypes.Vehicle;
+        public NetworkObject TargetObject => _vehicle.NetworkObject;
+        public Vector3 TargetPosition => _vehicle.transform.position;
+        public Vector3 TargetArrival => _vehicle.transform.position + Vector3.up * 3f;   // on its roof
+
+        public TargetResult Remove() => TargetResult.Skip("vehicles can't be removed (claimants hunt them)");
+
+        public TargetResult Kill()
+        {
+            Health health = _vehicle.Damage != null ? _vehicle.Damage.Health : null;
+            if (health == null) return TargetResult.Skip("no VehicleDamage health");
+            if (health.IsDead) return TargetResult.Skip("already wrecked");
+            health.ServerApplyDamage(new DamageInfo
+            {
+                Amount = health.Current + 1f, Point = _vehicle.transform.position, Direction = Vector3.down,
+            });
+            return TargetResult.Did("wrecked");
+        }
+
+        public TargetResult KnockDown() => TargetResult.Skip("vehicles can't be knocked down");
+
+        /// <summary>Upright, lifted 1.5 m above the spot, facing the way it faced, stopped; clients snap there.</summary>
+        public TargetResult Teleport(Vector3 to)
+        {
+            Rigidbody body = _vehicle.Body;
+            if (body == null) return TargetResult.Skip("no Rigidbody");
+            Vector3 flat = Vector3.ProjectOnPlane(_vehicle.transform.forward, Vector3.up);
+            if (flat.sqrMagnitude < 1e-4f) flat = Vector3.forward;
+            Quaternion rotation = Quaternion.LookRotation(flat.normalized, Vector3.up);
+            Vector3 position = to + Vector3.up * 1.5f;
+
+            body.position = position;
+            body.rotation = rotation;
+            body.linearVelocity = Vector3.zero;
+            body.angularVelocity = Vector3.zero;
+            _vehicle.transform.SetPositionAndRotation(position, rotation);
+            if (_vehicle.TryGetComponent(out NetworkTransform netTransform) && netTransform.IsSpawned)
+                netTransform.Teleport(position, rotation, _vehicle.transform.localScale);
+            return TargetResult.Did("moved");
+        }
+
+        public TargetResult Give(string what) => TargetResult.Skip("not a character");
 
         public void DebugLines(DebugLines lines) { }
     }

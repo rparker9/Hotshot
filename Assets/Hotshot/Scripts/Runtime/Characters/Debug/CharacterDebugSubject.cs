@@ -1,3 +1,4 @@
+using Unity.Netcode;
 using UnityEngine;
 using Hotshot.Combat;
 using Hotshot.Core;
@@ -12,8 +13,9 @@ namespace Hotshot.Characters
     ///  - Sheet: what it's doing (on foot, seated, sprinting), health, what it holds and how heavy, its gun, its
     ///    ragdoll (phase, network, this machine's part, anything wrong). Actions (host): Knock down, Refill ammo,
     ///    All forms.
+    ///  - Console target (IConsoleTarget): type player or npc. Can't be killed yet; players can't be removed.
     /// </summary>
-    public sealed class CharacterDebugSubject : IDebugSubject
+    public sealed class CharacterDebugSubject : IConsoleTarget
     {
         private const float LowHealth = 0.3f;   // share of max: the tag turns red
 
@@ -93,7 +95,7 @@ namespace Hotshot.Characters
                 _ragdoll.DebugRows(sheet);
             }
 
-            sheet.Button("Knock down", KnockDown, hostOnly: true);
+            sheet.Button("Knock down", () => KnockDown(), hostOnly: true);
             if (_loadout != null)
             {
                 sheet.Button("Refill ammo", _loadout.ServerRefill, hostOnly: true);
@@ -126,12 +128,60 @@ namespace Hotshot.Characters
                           pickup.Load > 0.9f ? DebugStyle.Bad : pickup.Load > 0.6f ? DebugStyle.Warn : DebugStyle.Ok);
         }
 
-        private void KnockDown()
+        // ============================================================
+        // CONSOLE (host)
+        // ============================================================
+
+        public string TargetType => _root.IsPlayerControlled ? ConsoleTypes.Player : ConsoleTypes.Npc;
+        public NetworkObject TargetObject => _root.NetworkObject;
+        public Vector3 TargetPosition => _root.transform.position;
+
+        /// <summary>3 m in front of it, where it faces.</summary>
+        public Vector3 TargetArrival => _root.transform.position + _root.BodyRotation * Vector3.forward * 3f + Vector3.up * 0.1f;
+
+        public TargetResult Remove()
         {
-            if (_ragdoll == null || _ragdoll.IsDown || _root.IsSeated) return;
-            Vector3 forward = Vector3.ProjectOnPlane(_root.transform.forward, Vector3.up).normalized;
-            Vector3 launch = -forward * 4f + Vector3.up * 3f;   // knocked back off its feet
-            _ragdoll.ServerKnockDown(launch, _root.transform.position, Vector3.ProjectOnPlane(launch, Vector3.up));
+            if (_root.IsPlayerControlled) return TargetResult.Skip("players can't be removed");
+            _root.NetworkObject.Despawn(true);
+            return TargetResult.Did("removed");
+        }
+
+        public TargetResult Kill() => TargetResult.Skip("characters can't die yet");
+
+        public TargetResult KnockDown()
+        {
+            if (_ragdoll == null) return TargetResult.Skip("no CharacterRagdoll");
+            if (_root.IsSeated) return TargetResult.Skip("seated");
+            if (_ragdoll.IsDown) return TargetResult.Skip("already down");
+            _ragdoll.ServerDebugKnockDown();
+            return TargetResult.Did("knocked down");
+        }
+
+        public TargetResult Teleport(Vector3 to)
+        {
+            if (_ragdoll != null && _ragdoll.IsDown) return TargetResult.Skip("knocked down");
+            if (_root.Movement == null) return TargetResult.Skip("no CharacterMovement");
+            if (_root.IsSeated)
+            {
+                if (_root.SeatVehicle != null) _root.SeatVehicle.ServerExit(_root);   // out first; the move waits for it
+                else _root.ServerClearSeat();
+            }
+            _root.Movement.ServerTeleport(to);
+            return TargetResult.Did("moved");
+        }
+
+        public TargetResult Flip() => TargetResult.Skip("not a vehicle");
+
+        public TargetResult Give(string what)
+        {
+            if (_loadout == null) return TargetResult.Skip("no CharacterLoadout");
+            if (what == "ammo")
+            {
+                _loadout.ServerRefill();
+                return TargetResult.Did("refilled ammo for");
+            }
+            _loadout.ServerUnlockAll();
+            return TargetResult.Did("unlocked every form for");
         }
 
         // ============================================================

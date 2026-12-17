@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Object = UnityEngine.Object;
 
 namespace Hotshot.Core
 {
@@ -54,6 +56,35 @@ namespace Hotshot.Core
         }
 
         public static void Remove(IDebugSubject subject) => _entries.RemoveAll(e => e.Subject == subject);
+
+        /// <summary>How far (m) away a subject can be looked at (the overlay's tags and panel, the console's @l).</summary>
+        public const float LookRange = 80f;
+        /// <summary>How far from the middle of the screen still counts as looking at it: a share of the screen's height.</summary>
+        public const float LookCone = 0.25f;
+
+        /// <summary>
+        /// What this camera is looking at: the subject within LookRange whose anchor is nearest the middle of the
+        /// screen (inside LookCone), among those Include accepts. Null if none. The overlay's panel and the console's @l.
+        /// </summary>
+        public static IDebugSubject LookedAt(Camera cam, Func<IDebugSubject, bool> include)
+        {
+            Vector3 eye = cam.transform.position;
+            Vector2 middle = new(Screen.width * 0.5f, Screen.height * 0.5f);
+            float bestOff = LookCone * Screen.height;
+            IDebugSubject best = null;
+            foreach (IDebugSubject subject in Live)
+            {
+                if (include != null && !include(subject)) continue;
+                Vector3 anchor = subject.DebugAnchor;
+                if ((anchor - eye).sqrMagnitude > LookRange * LookRange) continue;
+                if (!DebugStyle.OnScreen(cam, anchor, out Vector2 at)) continue;
+                float off = Vector2.Distance(at, middle);
+                if (off >= bestOff) continue;
+                bestOff = off;
+                best = subject;
+            }
+            return best;
+        }
 
         /// <summary>Every subject still alive, this frame. Don't keep the list.</summary>
         public static IReadOnlyList<IDebugSubject> Live

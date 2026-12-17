@@ -12,7 +12,8 @@ namespace Hotshot.Core
     ///    whole kinds on and off (remembered).
     ///  - Panel: the subject you're looking at (the one nearest the middle of the screen), in full on the right.
     ///    P pins it (or unpins it): pinned ones stay as small cards under the panel, up to three.
-    ///  - Clicking (chips, a tag to pin it, buttons on a sheet) needs a free cursor: open the debug menu (`).
+    ///  - Clicking (chips, a tag to pin it, buttons on a sheet) needs a free cursor: open the console (`), which also
+    ///    acts on what you look at by typing (knockdown @l).
     /// Starts itself in the editor and debug builds.
     /// </summary>
     public sealed class DebugOverlay : MonoBehaviour
@@ -22,8 +23,7 @@ namespace Hotshot.Core
         private const Key LevelKey = Key.F3;
         private const Key PinKey = Key.P;
         private const int MostPinned = 3;
-        private const float Range = 80f;         // m: tags and focus only this close
-        private const float FocusCone = 0.25f;   // share of the screen's height from its middle that still counts as looking
+        private const float Range = DebugSubjects.LookRange;   // m: tags and focus only this close
         private const float PanelWidth = 330f;
         private const string LevelPref = "Hotshot.DebugOverlay.Level";
         private const string HiddenPref = "Hotshot.DebugOverlay.Hidden";
@@ -75,7 +75,8 @@ namespace Hotshot.Core
                 _level = (Level)(((int)_level + 1) % 3);
                 PlayerPrefs.SetInt(LevelPref, (int)_level);
             }
-            if (_level == Level.Panel && kb[PinKey].wasPressedThisFrame && _focused != null) TogglePin(_focused);
+            if (_level == Level.Panel && !DebugConsole.IsOpen && kb[PinKey].wasPressedThisFrame && _focused != null)
+                TogglePin(_focused);   // not while typing in the console
         }
 
         private void TogglePin(IDebugSubject subject)
@@ -118,26 +119,16 @@ namespace Hotshot.Core
             _shown.Clear();
             _pinned.RemoveAll(s => !s.DebugAlive);
             Vector3 eye = cam.transform.position;
-            Vector2 middle = new(Screen.width * 0.5f, Screen.height * 0.5f);
-            float bestOff = FocusCone * Screen.height;
-            IDebugSubject focused = null;
 
             foreach (IDebugSubject subject in DebugSubjects.Live)
             {
                 string kind = subject.DebugKind;
                 _kinds[kind] = _kinds.TryGetValue(kind, out int n) ? n + 1 : 1;
                 if (_hidden.Contains(kind)) continue;
-                Vector3 anchor = subject.DebugAnchor;
-                if ((anchor - eye).sqrMagnitude > Range * Range) continue;
+                if ((subject.DebugAnchor - eye).sqrMagnitude > Range * Range) continue;
                 _shown.Add(subject);
-
-                if (!DebugStyle.OnScreen(cam, anchor, out Vector2 at)) continue;
-                float off = Vector2.Distance(at, middle);
-                if (off >= bestOff) continue;
-                bestOff = off;
-                focused = subject;
             }
-            _focused = focused;
+            _focused = DebugSubjects.LookedAt(cam, s => !_hidden.Contains(s.DebugKind));
             if (_tags.Count > 256) _tags.Clear();   // tags of subjects long gone
         }
 
@@ -179,7 +170,8 @@ namespace Hotshot.Core
 
         private void DrawTopBar()
         {
-            GUILayout.BeginArea(new Rect(10f, 10f, Screen.width - 20f, 40f));
+            float top = DebugConsole.IsOpen ? DebugConsole.Area.yMax + 6f : 10f;   // under the console while it's open
+            GUILayout.BeginArea(new Rect(10f, top, Screen.width - 20f, 40f));
             GUILayout.BeginHorizontal();
             GUILayout.Label($"F3  {(_level == Level.Tags ? "Tags" : "Tags + panel")}", DebugStyle.Chip, GUILayout.ExpandWidth(false));
             GUILayout.Space(8f);
@@ -264,7 +256,7 @@ namespace Hotshot.Core
 
         private static void DrawHint()
         {
-            const string Hint = "F3 level · P pin · ` menu (frees the cursor to click)";
+            const string Hint = "F3 level · P pin · ` console (frees the cursor to click)";
             Vector2 size = DebugStyle.Key.CalcSize(new GUIContent(Hint));
             var rect = new Rect(10f, Screen.height - size.y - 18f, size.x + 16f, size.y + 8f);
             DebugStyle.Fill(rect, DebugStyle.CardBack);
