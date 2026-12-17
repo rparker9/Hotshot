@@ -17,17 +17,18 @@ namespace Hotshot.Characters
         // ============================================================
 
         [Rpc(SendTo.Server)]
-        private void PrimaryActionServerRpc(NetworkBehaviourReference targetRef, int part)
+        private void PrimaryActionServerRpc(NetworkBehaviourReference targetRef, NetPosition claimed)
         {
             if (_player.ServerRefuseWhileDown("using something")) return;
             if (targetRef.TryGet(out Interactable target))
             {
+                Vector3 point = Vector3.zero;
                 string refused = !IsUsable(target) ? "not usable (hands full?)"
-                               : part < 0 || part >= target.PartCount ? $"no part {part} (it has {target.PartCount})"
-                               : ServerWhyCantReach(target, part);
+                               : !target.ServerResolvePoint(claimed, out point) ? $"nothing there to use at {(Vector3)claimed}"
+                               : ServerWhyCantReach(target, point);
                 if (refused == null)
                 {
-                    target.ServerInteract(this, OwnerClientId, part);
+                    target.ServerInteract(this, OwnerClientId, point);
                     return;
                 }
                 // The owner saw a target and the server said no: a desync worth knowing about.
@@ -52,15 +53,15 @@ namespace Hotshot.Characters
         private void UpdateCarryTargetServerRpc(NetPosition target)
         {
             if (ServerTryGetHeld(out Pickup held))
-                held.ServerUpdateTarget(OwnerClientId, target, _player.AimYaw);
+                held.ServerUpdateTarget(OwnerClientId, target);
         }
 
         // ============================================================
         // SERVER API
         // ============================================================
 
-        /// <summary>Called by Pickup when this character uses it, by the part they chose.</summary>
-        public void ServerPickUp(Pickup pickup, int part)
+        /// <summary>Called by Pickup when this character grabs it, at the point they pointed at.</summary>
+        public void ServerPickUp(Pickup pickup, Vector3 point)
         {
             if (!RequireServer()) return;
             if (pickup == null) return;
@@ -68,7 +69,11 @@ namespace Hotshot.Characters
 
             Vector3 target = ServerEyePosition() + _player.AimDirection.normalized * carryDistance;
 
-            if (pickup.ServerTryHold(OwnerClientId, target, _player.AimYaw, part))
+            var grip = new Pickup.Grip
+            {
+                Strength = strength, Firmness = firmness, BreakDistance = breakDistance, StrainTime = strainTime,
+            };
+            if (pickup.ServerTryHold(OwnerClientId, target, point, grip))
                 _player.ServerSetHeldObject(pickup.NetworkObject);
         }
 
@@ -99,20 +104,20 @@ namespace Hotshot.Characters
         }
 
         /// <summary>
-        /// SERVER: null if our eye is within the target's Interact Range (+ slack) of the chosen part with line of
-        /// sight; otherwise why not.
+        /// SERVER: null if our eye is within the target's Interact Range (+ slack) of the point with line of sight;
+        /// otherwise why not.
         /// </summary>
-        private string ServerWhyCantReach(Interactable target, int part)
+        private string ServerWhyCantReach(Interactable target, Vector3 point)
         {
             if (target == null) return "no target";
 
             Vector3 eyePos = ServerEyePosition();
             float range = target.InteractRange + serverRangeSlack;
-            float distance = Vector3.Distance(target.PartPoint(part), eyePos);
+            float distance = Vector3.Distance(point, eyePos);
             if (distance > range)
                 return $"out of range ({distance:0.00} m > {range:0.00} m; server eye {eyePos}, root {transform.position})";
 
-            return CanSee(eyePos, target, part, out Collider blocker)
+            return CanSee(eyePos, target, point, out Collider blocker)
                 ? null
                 : $"no line of sight (blocked by {(blocker != null ? $"{blocker.name}, layer {LayerMask.LayerToName(blocker.gameObject.layer)}" : "?")})";
         }

@@ -17,7 +17,7 @@ namespace Hotshot.Interaction
         [Header("Events")]
         [SerializeField] private UnityEvent onInteract;
 
-        protected override void OnServerInteract(IInteractor interactor, ulong clientId, int part)
+        protected override void OnServerInteract(IInteractor interactor, ulong clientId, Vector3 point)
         {
             onInteract?.Invoke();
         }

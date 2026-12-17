@@ -7,13 +7,13 @@ using Hotshot.Interaction;
 namespace Hotshot.Characters
 {
     /// <summary>
-    /// The character's hands. For the local player: finds the Interactable part you're pointing or looking at and
-    /// asks the server to use it (E).
-    /// Also carries a held Pickup: E drops, Q throws.
+    /// The character's hands. For the local player: finds the Interactable you're pointing or looking at and asks the
+    /// server to use it (E), at a point: where you pointed, for something to grab.
+    /// Also holds a grabbed Pickup with this character's Strength: E drops, Q throws, and its load slows you down.
     ///
     /// One path for everything: picking up is just the Pickup's interaction.
     /// Input comes from CharacterControl. The HUD reads two kinds of prompt:
-    ///   LookTarget  - the thing you're looking at (its Verb; LookPoint is the chosen part): "Pick up", "Board", "Use".
+    ///   LookTarget  - the thing you're looking at (its Verb; LookPoint is where): "Pick up", "Board", "Use".
     ///   ModeActions - what you can do because of what you're doing: "Get out", "Drop", "Throw".
     /// </summary>
     [DisallowMultipleComponent]
@@ -28,11 +28,24 @@ namespace Hotshot.Characters
         [Tooltip("What blocks reach on the server (line of sight from the eye to the target)")]
         [SerializeField] private LayerMask reachBlockers = ~0;
 
-        [Tooltip("Pointing straight at something: what the look ray can hit. The first thing it hits is what you " +
-                 "point at; if that's part of an Interactable in reach, it wins over looking toward things.")]
+        [Tooltip("Pointing straight at something: what the look ray can hit, i.e. what's physical. The first thing it " +
+                 "hits is what you point at; if it belongs to an Interactable in reach, it wins over looking toward " +
+                 "things. Leave out query-only layers (Hitbox, UI): they'd hide what's behind them.")]
         [SerializeField] private LayerMask pointMask = ~0;
         [Tooltip("How far the look ray goes. Each Interactable's Interact Range still applies.")]
         [Unit("m")][SerializeField, Min(0.5f)] private float pointDistance = 5f;
+
+        [Header("Hands")]
+        [Tooltip("Most force the hands can pull with (N), holding the weight up included. ~10 N per kg you can lift.")]
+        [Unit("N")][SerializeField, Min(1f)] private float strength = 600f;
+        [Tooltip("How firmly a held thing follows your hands (Hz). Higher = snappier. It never bounces.")]
+        [Unit("Hz")][SerializeField, Range(0.5f, 10f)] private float firmness = 4f;
+        [Tooltip("The grip breaks when what you hold is this far from your hands.")]
+        [Unit("m")][SerializeField, Min(0.2f)] private float breakDistance = 1f;
+        [Tooltip("The grip breaks when you're pulling with all your strength and it won't budge for this long.")]
+        [Unit("s")][SerializeField, Min(0.1f)] private float strainTime = 1f;
+        [Tooltip("How much a load slows you, at your full strength. 0.7 = 70% slower. No sprinting under load.")]
+        [SerializeField, Range(0f, 1f)] private float loadSlowdown = 0.7f;
 
         [Header("Carry")]
         [SerializeField] private float carryDistance = 1.8f;
@@ -62,11 +75,8 @@ namespace Hotshot.Characters
         /// <summary>What E would use right now, or null.</summary>
         public Interactable LookTarget => _lookedAt;
 
-        /// <summary>Which part of LookTarget (a ragdoll's limb; 0 for one-part things).</summary>
-        public int LookPart => _lookedAtPart;
-
-        /// <summary>Where the chosen part is: the prompt's leader line points here.</summary>
-        public Vector3 LookPoint => _lookedAt != null ? _lookedAt.PartPoint(_lookedAtPart) : Vector3.zero;
+        /// <summary>Where you'd use it: the prompt's leader line points here.</summary>
+        public Vector3 LookPoint => _lookedAtPoint;
 
         /// <summary>Actions that come from what you're doing, not what you're looking at. Rebuilt every frame.</summary>
         public IReadOnlyList<ModeAction> ModeActions => _modeActions;
@@ -81,12 +91,13 @@ namespace Hotshot.Characters
 
         // ---- Owner ----
         private Interactable _lookedAt;
-        private int _lookedAtPart;
+        private Vector3 _lookedAtPoint;
         private float _nextCarryUpdate;
         private readonly List<ModeAction> _modeActions = new(2);
 
         // ---- All machines ----
         private CharacterRoot _player;
+        private CharacterMovement _movement;
         private ICharacterView _camera; // a person's: what you're looking at (null for an NPC)
         private Pickup _held;                 // what we're holding (from CharacterRoot.Held)
         private Pickup _ignoringCollisionWith;
@@ -98,6 +109,7 @@ namespace Hotshot.Characters
         private void Awake()
         {
             _player = GetComponent<CharacterRoot>();
+            _movement = GetComponent<CharacterMovement>();
             _camera = GetComponent<ICharacterView>();
             if (eye == null)
                 Debug.LogError($"{name}: CharacterInteraction has no EyePoint assigned.", this);
@@ -121,8 +133,11 @@ namespace Hotshot.Characters
             if (!_player.IsLocal || _camera == null || _camera.ViewTransform == null) return;
 
             if (_player.IsSeated) _lookedAt = null;
-            else _lookedAt = FindLookedAt(out _lookedAtPart);
+            else _lookedAt = FindLookedAt(out _lookedAtPoint);
             UpdateModeActions();
+
+            // A load slows you down: how much of your strength it takes.
+            if (_movement != null) _movement.SpeedScale = _held != null ? 1f - _held.Load * loadSlowdown : 1f;
 
             if (_held != null && Time.time >= _nextCarryUpdate)
             {
@@ -140,7 +155,7 @@ namespace Hotshot.Characters
         {
             if (!IsOwner) return;
             var target = _lookedAt != null ? new NetworkBehaviourReference(_lookedAt) : default;
-            PrimaryActionServerRpc(target, _lookedAt != null ? _lookedAtPart : 0);
+            PrimaryActionServerRpc(target, _lookedAt != null ? _lookedAtPoint : Vector3.zero);
         }
 
         /// <summary>Q: throw what you're holding.</summary>
@@ -155,68 +170,63 @@ namespace Hotshot.Characters
         // ============================================================
 
         /// <summary>
-        /// The Interactable part you're after, in two passes:
-        ///  1. Pointing: the first thing the look ray hits. If it's part of a usable Interactable within reach, that's it
-        ///     (a ragdoll's hand, if that's what's under the crosshair).
-        ///  2. Looking toward: otherwise every part of every Interactable, as before: your eye within Interact Range of
-        ///     the part, the part within Prompt Angle of your view, nothing in the way. Highest Priority wins, then
-        ///     whichever is closest to the centre of view.
+        /// The Interactable you're after, and the point you'd use it at, in two passes:
+        ///  1. Pointing: the first thing the look ray hits. If it belongs to a usable Interactable in reach, that's it,
+        ///     at the point it gives for where you hit (a ragdoll's hand, if that's under the crosshair).
+        ///  2. Looking toward: otherwise as before: your eye within Interact Range of its PromptPoint, that point within
+        ///     Prompt Angle of your view, nothing in the way. Highest Priority wins, then closest to the centre of view.
         /// </summary>
-        private Interactable FindLookedAt(out int part)
+        private Interactable FindLookedAt(out Vector3 point)
         {
             Transform cam = _camera.ViewTransform;
             Vector3 origin = cam.position;
             Vector3 forward = cam.forward;
             Vector3 eyePos = eye.Position;   // range is measured from here, same as the server
 
-            Interactable pointed = FindPointedAt(origin, forward, eyePos, out part);
+            Interactable pointed = FindPointedAt(origin, forward, eyePos, out point);
             if (pointed != null) return pointed;
 
             Interactable best = null;
-            int bestPart = 0;
+            Vector3 bestPoint = Vector3.zero;
             float bestOff = float.MaxValue;   // angle off the view, as a fraction of the candidate's Prompt Angle
 
             foreach (Interactable candidate in Interactable.All)
             {
                 if (!IsUsable(candidate) || !candidate.CanInteractLocal(this)) continue;
-                if (best != null && candidate.Priority < best.Priority) continue;
+
+                Vector3 at = candidate.PointFor(candidate.PromptPoint);
                 float range = candidate.InteractRange;
+                if ((at - eyePos).sqrMagnitude > range * range) continue;
 
-                for (int p = 0; p < candidate.PartCount; p++)
+                Vector3 toPoint = at - origin;
+                if (toPoint.sqrMagnitude < 1e-6f) continue;
+
+                float off = Vector3.Angle(forward, toPoint) / candidate.PromptAngle;
+                if (off > 1f) continue;   // not looking toward it
+
+                bool better = best == null
+                              || candidate.Priority > best.Priority
+                              || (candidate.Priority == best.Priority && off < bestOff);
+
+                // Line of sight last: it's the only raycast, and only for a candidate that would win.
+                if (better && CanSee(origin, candidate, at))
                 {
-                    Vector3 point = candidate.PartPoint(p);
-                    if ((point - eyePos).sqrMagnitude > range * range) continue;
-
-                    Vector3 toPoint = point - origin;
-                    if (toPoint.sqrMagnitude < 1e-6f) continue;
-
-                    float off = Vector3.Angle(forward, toPoint) / candidate.PromptAngle;
-                    if (off > 1f) continue;   // not looking toward it
-
-                    bool better = best == null
-                                  || candidate.Priority > best.Priority
-                                  || (candidate.Priority == best.Priority && off < bestOff);
-
-                    // Line of sight last: it's the only raycast, and only for a part that would win.
-                    if (better && CanSee(origin, candidate, p))
-                    {
-                        best = candidate;
-                        bestPart = p;
-                        bestOff = off;
-                    }
+                    best = candidate;
+                    bestPoint = at;
+                    bestOff = off;
                 }
             }
-            part = bestPart;
+            point = bestPoint;
             return best;
         }
 
         /// <summary>
-        /// Pass 1: the first thing the look ray hits (skipping us and what we hold), if it's part of a usable
-        /// Interactable whose part is within reach. Several Interactables on it: the highest Priority.
+        /// Pass 1: the first thing the look ray hits (skipping us and what we hold), if it belongs to a usable
+        /// Interactable in reach. Several Interactables on it: the highest Priority.
         /// </summary>
-        private Interactable FindPointedAt(Vector3 origin, Vector3 forward, Vector3 eyePos, out int part)
+        private Interactable FindPointedAt(Vector3 origin, Vector3 forward, Vector3 eyePos, out Vector3 point)
         {
-            part = 0;
+            point = Vector3.zero;
             var hits = Physics.RaycastAll(origin, forward, pointDistance, pointMask, QueryTriggerInteraction.Ignore);
             if (hits.Length == 0) return null;
             System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
@@ -229,32 +239,29 @@ namespace Hotshot.Characters
 
                 // The first other thing hit is what we're pointing at; it's either usable or it's in the way.
                 Interactable best = null;
-                int bestPart = 0;
                 foreach (Interactable candidate in hit.collider.GetComponentsInParent<Interactable>())
                 {
                     if (!candidate.isActiveAndEnabled || !IsUsable(candidate) || !candidate.CanInteractLocal(this)) continue;
-                    int p = candidate.PartOf(hit.collider);
-                    if (p < 0 || p >= candidate.PartCount) continue;
+                    Vector3 at = candidate.PointFor(hit.point);
                     float range = candidate.InteractRange;
-                    if ((candidate.PartPoint(p) - eyePos).sqrMagnitude > range * range) continue;
-                    if (best == null || candidate.Priority > best.Priority) { best = candidate; bestPart = p; }
+                    if ((at - eyePos).sqrMagnitude > range * range) continue;
+                    if (best == null || candidate.Priority > best.Priority) { best = candidate; point = at; }
                 }
-                part = bestPart;
                 return best;
             }
             return null;
         }
 
         /// <summary>
-        /// Nothing between origin and the part's point, skipping us and what we hold. The first thing hit may be
-        /// the target itself. Used by the prompt (owner) and by the server.
+        /// Nothing between origin and the point, skipping us and what we hold. The first thing hit may be the target
+        /// itself. Used by the prompt (owner) and by the server.
         /// </summary>
-        private bool CanSee(Vector3 origin, Interactable target, int part) => CanSee(origin, target, part, out _);
+        private bool CanSee(Vector3 origin, Interactable target, Vector3 point) => CanSee(origin, target, point, out _);
 
-        private bool CanSee(Vector3 origin, Interactable target, int part, out Collider blocker)
+        private bool CanSee(Vector3 origin, Interactable target, Vector3 point, out Collider blocker)
         {
             blocker = null;
-            Vector3 toPoint = target.PartPoint(part) - origin;
+            Vector3 toPoint = point - origin;
             float distance = toPoint.magnitude;
             if (distance < 0.001f) return true;
 

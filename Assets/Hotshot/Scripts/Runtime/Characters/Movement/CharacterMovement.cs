@@ -69,6 +69,12 @@ namespace Hotshot.Characters
         /// <summary>Owner: actually sprinting this frame (not just holding Shift).</summary>
         public bool IsSprinting => _sprinting;
 
+        /// <summary>
+        /// Owner: scales every gait's speed (something heavy in your hands: CharacterInteraction sets it from the
+        /// load). 1 = normal. Below 0.95 you can't sprint.
+        /// </summary>
+        public float SpeedScale { get; set; } = 1f;
+
         /// <summary>OWNER: touched down after being in the air, falling at this speed (m/s, positive). Physics step.</summary>
         public event Action<float> Landed;
 
@@ -166,7 +172,7 @@ namespace Hotshot.Characters
         {
             bool pushingForward = _move.y >= settings.sprintMinForward;
 
-            if (_run && pushingForward && !_crouch && IsActive)
+            if (_run && pushingForward && !_crouch && IsActive && SpeedScale >= 0.95f)
                 _sprintHoldTime += dt;
             else
                 _sprintHoldTime = 0f;
@@ -215,6 +221,7 @@ namespace Hotshot.Characters
                               : _sprinting ? settings.sprintSpeed
                               : _run ? settings.runSpeed
                               : settings.walkSpeed;
+            targetSpeed *= Mathf.Clamp01(SpeedScale);
             Vector3 desired = Quaternion.Euler(0f, _yaw, 0f) * new Vector3(_move.x, 0f, _move.y) * targetSpeed;
 
             float accel = grounded

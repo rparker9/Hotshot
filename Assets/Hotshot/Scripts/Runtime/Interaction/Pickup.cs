@@ -4,106 +4,123 @@ using UnityEngine;
 namespace Hotshot.Interaction
 {
     /// <summary>
-    /// An object a player can pick up (E), carry in front of them, drop (E) and throw (Q).
-    /// SERVER-AUTHORITATIVE: while held, the server pushes it toward the holder's hold point and angle with
-    /// physics, never kinematically. It keeps its real mass, so it shoves what it hits only as hard as its weight
-    /// allows: a carried box bumps a vehicle, it can't launch it. Its pull is capped (Max Carry Accel), so a box
-    /// pinned against a wall lags behind instead of forcing through.
+    /// Something physical you can grab (E), carry, drop (E) and throw (Q): a crate, a dead claimant, a ragdoll.
     ///
-    /// Every Rigidbody on or under it is a part you can grab (Interactable parts): one for a box, a limb each for a
-    /// ragdoll, which is then carried by the limb you chose while the joints drag the rest.
-    /// Clients keep the Rigidbodies kinematic; something must replicate them (a NetworkTransform per body).
+    /// A grab holds a POINT on one of its dynamic bodies (where you pointed), not its centre: a body grabbed by the hand
+    /// hangs from the hand. SERVER-AUTHORITATIVE: the server holds that point with a joint to an invisible hand that
+    /// follows the holder's carry target. The joint's pull is capped by the holder's Strength (a force), so:
+    ///  - light things sit firmly in your hands; heavy things can't be lifted and drag behind on the ground instead,
+    ///    by physics, not by a mode;
+    ///  - it's the same strength whichever body you hold (a hand or the hips);
+    ///  - the load (how much of your strength it takes, 0..1) is synced so the holder slows down;
+    ///  - the grip breaks if the point is stretched too far from the hand, or if you're maxed out and it won't budge
+    ///    for a while (you can drag a body, you can't hold a car).
     ///
-    /// Requires: NetworkObject, and at least one Rigidbody + Collider on it or under it
+    /// What counts as grabbable is physical: any non-kinematic Rigidbody on or under it, on the server. Query-only
+    /// bodies (a claimant's kinematic hitboxes) never are. Clients keep every body kinematic; something must replicate
+    /// them (NetworkTransform, or the object's own sync).
+    ///
+    /// Requires: NetworkObject, and at least one dynamic Rigidbody + Collider on it or under it.
     /// </summary>
     [RequireComponent(typeof(NetworkObject))]
     public sealed class Pickup : Interactable
     {
-        [Header("Carry")]
-        [Tooltip("How quickly the object catches up to the hold point (higher = snappier)")]
-        [SerializeField] private float carryFollowSpeed = 20f;
+        /// <summary>What the holder brings to a grab. Strength is theirs, not the object's.</summary>
+        public struct Grip
+        {
+            /// <summary>Most force the hand can pull with (N), holding it up included.</summary>
+            public float Strength;
+            /// <summary>How firmly it follows the hand (Hz): higher is snappier. Critically damped, so it doesn't bounce.</summary>
+            public float Firmness;
+            /// <summary>Further than this (m) from the hand and the grip breaks.</summary>
+            public float BreakDistance;
+            /// <summary>Maxed out and not moving for this long (s) and the grip breaks.</summary>
+            public float StrainTime;
+        }
 
-        [Tooltip("Strongest pull toward the hold point (m/s², on top of holding it up against gravity). " +
-                 "The push on anything it hits is this × its mass, so a light object can't move a heavy one.")]
-        [SerializeField, Min(0f)] private float maxCarryAccel = 60f;
-
-        [Tooltip("Strongest turn toward the carry angle (rad/s²)")]
-        [SerializeField, Min(0f)] private float maxCarryAngularAccel = 200f;
-
-        [Tooltip("Rotation while carried, relative to the holder's facing (degrees)")]
-        [SerializeField] private Vector3 carryRotation = Vector3.zero;
-
-        [Tooltip("Turn it to the carry angle while held. Off for ragdolls: a limb dragged by the hand shouldn't be twisted.")]
-        [SerializeField] private bool alignWhileCarried = true;
+        [Header("Grab")]
+        [Tooltip("How far (m) the server accepts the grab point from its own copy of the bodies. They can be a little " +
+                 "apart on each machine, a ragdoll especially.")]
+        [SerializeField, Min(0f)] private float grabTolerance = 0.75f;
+        [Tooltip("How quickly it stops spinning while held (1/s). It isn't turned to any angle, only kept from spinning.")]
+        [SerializeField, Min(0f)] private float spinDamping = 4f;
 
         /// <summary>Who is holding this (ulong.MaxValue = nobody).</summary>
         public readonly NetworkVariable<ulong> HolderClientId = new(
             NoHolder, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
+        private readonly NetworkVariable<byte> _load = new(
+            0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+
         public bool IsHeld => HolderClientId.Value != NoHolder;
+
+        /// <summary>How much of the holder's strength it takes right now, 0..1 (1 = maxed out). Every machine.</summary>
+        public float Load => _load.Value / 255f;
 
         protected override string DefaultVerb => "Pick up";
 
-        /// <summary>One part per body. A single body keeps the usual prompt point (Prompt Anchor).</summary>
-        public override int PartCount => Mathf.Max(1, _bodies.Length);
-
-        public override Vector3 PartPoint(int part) =>
-            _bodies.Length > 1 && part >= 0 && part < _bodies.Length ? _bodies[part].worldCenterOfMass : PromptPoint;
-
-        public override int PartOf(Collider collider)
-        {
-            Rigidbody rb = collider != null ? collider.attachedRigidbody : null;
-            return rb != null ? System.Array.IndexOf(_bodies, rb) : -1;
-        }
-
         private const ulong NoHolder = ulong.MaxValue;
-
-        private Rigidbody[] _bodies;   // every body under this (one for a box, all the bones for a ragdoll)
-        private Rigidbody _rb;         // the one being carried
+        private const float StuckSpeed = 0.3f;     // m/s: slower than this while maxed out = it won't budge
+        private const float StuckStretch = 0.3f;   // m: and this far behind the hand
+        private const float MaxExtrapolate = 0.1f; // s: how far ahead the hand is guessed between target updates
 
         // Server-only
-        private Vector3 _target;
-        private float _holderYaw;
+        private Rigidbody _body;                   // the body held
+        private Vector3 _localPoint;               // where on it, in its own space
+        private Grip _grip;
+        private Rigidbody _hand;                   // the invisible hand (kinematic) the joint pulls toward
+        private ConfigurableJoint _joint;
+        private Vector3 _target, _targetVelocity;
+        private float _targetTime, _strained;
 
         // ============================================================
         // LIFECYCLE
         // ============================================================
 
-        private void Awake()
-        {
-            _bodies = GetComponentsInChildren<Rigidbody>();
-            if (_bodies.Length == 0)
-                Debug.LogError($"[Pickup] {name}: no Rigidbody on it or under it, so it can't be carried.", this);
-            _rb = _bodies.Length > 0 ? _bodies[0] : null;
-        }
-
         public override void OnNetworkSpawn()
         {
-            foreach (Rigidbody rb in _bodies) 
-                rb.isKinematic = !IsServer;
+            // Only the server simulates; clients just display it where the server has it.
+            if (IsServer) return;
+            foreach (Rigidbody rb in GetComponentsInChildren<Rigidbody>()) rb.isKinematic = true;
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            if (IsServer && IsHeld) ServerRelease();
+        }
+
+        public override void OnDestroy()
+        {
+            DestroyHand();
+            base.OnDestroy();
         }
 
         private void FixedUpdate()
         {
             if (!IsServer || !IsHeld) return;
+            if (_body == null || _joint == null)
+            {
+                ServerRelease();   // the body went (eaten, despawned)
+                return;
+            }
 
-            float dt = Time.fixedDeltaTime;
+            // The hand: where the holder wants it, guessed ahead between their updates, so it doesn't trail.
+            float ahead = Mathf.Min(Time.time - _targetTime, MaxExtrapolate);
+            _hand.MovePosition(_target + _targetVelocity * ahead);
 
-            // Position: the velocity that would close the gap at carryFollowSpeed, reached with capped acceleration.
-            Vector3 wantedVelocity = (_target - _rb.position) * carryFollowSpeed;
-            Vector3 accel = Vector3.ClampMagnitude((wantedVelocity - _rb.linearVelocity) / dt, maxCarryAccel);
-            Vector3 holdUp = _rb.useGravity ? -Physics.gravity : Vector3.zero;   // held up for free, outside the cap
-            _rb.AddForce(accel + holdUp, ForceMode.Acceleration);
+            Vector3 point = _body.TransformPoint(_localPoint);
+            float stretch = Vector3.Distance(point, _hand.position);
+            float load = Mathf.Clamp01(_joint.currentForce.magnitude / _grip.Strength);
+            byte packed = (byte)Mathf.RoundToInt(load * 255f);
+            if (packed != _load.Value) _load.Value = packed;
 
-            if (!alignWhileCarried) return;
+            // Spin: damped, never steered.
+            _body.AddTorque(-_body.angularVelocity * spinDamping, ForceMode.Acceleration);
 
-            // Rotation: the same idea for the carry angle.
-            Quaternion targetRot = Quaternion.Euler(0f, _holderYaw, 0f) * Quaternion.Euler(carryRotation);
-            (targetRot * Quaternion.Inverse(_rb.rotation)).ToAngleAxis(out float angle, out Vector3 axis);
-            if (angle > 180f) angle -= 360f;
-            Vector3 wantedSpin = float.IsFinite(axis.x) ? axis * (angle * Mathf.Deg2Rad * carryFollowSpeed) : Vector3.zero;
-            Vector3 angularAccel = Vector3.ClampMagnitude((wantedSpin - _rb.angularVelocity) / dt, maxCarryAngularAccel);
-            _rb.AddTorque(angularAccel, ForceMode.Acceleration);
+            // Breaking the grip: stretched too far, or maxed out and going nowhere for too long.
+            bool stuck = load > 0.97f && stretch > StuckStretch && _body.GetPointVelocity(point).magnitude < StuckSpeed;
+            _strained = stuck ? _strained + Time.fixedDeltaTime : 0f;
+            if (stretch > _grip.BreakDistance || _strained > _grip.StrainTime) ServerRelease();
         }
 
         // ============================================================
@@ -114,38 +131,65 @@ namespace Hotshot.Interaction
 
         public override bool ServerCanInteract(IInteractor interactor, ulong clientId) => !IsHeld;
 
-        protected override void OnServerInteract(IInteractor interactor, ulong clientId, int part)
+        /// <summary>Grabbed where you pointed, not at its prompt point.</summary>
+        public override Vector3 PointFor(Vector3 aimedAt) => aimedAt;
+
+        /// <summary>The nearest point on one of its dynamic bodies, within Grab Tolerance of what the client claimed.</summary>
+        public override bool ServerResolvePoint(Vector3 claimed, out Vector3 point)
         {
-            interactor.ServerPickUp(this, part);
+            return ServerNearestBody(claimed, out point) != null;
+        }
+
+        protected override void OnServerInteract(IInteractor interactor, ulong clientId, Vector3 point)
+        {
+            interactor.ServerPickUp(this, point);
         }
 
         // ============================================================
         // SERVER API (used by the interactor holding this)
         // ============================================================
 
-        /// <summary>Start being held by the given part (which body is carried).</summary>
-        public bool ServerTryHold(ulong holderClientId, Vector3 target, float holderYaw, int part)
+        /// <summary>Start being held at a point (on one of its dynamic bodies), with the holder's grip.</summary>
+        public bool ServerTryHold(ulong holderClientId, Vector3 target, Vector3 point, Grip grip)
         {
             if (!RequireServer()) return false;
             if (IsHeld) return false;
-            if (part < 0 || part >= _bodies.Length) return false;
+            if (grip.Strength <= 0f)
+            {
+                Debug.LogError($"[Pickup] {name}: grabbed with no strength. Not held.", this);
+                return false;
+            }
+            _body = ServerNearestBody(point, out point);
+            if (_body == null) return false;
 
-            _rb = _bodies[part];
+            _grip = grip;
+            _localPoint = _body.InverseTransformPoint(point);
+            _target = target;
+            _targetVelocity = Vector3.zero;
+            _targetTime = Time.time;
+            _strained = 0f;
+            MakeJoint(point);
 
             HolderClientId.Value = holderClientId;
-            _target = target;
-            _holderYaw = holderYaw;
-            _rb.WakeUp();
+            _body.WakeUp();
             return true;
         }
 
-        /// <summary>Called repeatedly by the holder with where they want the object.</summary>
-        public void ServerUpdateTarget(ulong holderClientId, Vector3 target, float holderYaw)
+        /// <summary>Called repeatedly by the holder with where they want it.</summary>
+        public void ServerUpdateTarget(ulong holderClientId, Vector3 target)
         {
             if (!RequireServer()) return;
             if (HolderClientId.Value != holderClientId) return;
+
+            float dt = Time.time - _targetTime;
+            if (dt > 1e-3f)
+            {
+                Vector3 velocity = (target - _target) / dt;
+                if (velocity.sqrMagnitude > 50f * 50f) velocity = Vector3.zero;   // a jump (teleport, seat): not motion
+                _targetVelocity = Vector3.Lerp(_targetVelocity, velocity, 0.5f);
+            }
             _target = target;
-            _holderYaw = holderYaw;
+            _targetTime = Time.time;
         }
 
         public void ServerRelease()
@@ -153,7 +197,10 @@ namespace Hotshot.Interaction
             if (!RequireServer()) return;
 
             HolderClientId.Value = NoHolder;
-            _rb.WakeUp();   // keeps the velocity it was carried with, so a swing-and-drop tosses it
+            _load.Value = 0;
+            DestroyHand();
+            if (_body != null) _body.WakeUp();   // keeps the velocity it was carried with, so a swing-and-drop tosses it
+            _body = null;
         }
 
         public void ServerThrow(ulong holderClientId, Vector3 impulse)
@@ -161,8 +208,82 @@ namespace Hotshot.Interaction
             if (!RequireServer()) return;
             if (HolderClientId.Value != holderClientId) return;
 
+            Rigidbody body = _body;
+            Vector3 point = body != null ? body.TransformPoint(_localPoint) : Vector3.zero;
             ServerRelease();
-            _rb.AddForce(impulse, ForceMode.Impulse);
+            if (body != null) body.AddForceAtPosition(impulse, point, ForceMode.Impulse);
+        }
+
+        // ============================================================
+        // HELPERS (server)
+        // ============================================================
+
+        /// <summary>
+        /// The dynamic body whose collider is nearest the point, within Grab Tolerance, and the nearest point on it.
+        /// Kinematic bodies (hitboxes, anything driven by code) aren't physical, so they're never grabbed.
+        /// </summary>
+        private Rigidbody ServerNearestBody(Vector3 near, out Vector3 point)
+        {
+            point = near;
+            Rigidbody best = null;
+            float bestSq = grabTolerance * grabTolerance;
+            foreach (Collider c in GetComponentsInChildren<Collider>())
+            {
+                if (!c.enabled || c.isTrigger) continue;
+                Rigidbody rb = c.attachedRigidbody;
+                if (rb == null || rb.isKinematic) continue;
+                Vector3 on = c.ClosestPoint(near);
+                float sq = (on - near).sqrMagnitude;
+                if (sq > bestSq) continue;
+                bestSq = sq;
+                best = rb;
+                point = on;
+            }
+            return best;
+        }
+
+        /// <summary>
+        /// The grip: a joint from the held point to a kinematic hand. Its drive is critically damped at the grip's
+        /// Firmness for everything it's attached to (the whole ragdoll, not just the limb), and can't pull harder
+        /// than the grip's Strength. The damper works on the hand's own motion, so it keeps up with a walking holder.
+        /// </summary>
+        private void MakeJoint(Vector3 point)
+        {
+            DestroyHand();
+            var hand = new GameObject($"{name} (hand)");
+            hand.transform.position = point;
+            _hand = hand.AddComponent<Rigidbody>();
+            _hand.isKinematic = true;
+
+            float mass = 0f;   // all of it that moves with the held body
+            foreach (Rigidbody rb in GetComponentsInChildren<Rigidbody>())
+                if (!rb.isKinematic) mass += rb.mass;
+            float w = 2f * Mathf.PI * Mathf.Max(_grip.Firmness, 0.1f);
+
+            var drive = new JointDrive
+            {
+                positionSpring = mass * w * w,
+                positionDamper = mass * 2f * w,
+                maximumForce = _grip.Strength,
+            };
+
+            _joint = _body.gameObject.AddComponent<ConfigurableJoint>();
+            _joint.connectedBody = _hand;
+            _joint.autoConfigureConnectedAnchor = false;
+            _joint.anchor = _localPoint;
+            _joint.connectedAnchor = Vector3.zero;
+            _joint.xMotion = _joint.yMotion = _joint.zMotion = ConfigurableJointMotion.Free;
+            _joint.angularXMotion = _joint.angularYMotion = _joint.angularZMotion = ConfigurableJointMotion.Free;
+            _joint.xDrive = _joint.yDrive = _joint.zDrive = drive;
+            _joint.enableCollision = false;
+        }
+
+        private void DestroyHand()
+        {
+            if (_joint != null) Destroy(_joint);
+            if (_hand != null) Destroy(_hand.gameObject);
+            _joint = null;
+            _hand = null;
         }
     }
 }
