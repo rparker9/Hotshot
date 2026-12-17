@@ -7,8 +7,9 @@ namespace Hotshot.Vehicles
 {
     /// <summary>
     /// Debug support for Vehicle (the other half of the partial class).
-    /// The server builds snapshots; clients that ask (VehicleDebugOverlay) get one a few times a second.
-    /// Nothing here runs unless someone has the overlay open.
+    /// The server builds snapshots; a client whose debug overlay is showing this vehicle's sheet (VehicleDebugSubject)
+    /// gets one a few times a second, and stops a second after it's no longer shown.
+    /// Nothing here runs unless someone is looking at it.
     /// </summary>
     public sealed partial class Vehicle
     {
@@ -30,11 +31,29 @@ namespace Hotshot.Vehicles
         // OVERLAY API
         // ============================================================
 
-        /// <summary>Overlay open/closed on this machine. Clients start/stop receiving snapshots.</summary>
-        public void SetDebugSubscribed(bool subscribed)
+        private const float DebugWantedFor = 1f;   // s: a client keeps receiving this long after it last asked
+        private float _debugWantedUntil;
+        private bool _debugAsked;
+
+        /// <summary>
+        /// Client: its sheet is on screen, so keep snapshots coming (call it every frame it's shown). They stop a second
+        /// after the last call. The host reads BuildDebugSnapshot() directly.
+        /// </summary>
+        public void WantDebugSnapshots()
         {
-            if (!IsSpawned || IsServer) return; // the host reads BuildDebugSnapshot() directly
-            SetDebugSubscribedServerRpc(subscribed);
+            if (!IsSpawned || IsServer) return;
+            _debugWantedUntil = Time.unscaledTime + DebugWantedFor;
+            if (_debugAsked) return;
+            _debugAsked = true;
+            SetDebugSubscribedServerRpc(true);
+        }
+
+        /// <summary>Client, every frame: stop the snapshots once nothing has asked for a while.</summary>
+        private void UpdateDebugRequest()
+        {
+            if (!_debugAsked || Time.unscaledTime < _debugWantedUntil) return;
+            _debugAsked = false;
+            if (IsSpawned) SetDebugSubscribedServerRpc(false);
         }
 
         /// <summary>Server: current state of everything the overlay shows.</summary>

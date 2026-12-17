@@ -26,6 +26,7 @@ namespace Hotshot.Core
         internal static readonly Color Selected = new(0.23f, 0.27f, 0.32f, 1f);
 
         public const float KeyWidth = 92f;
+        public const float FirstColumn = 86f, Column = 52f;   // small tables: names, then numbers
 
         public static GUIStyle Title, Section, Key, Value, ValueRight, OnBar, Small, Tag, Button, Chip, Panel, Card;
 

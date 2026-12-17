@@ -5,8 +5,8 @@ using UnityEngine;
 namespace Hotshot.Core
 {
     /// <summary>
-    /// The building blocks a subject writes its panel with, one after another: a status line, sections, rows, bars and
-    /// action buttons. They draw straight away, in the overlay's style, so every system's panel looks the same.
+    /// The building blocks a subject writes its panel with, one after another: a status line, sections, rows, bars,
+    /// small tables (ColumnsHeader, Columns) and action buttons. They draw straight away, in the overlay's style, so every system's panel looks the same.
     ///
     /// Data only the host has (a claimant's mind runs on the server): wrap it in HostOnly("Mind"). On the host it
     /// returns true and you write the rows; on a client it shows a "host only" row instead and returns false.
@@ -74,6 +74,24 @@ namespace Hotshot.Core
                 DebugStyle.Fill(new Rect(r.x + r.width * Mathf.Clamp01(marker / max) - 1f, r.y - 2f, 2f, r.height + 4f),
                                 DebugStyle.Text);
             GUI.Label(new Rect(r.x + 4f, r.y, r.width - 8f, r.height), text, DebugStyle.OnBar);
+            GUILayout.EndHorizontal();
+        }
+
+        /// <summary>A small table's header row: the first column wide (names), the rest narrow (numbers).</summary>
+        public void ColumnsHeader(params string[] cells) => Cells(DebugStyle.Key, null, cells);
+
+        /// <summary>A small table's row, in one colour (null: normal). Same column widths as ColumnsHeader.</summary>
+        public void Columns(Color? colour, params string[] cells) => Cells(DebugStyle.Value, colour, cells);
+
+        private void Cells(GUIStyle style, Color? colour, string[] cells)
+        {
+            CloseButtons();
+            GUILayout.BeginHorizontal();
+            Color old = GUI.color;
+            if (colour.HasValue) GUI.color = colour.Value;
+            for (int i = 0; i < cells.Length; i++)
+                GUILayout.Label(cells[i], style, GUILayout.Width(i == 0 ? DebugStyle.FirstColumn : DebugStyle.Column));
+            GUI.color = old;
             GUILayout.EndHorizontal();
         }
 

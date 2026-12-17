@@ -4503,7 +4503,6 @@ GameObject:
   - component: {fileID: 5308119423520256254}
   - component: {fileID: 3901544354220286005}
   - component: {fileID: 2655588921673910568}
-  - component: {fileID: 8638739372998249457}
   - component: {fileID: 7131317309329726832}
   m_Layer: 0
   m_Name: AppRoot
@@ -4664,21 +4663,6 @@ MonoBehaviour:
   _hudCanvas: {fileID: 7173018649053354272}
   _pauseCanvas: {fileID: 7028074824766857123}
   _connectingOverlay: {fileID: 3583601667283903502}
---- !u!114 &8638739372998249457
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8413015381769043336}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8a5c2293c903e634f973ffaff58c4e20, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::VehicleDebugOverlay
-  toggleKey: 96
-  visibleOnStart: 0
-  scale: 1
 --- !u!114 &7131317309329726832
 MonoBehaviour:
   m_ObjectHideFlags: 0

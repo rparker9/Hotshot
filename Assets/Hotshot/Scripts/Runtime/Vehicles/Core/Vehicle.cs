@@ -121,9 +121,13 @@ namespace Hotshot.Vehicles
             CollectModules();
         }
 
+        private VehicleDebugSubject _debug;
+
         public override void OnNetworkSpawn()
         {
             _rb.isKinematic = !IsServer;
+            _debug = new VehicleDebugSubject(this);
+            DebugSubjects.Add(this, _debug);   // the debug overlay (F3)
             if (IsServer) _working = _netState.Value;
 
             if (IsServer && !VehicleSpawn.HasSpawnFor(this))
@@ -154,6 +158,7 @@ namespace Hotshot.Vehicles
         private void LateUpdate()
         {
             if (!IsSpawned) return;
+            UpdateDebugRequest();
 
             VehicleNetState state = State;
             float dt = Time.deltaTime;
