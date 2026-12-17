@@ -5,8 +5,9 @@ namespace Hotshot.World
 {
     /// <summary>
     /// Builds a SurfaceGridData from the static colliders inside a SurfaceGrid's box. Called by the editor's Bake button.
-    ///  1. Solid: every cell overlapping a STATIC collider (no Rigidbody) on the grid's Solid Layers. Things that move
-    ///     (vehicles, crates, people) aren't part of the place, so they aren't in the grid.
+    ///  1. Solid: every cell overlapping a STATIC collider (no Rigidbody) on the grid's Solid Layers, and every cell
+    ///     reaching below an active Terrain's surface (on those layers). Things that move (vehicles, crates, people)
+    ///     aren't part of the place, so they aren't in the grid.
     ///  2. Distance: how far each empty cell is from the nearest solid one (cells, counting diagonals).
     ///  3. Nodes: empty cells touching solid (distance 1).
     ///  4. Clearance: from each node, how far open space runs straight out from its surface.
@@ -67,6 +68,25 @@ namespace Hotshot.World
                         break;
                     }
                 }
+            }
+
+            // Terrains: overlap tests aren't reliable against a heightfield, so ask each terrain directly. Every
+            // cell that reaches below its surface is solid (the ground, and everything under it).
+            foreach (Terrain terrain in Terrain.activeTerrains)
+            {
+                if (terrain == null || terrain.terrainData == null) continue;
+                if ((grid.SolidLayers & (1 << terrain.gameObject.layer)) == 0) continue;
+                Vector3 origin = terrain.GetPosition(), extent = terrain.terrainData.size;
+                for (int y = 0; y < n.y; y++)
+                    for (int z = 0; z < n.z; z++)
+                        for (int x = 0; x < n.x; x++)
+                        {
+                            Vector3 centre = grid.transform.TransformPoint(grid.CellCentreLocal(new Vector3Int(x, y, z), cell));
+                            Vector3 onTerrain = centre - origin;
+                            if (onTerrain.x < 0f || onTerrain.z < 0f || onTerrain.x > extent.x || onTerrain.z > extent.z) continue;
+                            float ground = origin.y + terrain.SampleHeight(centre);
+                            if (centre.y - cell * 0.5f < ground) solid[Index(x, y, z, n)] = true;
+                        }
             }
 
             // ---- 2. Distance from solid (26 around: a cell touching a solid corner counts as 1) ----

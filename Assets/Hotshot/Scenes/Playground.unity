@@ -961,12 +961,12 @@ MonoBehaviour:
   cellSize: 1
   solidLayers:
     serializedVersion: 2
-    m_Bits: 4294967295
+    m_Bits: 1
   maxDrop: 20
   data: {fileID: 11400000, guid: 0776dcbda7bcd77479c104d777305a71, type: 2}
   drawNodes: 1
   drawLinks: 1
-  drawRadius: 50
+  drawRadius: 25
   drawMinClearance: 1
 --- !u!4 &1904990040
 Transform:
