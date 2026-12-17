@@ -64,7 +64,10 @@ namespace Hotshot.Characters
         [SerializeField] private bool ignoreHeldCollision = true;
 
         [Header("Throw")]
-        [SerializeField] private float throwImpulse = 6.5f;
+        [Tooltip("Fastest a throw leaves your hands (m/s): what light things get.")]
+        [Unit("m/s")][SerializeField, Min(0f)] private float throwSpeed = 12f;
+        [Tooltip("How long a throw pushes with your full Strength (s). Heavy things fly Strength × this ÷ their mass.")]
+        [Unit("s")][SerializeField, Min(0f)] private float throwPush = 0.15f;
 
         [Header("References")]
         [Tooltip("Where reach is measured from, here and on the server: the EyePoint (kept on the body's eyes)")]
@@ -173,8 +176,8 @@ namespace Hotshot.Characters
         /// The Interactable you're after, and the point you'd use it at, in two passes:
         ///  1. Pointing: the first thing the look ray hits. If it belongs to a usable Interactable in reach, that's it,
         ///     at the point it gives for where you hit (a ragdoll's hand, if that's under the crosshair).
-        ///  2. Looking toward: otherwise as before: your eye within Interact Range of its PromptPoint, that point within
-        ///     Prompt Angle of your view, nothing in the way. Highest Priority wins, then closest to the centre of view.
+        ///  2. Looking toward: otherwise your eye within Interact Range of its PromptPoint, that point within Prompt
+        ///     Radius of the line you're looking along, nothing in the way. Highest Priority wins, then nearest the line.
         /// </summary>
         private Interactable FindLookedAt(out Vector3 point)
         {
@@ -188,7 +191,7 @@ namespace Hotshot.Characters
 
             Interactable best = null;
             Vector3 bestPoint = Vector3.zero;
-            float bestOff = float.MaxValue;   // angle off the view, as a fraction of the candidate's Prompt Angle
+            float bestOff = float.MaxValue;   // distance off the view line, as a fraction of the candidate's Prompt Radius
 
             foreach (Interactable candidate in Interactable.All)
             {
@@ -199,10 +202,11 @@ namespace Hotshot.Characters
                 if ((at - eyePos).sqrMagnitude > range * range) continue;
 
                 Vector3 toPoint = at - origin;
-                if (toPoint.sqrMagnitude < 1e-6f) continue;
-
-                float off = Vector3.Angle(forward, toPoint) / candidate.PromptAngle;
-                if (off > 1f) continue;   // not looking toward it
+                float along = Vector3.Dot(toPoint, forward);
+                if (along <= 0f) continue;                              // behind you
+                float aside = (toPoint - forward * along).magnitude;   // how far off the line you're looking along
+                float off = aside / candidate.PromptRadius;
+                if (off > 1f) continue;   // not looking at it
 
                 bool better = best == null
                               || candidate.Priority > best.Priority

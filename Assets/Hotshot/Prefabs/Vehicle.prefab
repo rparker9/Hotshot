@@ -2172,7 +2172,7 @@ MonoBehaviour:
   Ownership: 1
   AlwaysReplicateAsRoot: 0
   SynchronizeTransform: 1
-  m_InScenePlaced: 1
+  m_InScenePlaced: 0
   ActiveSceneSynchronization: 0
   SceneMigrationSynchronization: 0
   SpawnWithObservers: 1
@@ -2363,7 +2363,7 @@ MonoBehaviour:
   maxSteerPull: 0.2
   crashLayers:
     serializedVersion: 2
-    m_Bits: 769
+    m_Bits: 897
   damageStartSpeed: 3
   damagePerSpeed: 6
   fullDamageMass: 400

@@ -7,7 +7,8 @@ namespace Hotshot.Claimants
     ///
     /// Taking hold: a free tentacle casts a few rays out from its side of the knot, and a few down onto the ground ahead
     /// of where the knot will be. Each hit is scored: a comfortable distance, toward its goal, ahead of its motion, on
-    /// what it's after, not crowding another tentacle, not just pulling it into a face, and higher up while it's stuck.
+    /// what it's after, anchored (not a loose body light enough to just come to it), not crowding another tentacle,
+    /// not just pulling it into a face, and higher up while it's stuck.
     /// It needs a clear line: a tentacle reaches over an edge or round a corner, not through a wall. The tentacle cocks
     /// back, strikes in an arc and latches on. A few reach at once; with fewer than two holding, all of them, faster.
     ///
@@ -22,6 +23,8 @@ namespace Hotshot.Claimants
         private const float Crowded = 0.35f;        // m: holds closer than this crowd each other
         private const float RegripInterval = 0.3f;  // s between climbing re-grips
         private const float StillSpeed = 0.4f;      // m/s relative to what it's after: still
+        private const float AnchoredMass = 3f;      // × its own mass: a body this heavy counts as anchored
+        private const float LooseHold = 2f;         // score lost for a hold on something light enough to just come to it
 
         private readonly RaycastHit[] _hits = new RaycastHit[8];
         private int _mask;
@@ -229,6 +232,12 @@ namespace Hotshot.Claimants
                             + 0.8f * Vector3.Dot(way2, goalWay)
                             + 0.6f * Vector3.Dot(way2, heading);
                 Rigidbody on = hit.collider.attachedRigidbody;
+
+                // How anchored the hold is: a loose body that's light next to it moves instead of it, so it's a poor hold.
+                // Static and kinematic things are fully anchored; a truck many times its mass nearly so.
+                if (on != null && !on.isKinematic)
+                    score -= LooseHold * Mathf.Clamp01(1f - on.mass / (_rb.mass * AnchoredMass));
+
                 if (_vehicle != null && on == _vehicle && goalDistance < 10f) score += 0.5f;
                 if (-Vector3.Dot(way2, hit.normal) > 0.75f) score -= 0.6f;   // it would only drag the knot into the face
                 if (Stuck > 0.5f) score += 0.8f * (point.y - knot.y);         // stuck: higher, to get up and over

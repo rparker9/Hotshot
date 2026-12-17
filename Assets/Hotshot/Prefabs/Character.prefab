@@ -395,7 +395,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 3158538400
+  GlobalObjectIdHash: 2542771192
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -697,12 +697,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerGrabController
   ShowTopMostFoldoutHeaderGroup: 1
   serverRangeSlack: 0.5
-  interactMask:
-    serializedVersion: 2
-    m_Bits: 768
   reachBlockers:
     serializedVersion: 2
     m_Bits: 257
+  pointMask:
+    serializedVersion: 2
+    m_Bits: 415
+  pointDistance: 5
+  strength: 600
+  firmness: 4
+  breakDistance: 1
+  strainTime: 1
+  loadSlowdown: 0.7
   carryDistance: 2
   carryUpdateInterval: 0.033333335
   clampToObstacles: 1

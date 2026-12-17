@@ -45,7 +45,7 @@ namespace Hotshot.Characters
             if (_player.ServerRefuseWhileDown("a throw")) return;
             if (!ServerTryGetHeld(out Pickup held)) return;
 
-            held.ServerThrow(OwnerClientId, _player.AimDirection.normalized * throwImpulse);
+            held.ServerThrow(OwnerClientId, _player.AimDirection);
             _player.ServerClearHeldObject();
         }
 
@@ -71,7 +71,12 @@ namespace Hotshot.Characters
 
             var grip = new Pickup.Grip
             {
-                Strength = strength, Firmness = firmness, BreakDistance = breakDistance, StrainTime = strainTime,
+                Strength = strength,
+                Firmness = firmness,
+                BreakDistance = breakDistance,
+                StrainTime = strainTime,
+                ThrowSpeed = throwSpeed,
+                ThrowPush = throwPush,
             };
             if (pickup.ServerTryHold(OwnerClientId, target, point, grip))
                 _player.ServerSetHeldObject(pickup.NetworkObject);

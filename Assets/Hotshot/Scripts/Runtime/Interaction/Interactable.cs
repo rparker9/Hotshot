@@ -9,7 +9,7 @@ namespace Hotshot.Interaction
     /// Base class for anything a player can use with E: pickups, buttons, doors, vehicle seats...
     /// An IInteractor (CharacterInteraction, on players) picks one: the one whose collider you're pointing at, or else
     /// the one you're looking toward (your eye within Interact Range of its PromptPoint, and the point within Prompt
-    /// Angle of your view). It shows the Verb and asks the server to use it at a point: the PromptPoint for most
+    /// Radius of the line you're looking along). It shows the Verb and asks the server to use it at a point: the PromptPoint for most
     /// things, where you pointed for a Pickup (PointFor). The server settles the point (ServerResolvePoint) and checks
     /// range and line of sight to it. Every enabled Interactable is listed in All.
     ///
@@ -26,9 +26,9 @@ namespace Hotshot.Interaction
                  "Set it on big objects whose centre isn't useful (e.g. a vehicle's door for its seats).")]
         [SerializeField] private Transform promptAnchor;
 
-        [Tooltip("How far off your view (degrees) the Prompt Anchor can be for the prompt to show. " +
-                 "Same feel at any distance; bigger = easier to select.")]
-        [SerializeField, Range(1f, 45f)] private float promptAngle = 10f;
+        [Tooltip("How far (m) the Prompt Anchor can be from the line you're looking along for the prompt to show. " +
+                 "The same margin at any distance, so close things are easy to pick.")]
+        [Unit("m")][SerializeField, Range(0.05f, 2f)] private float promptRadius = 0.35f;
 
         [Tooltip("How close your eye must be to the Prompt Anchor to use this: a sphere around it " +
                  "(shown when selected). Checked on the server too.")]
@@ -41,8 +41,8 @@ namespace Hotshot.Interaction
         /// <summary>Every enabled Interactable, for look-based selection.</summary>
         public static IReadOnlyList<Interactable> All => s_all;
 
-        /// <summary>How far off your view (degrees) PromptPoint can be and still be selected.</summary>
-        public float PromptAngle => promptAngle;
+        /// <summary>How far (m) PromptPoint can be from the view line and still be selected.</summary>
+        public float PromptRadius => promptRadius;
 
         /// <summary>Radius around PromptPoint your eye must be inside to use this.</summary>
         public float InteractRange => interactRange;

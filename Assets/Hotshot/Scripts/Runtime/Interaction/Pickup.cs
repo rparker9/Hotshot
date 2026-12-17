@@ -30,12 +30,21 @@ namespace Hotshot.Interaction
         {
             /// <summary>Most force the hand can pull with (N), holding it up included.</summary>
             public float Strength;
+
             /// <summary>How firmly it follows the hand (Hz): higher is snappier. Critically damped, so it doesn't bounce.</summary>
             public float Firmness;
+
             /// <summary>Further than this (m) from the hand and the grip breaks.</summary>
             public float BreakDistance;
+
             /// <summary>Maxed out and not moving for this long (s) and the grip breaks.</summary>
             public float StrainTime;
+
+            /// <summary>Fastest a throw can leave the hands (m/s): what light things get.</summary>
+            public float ThrowSpeed;
+
+            /// <summary>How long a throw pushes (s), at full Strength: heavy things get Strength × this ÷ their mass.</summary>
+            public float ThrowPush;
         }
 
         [Header("Grab")]
@@ -108,7 +117,7 @@ namespace Hotshot.Interaction
             float ahead = Mathf.Min(Time.time - _targetTime, MaxExtrapolate);
             _hand.MovePosition(_target + _targetVelocity * ahead);
 
-            Vector3 point = _body.TransformPoint(_localPoint);
+            Vector3 point = _body.transform.TransformPoint(_localPoint);
             float stretch = Vector3.Distance(point, _hand.position);
             float load = Mathf.Clamp01(_joint.currentForce.magnitude / _grip.Strength);
             byte packed = (byte)Mathf.RoundToInt(load * 255f);
@@ -163,7 +172,7 @@ namespace Hotshot.Interaction
             if (_body == null) return false;
 
             _grip = grip;
-            _localPoint = _body.InverseTransformPoint(point);
+            _localPoint = _body.transform.InverseTransformPoint(point);
             _target = target;
             _targetVelocity = Vector3.zero;
             _targetTime = Time.time;
@@ -203,15 +212,22 @@ namespace Hotshot.Interaction
             _body = null;
         }
 
-        public void ServerThrow(ulong holderClientId, Vector3 impulse)
+        /// <summary>Throw it along a direction: as fast as the arm allows, or as the holder's strength can push it.</summary>
+        public void ServerThrow(ulong holderClientId, Vector3 direction)
         {
             if (!RequireServer()) return;
             if (HolderClientId.Value != holderClientId) return;
 
-            Rigidbody body = _body;
-            Vector3 point = body != null ? body.TransformPoint(_localPoint) : Vector3.zero;
+            Grip grip = _grip;
             ServerRelease();
-            if (body != null) body.AddForceAtPosition(impulse, point, ForceMode.Impulse);
+
+            float mass = DynamicMass();
+            if (mass <= 0f) return;
+
+            float speed = Mathf.Min(grip.ThrowSpeed, grip.Strength * grip.ThrowPush / mass);
+            Vector3 push = direction.normalized * speed;
+            foreach (Rigidbody rb in GetComponentsInChildren<Rigidbody>())
+                if (!rb.isKinematic) rb.AddForce(push, ForceMode.VelocityChange);
         }
 
         // ============================================================
@@ -255,9 +271,7 @@ namespace Hotshot.Interaction
             _hand = hand.AddComponent<Rigidbody>();
             _hand.isKinematic = true;
 
-            float mass = 0f;   // all of it that moves with the held body
-            foreach (Rigidbody rb in GetComponentsInChildren<Rigidbody>())
-                if (!rb.isKinematic) mass += rb.mass;
+            float mass = DynamicMass();   // all of it that moves with the held body
             float w = 2f * Mathf.PI * Mathf.Max(_grip.Firmness, 0.1f);
 
             var drive = new JointDrive
@@ -276,6 +290,15 @@ namespace Hotshot.Interaction
             _joint.angularXMotion = _joint.angularYMotion = _joint.angularZMotion = ConfigurableJointMotion.Free;
             _joint.xDrive = _joint.yDrive = _joint.zDrive = drive;
             _joint.enableCollision = false;
+        }
+
+        /// <summary>The mass of every dynamic body on or under it (kg): what moves when it's carried or thrown.</summary>
+        private float DynamicMass()
+        {
+            float mass = 0f;
+            foreach (Rigidbody rb in GetComponentsInChildren<Rigidbody>())
+                if (!rb.isKinematic) mass += rb.mass;
+            return mass;
         }
 
         private void DestroyHand()
