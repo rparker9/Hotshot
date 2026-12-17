@@ -9,9 +9,12 @@ namespace Hotshot.Interaction
     /// physics, never kinematically. It keeps its real mass, so it shoves what it hits only as hard as its weight
     /// allows: a carried box bumps a vehicle, it can't launch it. Its pull is capped (Max Carry Accel), so a box
     /// pinned against a wall lags behind instead of forcing through.
-    /// Clients keep the Rigidbody kinematic; NetworkTransform (Server authority) replicates it.
     ///
-    /// Requires: NetworkObject + Rigidbody + Collider + NetworkTransform
+    /// Every Rigidbody on or under it is a part you can grab (Interactable parts): one for a box, a limb each for a
+    /// ragdoll, which is then carried by the limb you chose while the joints drag the rest.
+    /// Clients keep the Rigidbodies kinematic; something must replicate them (a NetworkTransform per body).
+    ///
+    /// Requires: NetworkObject, and at least one Rigidbody + Collider on it or under it
     /// </summary>
     [RequireComponent(typeof(NetworkObject))]
     public sealed class Pickup : Interactable
@@ -40,6 +43,18 @@ namespace Hotshot.Interaction
         public bool IsHeld => HolderClientId.Value != NoHolder;
 
         protected override string DefaultVerb => "Pick up";
+
+        /// <summary>One part per body. A single body keeps the usual prompt point (Prompt Anchor).</summary>
+        public override int PartCount => Mathf.Max(1, _bodies.Length);
+
+        public override Vector3 PartPoint(int part) =>
+            _bodies.Length > 1 && part >= 0 && part < _bodies.Length ? _bodies[part].worldCenterOfMass : PromptPoint;
+
+        public override int PartOf(Collider collider)
+        {
+            Rigidbody rb = collider != null ? collider.attachedRigidbody : null;
+            return rb != null ? System.Array.IndexOf(_bodies, rb) : -1;
+        }
 
         private const ulong NoHolder = ulong.MaxValue;
 
@@ -99,23 +114,23 @@ namespace Hotshot.Interaction
 
         public override bool ServerCanInteract(IInteractor interactor, ulong clientId) => !IsHeld;
 
-        protected override void OnServerInteract(IInteractor interactor, ulong clientId)
+        protected override void OnServerInteract(IInteractor interactor, ulong clientId, int part)
         {
-            interactor.ServerPickUp(this);
+            interactor.ServerPickUp(this, part);
         }
 
         // ============================================================
         // SERVER API (used by the interactor holding this)
         // ============================================================
 
-        public bool ServerTryHold(ulong holderClientId, Vector3 target, float holderYaw)
+        /// <summary>Start being held by the given part (which body is carried).</summary>
+        public bool ServerTryHold(ulong holderClientId, Vector3 target, float holderYaw, int part)
         {
             if (!RequireServer()) return false;
             if (IsHeld) return false;
+            if (part < 0 || part >= _bodies.Length) return false;
 
-            // Find the Rigidbody under this that is nearest the target (the hold point). It will be the one carried.
-            _rb = Nearest(target);
-            if (_rb == null) return false;
+            _rb = _bodies[part];
 
             HolderClientId.Value = holderClientId;
             _target = target;
@@ -148,18 +163,6 @@ namespace Hotshot.Interaction
 
             ServerRelease();
             _rb.AddForce(impulse, ForceMode.Impulse);
-        }
-
-        /// <summary>The body nearest the point (where the holder's hands are): a ragdoll is picked up by that limb.</summary>
-        private Rigidbody Nearest(Vector3 point)
-        {
-            Rigidbody best = null; float bestSq = float.MaxValue;
-            foreach (Rigidbody rb in _bodies)
-            {
-                float sq = (rb.ClosestPointOnBounds(point) - point).sqrMagnitude;
-                if (sq < bestSq) { bestSq = sq; best = rb; }
-            }
-            return best;
         }
     }
 }

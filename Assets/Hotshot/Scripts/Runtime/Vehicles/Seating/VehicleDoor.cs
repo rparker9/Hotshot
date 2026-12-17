@@ -41,7 +41,7 @@ namespace Hotshot.Vehicles
 
         public override bool ServerCanInteract(IInteractor interactor, ulong clientId) => CanEnter(interactor);
 
-        protected override void OnServerInteract(IInteractor interactor, ulong clientId) =>
+        protected override void OnServerInteract(IInteractor interactor, ulong clientId, int part) =>
             _seating.ServerEnter(interactor, clientId, _index);
 
         private bool CanEnter(IInteractor interactor)

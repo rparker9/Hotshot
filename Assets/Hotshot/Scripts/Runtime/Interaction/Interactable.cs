@@ -7,10 +7,11 @@ namespace Hotshot.Interaction
 {
     /// <summary>
     /// Base class for anything a player can use with E: pickups, buttons, doors, vehicle seats...
-    /// An IInteractor (CharacterInteraction, on players) finds the Interactable you're looking toward (your eye
-    /// within Interact Range of its PromptPoint, and the point within Prompt Angle of your view), shows its
-    /// Verb, and asks the server to run it. It doesn't need a
-    /// collider under the crosshair; every enabled Interactable is listed in All.
+    /// An IInteractor (CharacterInteraction, on players) picks one PART of one Interactable: the part whose collider
+    /// you're pointing at, or else the part you're looking toward (your eye within Interact Range of the part's point,
+    /// and the point within Prompt Angle of your view). It shows the Verb and asks the server to use that part.
+    /// Most things have one part (Prompt Anchor); a Pickup has one per Rigidbody, so a ragdoll is grabbed by a limb.
+    /// Every enabled Interactable is listed in All.
     ///
     /// Put on a NetworkObject (or anywhere under one: the interactor searches the parent chain).
     /// Several Interactables on one object are allowed; the highest Priority that's usable wins.
@@ -82,6 +83,19 @@ namespace Hotshot.Interaction
             }
         }
 
+        // ============================================================
+        // PARTS (what you can point at)
+        // ============================================================
+
+        /// <summary>How many parts can be chosen. One by default (PromptPoint).</summary>
+        public virtual int PartCount => 1;
+
+        /// <summary>Where a part is: the prompt points there, and range and line of sight are measured to it.</summary>
+        public virtual Vector3 PartPoint(int part) => PromptPoint;
+
+        /// <summary>The part a collider under this belongs to (pointing at it directly), or -1 if none.</summary>
+        public virtual int PartOf(Collider collider) => 0;
+
         private void OnDrawGizmosSelected()
         {
             if (!Application.isPlaying) _renderers = null;   // edit mode: renderers may have changed
@@ -101,16 +115,21 @@ namespace Hotshot.Interaction
         /// <summary>SERVER: authoritative check before running the interaction.</summary>
         public virtual bool ServerCanInteract(IInteractor interactor, ulong clientId) => true;
 
-        /// <summary>SERVER: called by the interactor. Validates, then runs OnServerInteract.</summary>
-        public void ServerInteract(IInteractor interactor, ulong clientId)
+        /// <summary>SERVER: called by the interactor with the part it chose. Validates, then runs OnServerInteract.</summary>
+        public void ServerInteract(IInteractor interactor, ulong clientId, int part)
         {
             if (!RequireServer()) return;
+            if (part < 0 || part >= PartCount)
+            {
+                Debug.LogWarning($"[Interactable] {name}: part {part} asked for, it has {PartCount}. Ignored.", this);
+                return;
+            }
             if (!ServerCanInteract(interactor, clientId)) return;
 
-            OnServerInteract(interactor, clientId);
+            OnServerInteract(interactor, clientId, part);
         }
 
-        /// <summary>SERVER: what using this does.</summary>
-        protected abstract void OnServerInteract(IInteractor interactor, ulong clientId);
+        /// <summary>SERVER: what using this does. Part is which part was chosen (0 for one-part things).</summary>
+        protected abstract void OnServerInteract(IInteractor interactor, ulong clientId, int part);
     }
 }

@@ -17,15 +17,17 @@ namespace Hotshot.Characters
         // ============================================================
 
         [Rpc(SendTo.Server)]
-        private void PrimaryActionServerRpc(NetworkBehaviourReference targetRef)
+        private void PrimaryActionServerRpc(NetworkBehaviourReference targetRef, int part)
         {
             if (_player.ServerRefuseWhileDown("using something")) return;
             if (targetRef.TryGet(out Interactable target))
             {
-                string refused = !IsUsable(target) ? "not usable (hands full?)" : ServerWhyCantReach(target);
+                string refused = !IsUsable(target) ? "not usable (hands full?)"
+                               : part < 0 || part >= target.PartCount ? $"no part {part} (it has {target.PartCount})"
+                               : ServerWhyCantReach(target, part);
                 if (refused == null)
                 {
-                    target.ServerInteract(this, OwnerClientId);
+                    target.ServerInteract(this, OwnerClientId, part);
                     return;
                 }
                 // The owner saw a target and the server said no: a desync worth knowing about.
@@ -57,8 +59,8 @@ namespace Hotshot.Characters
         // SERVER API
         // ============================================================
 
-        /// <summary>Called by Pickup when this character uses it.</summary>
-        public void ServerPickUp(Pickup pickup)
+        /// <summary>Called by Pickup when this character uses it, by the part they chose.</summary>
+        public void ServerPickUp(Pickup pickup, int part)
         {
             if (!RequireServer()) return;
             if (pickup == null) return;
@@ -66,7 +68,7 @@ namespace Hotshot.Characters
 
             Vector3 target = ServerEyePosition() + _player.AimDirection.normalized * carryDistance;
 
-            if (pickup.ServerTryHold(OwnerClientId, target, _player.AimYaw))
+            if (pickup.ServerTryHold(OwnerClientId, target, _player.AimYaw, part))
                 _player.ServerSetHeldObject(pickup.NetworkObject);
         }
 
@@ -97,20 +99,20 @@ namespace Hotshot.Characters
         }
 
         /// <summary>
-        /// SERVER: null if our eye is within the target's Interact Range (+ slack) of its PromptPoint with line of
+        /// SERVER: null if our eye is within the target's Interact Range (+ slack) of the chosen part with line of
         /// sight; otherwise why not.
         /// </summary>
-        private string ServerWhyCantReach(Interactable target)
+        private string ServerWhyCantReach(Interactable target, int part)
         {
             if (target == null) return "no target";
 
             Vector3 eyePos = ServerEyePosition();
             float range = target.InteractRange + serverRangeSlack;
-            float distance = Vector3.Distance(target.PromptPoint, eyePos);
+            float distance = Vector3.Distance(target.PartPoint(part), eyePos);
             if (distance > range)
                 return $"out of range ({distance:0.00} m > {range:0.00} m; server eye {eyePos}, root {transform.position})";
 
-            return CanSee(eyePos, target, out Collider blocker)
+            return CanSee(eyePos, target, part, out Collider blocker)
                 ? null
                 : $"no line of sight (blocked by {(blocker != null ? $"{blocker.name}, layer {LayerMask.LayerToName(blocker.gameObject.layer)}" : "?")})";
         }

@@ -25,7 +25,7 @@ namespace Hotshot.UI
     /// Each prompt row is the icon of the key the action is bound to (KeyIconSet, looked up through the live
     /// input action, so it follows rebinding) and a label.
     ///
-    /// A leader line runs from the target panel's nearest edge to the target's PromptPoint, projected from 3D
+    /// A leader line runs from the target panel's nearest edge to the chosen part of the target, projected from 3D
     /// with the main camera. It's placed in LateUpdate after the camera has moved (execution order 100), so it
     /// doesn't trail a frame behind when you turn.
     /// </summary>
@@ -186,7 +186,7 @@ namespace Hotshot.UI
         // ============================================================
 
         /// <summary>
-        /// Joins the target panel to the target: project its PromptPoint to the screen, then into the line's
+        /// Joins the target panel to the target: project the chosen part (LookPoint) to the screen, then into the line's
         /// parent space, and run the line from the nearest point on the panel's edge to it.
         /// </summary>
         private void UpdateLeaderLine()
@@ -200,7 +200,7 @@ namespace Hotshot.UI
             }
 
             // Behind the camera: nothing sensible to point at.
-            Vector3 screen = _camera.WorldToScreenPoint(target.PromptPoint);
+            Vector3 screen = _camera.WorldToScreenPoint(_interactor.LookPoint);
             if (screen.z <= 0f)
             {
                 HideLeader();

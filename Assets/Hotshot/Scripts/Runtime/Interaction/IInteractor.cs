@@ -15,8 +15,8 @@ namespace Hotshot.Interaction
         /// <summary>Where the interactor stands, e.g. for picking the nearest free seat.</summary>
         Vector3 Position { get; }
 
-        /// <summary>SERVER: start holding a pickup.</summary>
-        void ServerPickUp(Pickup pickup);
+        /// <summary>SERVER: start holding a pickup, by the given part (a ragdoll's limb; 0 for one-body things).</summary>
+        void ServerPickUp(Pickup pickup, int part);
 
         /// <summary>SERVER: let go of whatever is held (nothing happens if hands are empty).</summary>
         void ServerDrop();
