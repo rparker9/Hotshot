@@ -31,7 +31,7 @@ namespace Hotshot.Player
         public bool FreeLook;       // held (right mouse) or (gamepad) button. Look around without turning the view with the truck
         public bool Headlights;     // pressed this frame (H). Headlights on/off when driving.
 
-        public static PlayerInputFrame Read(PlayerControls.GameplayActions g) => new()
+        public static PlayerInputFrame Read(PlayerControls.CharacterActions g) => new()
         {
             Move = g.Move.ReadValue<Vector2>(),
             Look = g.Look.ReadValue<Vector2>(),
@@ -47,7 +47,7 @@ namespace Hotshot.Player
             SwitchWeapon = Mathf.Abs(g.SwitchWeapon.ReadValue<float>()) > 0.01f,
         };
 
-        public static PlayerInputFrame ReadDriving(PlayerControls.VehicleActions v)
+        public static PlayerInputFrame ReadDriving(PlayerControls.DrivingActions v)
         {
             Vector2 drive = v.Drive.ReadValue<Vector2>();
             return new PlayerInputFrame

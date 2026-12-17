@@ -35,16 +35,9 @@ namespace Hotshot.Characters
 
         public bool Interact;     // this tick: use what's in front, or get out of a seat
         public bool Throw;        // this tick
+        public bool Headlights;   // this tick, when driving
         public int Family;        // this tick: 1-4 = that mod gun family in hand (again: its next form); 0 = none
         public bool Holster;      // this tick: put the gun away
         public bool SwitchWeapon; // this tick: the next family
-
-        // Driving (CharacterMode.Driver)
-        public float Throttle;    // -1..1
-        public float Steer;       // -1..1
-        public bool Brake;        // held (double-tap parks)
-        public bool Drift;        // held
-        public bool FreeLook;     // held: look around without turning the view with the truck
-        public bool Headlights;   // this tick, when driving
     }
 }
