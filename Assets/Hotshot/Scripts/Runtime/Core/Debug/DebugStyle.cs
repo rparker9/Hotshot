@@ -36,8 +36,9 @@ namespace Hotshot.Core
         /// <summary>Make the styles (inside OnGUI: GUI.skin only exists there). Cheap after the first time.</summary>
         internal static void Ensure()
         {
-            if (Title != null) return;
+            if (Title != null && _mono != null) return;   // _mono == null: destroyed (left Play Mode, recompiled)
             _mono = Font.CreateDynamicFontFromOSFont(new[] { "Consolas", "Menlo", "DejaVu Sans Mono", "Courier New" }, 12);
+            _mono.hideFlags = HideFlags.HideAndDontSave;  // not destroyed with the play session
 
             GUIStyle Label(int size, FontStyle style = FontStyle.Normal, bool mono = false) =>
                 new(GUI.skin.label)

@@ -107,10 +107,11 @@ namespace Hotshot.Characters
             arm.Target = pos;
             arm.Miss = TwoBoneIK.Solve(arm.Shoulder, arm.Upper, arm.Lower, arm.Hand, pos, rot, hint, maxShoulderAngle * weight);
             arm.MissFrame = Time.frameCount;
-
+            /*
             if (weight >= 1f && arm.Miss > reachTolerance && _warned.Add($"{side}:{label}"))
                 Debug.LogWarning($"[CharacterWeaponPose] {name}: the {side.ToString().ToLower()} hand can't reach '{label}' (short by " +
                                  $"{arm.Miss * 100f:0.#} cm). Bring the target closer to the body. Red line in the Scene view.", this);
+            */
             return arm.Miss;
         }
 

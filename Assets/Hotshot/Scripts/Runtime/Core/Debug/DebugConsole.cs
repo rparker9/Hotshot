@@ -471,7 +471,7 @@ namespace Hotshot.Core
 
         private void EnsureStyles()
         {
-            if (_line != null) return;
+            if (_line != null && _line.font != null) return;
             _line = new GUIStyle(DebugStyle.Value) { wordWrap = false, clipping = TextClipping.Clip };
             _rich = new GUIStyle(_line) { richText = true };
             _rich.normal.textColor = DebugStyle.Text;
