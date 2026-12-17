@@ -18,7 +18,7 @@ GameObject:
   - component: {fileID: 5527063880149211009}
   - component: {fileID: 1620378598026398203}
   - component: {fileID: 7306948601687736231}
-  m_Layer: 9
+  m_Layer: 0
   m_Name: Claimant
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -173,6 +173,7 @@ MonoBehaviour:
   maxCarryAccel: 60
   maxCarryAngularAccel: 200
   carryRotation: {x: 0, y: 0, z: 0}
+  alignWhileCarried: 1
 --- !u!54 &7306948601687736231
 Rigidbody:
   m_ObjectHideFlags: 0

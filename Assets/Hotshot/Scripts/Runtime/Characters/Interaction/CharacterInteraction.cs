@@ -23,19 +23,23 @@ namespace Hotshot.Characters
         [Tooltip("Extra range the server allows on top of each Interactable's Interact Range: the server sees " +
                  "you slightly behind where you are, so a prompt at the edge of range would otherwise fail.")]
         [Unit("m")][SerializeField, Min(0f)] private float serverRangeSlack = 0.5f;
-        [Tooltip("Interactables on these layers can be selected")]
-        [SerializeField] private LayerMask interactMask = ~0;
+
         [Tooltip("What blocks reach on the server (line of sight from the eye to the target)")]
         [SerializeField] private LayerMask reachBlockers = ~0;
 
         [Header("Carry")]
         [SerializeField] private float carryDistance = 1.8f;
+
         [SerializeField] private float carryUpdateInterval = 1f / 30f;
+
         [Tooltip("Pull the held object in when something is between it and the camera")]
         [SerializeField] private bool clampToObstacles = true;
+
         [Tooltip("What the held object is pulled in front of")]
         [SerializeField] private LayerMask carryObstacleMask = ~0;
+
         [SerializeField] private float obstaclePadding = 0.15f;
+
         [Tooltip("Stop the held object colliding with its holder")]
         [SerializeField] private bool ignoreHeldCollision = true;
 
@@ -152,7 +156,6 @@ namespace Hotshot.Characters
 
             foreach (Interactable candidate in Interactable.All)
             {
-                if ((interactMask & (1 << candidate.gameObject.layer)) == 0) continue;
                 if (!IsUsable(candidate) || !candidate.CanInteractLocal(this)) continue;
 
                 Vector3 point = candidate.PromptPoint;

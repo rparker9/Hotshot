@@ -14,7 +14,6 @@ namespace Hotshot.Interaction
     /// Requires: NetworkObject + Rigidbody + Collider + NetworkTransform
     /// </summary>
     [RequireComponent(typeof(NetworkObject))]
-    [RequireComponent(typeof(Rigidbody))]
     public sealed class Pickup : Interactable
     {
         [Header("Carry")]
@@ -31,6 +30,9 @@ namespace Hotshot.Interaction
         [Tooltip("Rotation while carried, relative to the holder's facing (degrees)")]
         [SerializeField] private Vector3 carryRotation = Vector3.zero;
 
+        [Tooltip("Turn it to the carry angle while held. Off for ragdolls: a limb dragged by the hand shouldn't be twisted.")]
+        [SerializeField] private bool alignWhileCarried = true;
+
         /// <summary>Who is holding this (ulong.MaxValue = nobody).</summary>
         public readonly NetworkVariable<ulong> HolderClientId = new(
             NoHolder, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
@@ -41,7 +43,8 @@ namespace Hotshot.Interaction
 
         private const ulong NoHolder = ulong.MaxValue;
 
-        private Rigidbody _rb;
+        private Rigidbody[] _bodies;   // every body under this (one for a box, all the bones for a ragdoll)
+        private Rigidbody _rb;         // the one being carried
 
         // Server-only
         private Vector3 _target;
@@ -53,13 +56,16 @@ namespace Hotshot.Interaction
 
         private void Awake()
         {
-            _rb = GetComponent<Rigidbody>();
+            _bodies = GetComponentsInChildren<Rigidbody>();
+            if (_bodies.Length == 0)
+                Debug.LogError($"[Pickup] {name}: no Rigidbody on it or under it, so it can't be carried.", this);
+            _rb = _bodies.Length > 0 ? _bodies[0] : null;
         }
 
         public override void OnNetworkSpawn()
         {
-            // Only the server simulates; clients just display the replicated transform.
-            _rb.isKinematic = !IsServer;
+            foreach (Rigidbody rb in _bodies) 
+                rb.isKinematic = !IsServer;
         }
 
         private void FixedUpdate()
@@ -73,6 +79,8 @@ namespace Hotshot.Interaction
             Vector3 accel = Vector3.ClampMagnitude((wantedVelocity - _rb.linearVelocity) / dt, maxCarryAccel);
             Vector3 holdUp = _rb.useGravity ? -Physics.gravity : Vector3.zero;   // held up for free, outside the cap
             _rb.AddForce(accel + holdUp, ForceMode.Acceleration);
+
+            if (!alignWhileCarried) return;
 
             // Rotation: the same idea for the carry angle.
             Quaternion targetRot = Quaternion.Euler(0f, _holderYaw, 0f) * Quaternion.Euler(carryRotation);
@@ -105,6 +113,10 @@ namespace Hotshot.Interaction
             if (!RequireServer()) return false;
             if (IsHeld) return false;
 
+            // Find the Rigidbody under this that is nearest the target (the hold point). It will be the one carried.
+            _rb = Nearest(target);
+            if (_rb == null) return false;
+
             HolderClientId.Value = holderClientId;
             _target = target;
             _holderYaw = holderYaw;
@@ -136,6 +148,18 @@ namespace Hotshot.Interaction
 
             ServerRelease();
             _rb.AddForce(impulse, ForceMode.Impulse);
+        }
+
+        /// <summary>The body nearest the point (where the holder's hands are): a ragdoll is picked up by that limb.</summary>
+        private Rigidbody Nearest(Vector3 point)
+        {
+            Rigidbody best = null; float bestSq = float.MaxValue;
+            foreach (Rigidbody rb in _bodies)
+            {
+                float sq = (rb.ClosestPointOnBounds(point) - point).sqrMagnitude;
+                if (sq < bestSq) { bestSq = sq; best = rb; }
+            }
+            return best;
         }
     }
 }

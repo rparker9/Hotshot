@@ -136,7 +136,7 @@ GameObject:
   - component: {fileID: 107530465}
   - component: {fileID: 107530464}
   - component: {fileID: 107530471}
-  m_Layer: 9
+  m_Layer: 0
   m_Name: Cube
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -376,6 +376,7 @@ MonoBehaviour:
   maxCarryAccel: 60
   maxCarryAngularAccel: 200
   carryRotation: {x: 0, y: 0, z: 0}
+  alignWhileCarried: 1
 --- !u!1001 &537941249
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -823,7 +824,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1464090872}
-  m_Layer: 9
+  m_Layer: 0
   m_Name: PromptAnchor
   m_TagString: Untagged
   m_Icon: {fileID: 0}

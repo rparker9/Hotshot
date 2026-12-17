@@ -298,7 +298,7 @@ MonoBehaviour:
   thirdPersonCollisionRadius: 0.25
   thirdPersonCollisionMask:
     serializedVersion: 2
-    m_Bits: 769
+    m_Bits: 257
   viewBlendTime: 0.35
 --- !u!4 &6137929966467750626 stripped
 Transform:

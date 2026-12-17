@@ -4633,7 +4633,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::NetSession
   spawnGroundMask:
     serializedVersion: 2
-    m_Bits: 513
+    m_Bits: 1
   listenAddress: 0.0.0.0
   port: 7777
   maxPlayers: 8

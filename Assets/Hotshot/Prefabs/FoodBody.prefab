@@ -1660,6 +1660,7 @@ GameObject:
   - component: {fileID: 6234231761020634842}
   - component: {fileID: 7206691023771068763}
   - component: {fileID: 6388785267467987584}
+  - component: {fileID: 3821057107739392532}
   m_Layer: 7
   m_Name: FoodBody
   m_TagString: Untagged
@@ -1697,7 +1698,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 953763044
+  GlobalObjectIdHash: 2443624156
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -1727,6 +1728,29 @@ MonoBehaviour:
   biomass: 20
   senseRange: 60
   center: {fileID: 4556567127086702432}
+--- !u!114 &3821057107739392532
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5001055542469590568}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 610317288bd9f7d469004214bba8b73e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.Interaction::Hotshot.Interaction.Pickup
+  ShowTopMostFoldoutHeaderGroup: 1
+  verb: Grab
+  priority: 0
+  promptAnchor: {fileID: 0}
+  promptAngle: 10
+  interactRange: 2.5
+  carryFollowSpeed: 20
+  maxCarryAccel: 60
+  maxCarryAngularAccel: 200
+  carryRotation: {x: 0, y: 0, z: 0}
+  alignWhileCarried: 1
 --- !u!1 &5379695334851699557
 GameObject:
   m_ObjectHideFlags: 0
