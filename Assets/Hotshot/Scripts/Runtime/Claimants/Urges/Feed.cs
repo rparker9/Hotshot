@@ -91,6 +91,7 @@ namespace Hotshot.Claimants
             if (_target == null || Me.Tentacles.Count(JobKind.Eat) >= Me.Profile.eating.tentaclesOnFood) return false;
             float distance = Vector3.Distance(Me.Body.RootOf(tentacle), _target.Center);
             if (distance > Me.Body.LengthOf(tentacle)) return false;
+            if (!Me.Body.ClearOfPlace(Me.Body.RootOf(tentacle), _target.Center)) return false;   // not through a wall
             cost = distance;
             return true;
         }
