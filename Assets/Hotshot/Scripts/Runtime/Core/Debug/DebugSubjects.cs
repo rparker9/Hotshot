@@ -1,0 +1,88 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Hotshot.Core
+{
+    /// <summary>
+    /// Something the debug overlay (DebugOverlay, F3) can show: a claimant, a character, a vehicle... A system makes one
+    /// for each of its things and registers it (DebugSubjects.Add); the overlay does all the drawing, so no system has an
+    /// OnGUI of its own. A subject only describes: the tag over it, its sheet in the panel, lines in the world.
+    ///
+    /// Everything here is called from the overlay's OnGUI, every frame it's shown: keep it to reading values.
+    /// Actions (buttons on the sheet) run when clicked, on this machine; host-only ones only on the host.
+    /// </summary>
+    public interface IDebugSubject
+    {
+        /// <summary>Its filter group, as the chip reads: "Claimants", "Characters", "Vehicles", "World".</summary>
+        string DebugKind { get; }
+        /// <summary>Its name, at the top of its panel and pinned card ("Claimant 12").</summary>
+        string DebugName { get; }
+        /// <summary>Still there to show (spawned, not destroyed).</summary>
+        bool DebugAlive { get; }
+        /// <summary>Where its tag sits (world), just above it.</summary>
+        Vector3 DebugAnchor { get; }
+
+        /// <summary>One short line, in a colour that says its state: Feed DRAGGING ×1.0.</summary>
+        void DebugTag(DebugTag tag);
+        /// <summary>Its full readout, in the panel (looked at or pinned).</summary>
+        void DebugSheet(DebugSheet sheet);
+        /// <summary>Lines in the world (what it's after, its route). Nothing to draw: leave it empty.</summary>
+        void DebugLines(DebugLines lines);
+    }
+
+    /// <summary>
+    /// Every debug subject, in one place. A subject goes away with its owner (a destroyed object), or with Remove.
+    /// Starts empty in each Play session. In builds without the debug overlay, registering costs a list entry.
+    /// </summary>
+    public static class DebugSubjects
+    {
+        private sealed class Entry
+        {
+            public IDebugSubject Subject;
+            public Object Owner;
+        }
+
+        private static readonly List<Entry> _entries = new();
+        private static readonly List<IDebugSubject> _live = new();
+
+        /// <summary>Add a subject, gone when its owner is destroyed (or Remove is called).</summary>
+        public static void Add(Object owner, IDebugSubject subject)
+        {
+            if (subject == null) return;
+            Remove(subject);
+            _entries.Add(new Entry { Subject = subject, Owner = owner });
+        }
+
+        public static void Remove(IDebugSubject subject) => _entries.RemoveAll(e => e.Subject == subject);
+
+        /// <summary>Every subject still alive, this frame. Don't keep the list.</summary>
+        public static IReadOnlyList<IDebugSubject> Live
+        {
+            get
+            {
+                _entries.RemoveAll(e => e.Owner == null);
+                _live.Clear();
+                foreach (Entry e in _entries)
+                    if (e.Subject.DebugAlive) _live.Add(e.Subject);
+                return _live;
+            }
+        }
+
+        // Statics survive Play Mode when domain reload is off; start each session clean.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => _entries.Clear();
+    }
+
+    /// <summary>A subject's tag: one line and the colour of its state.</summary>
+    public sealed class DebugTag
+    {
+        public string Text = "";
+        public Color Colour = DebugStyle.Neutral;
+
+        public void Set(string text, Color colour)
+        {
+            Text = text;
+            Colour = colour;
+        }
+    }
+}

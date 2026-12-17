@@ -13,7 +13,7 @@ namespace Hotshot.Claimants
     /// without an IFoodBody, so never a character: NPCs have their own menu). Host only: the server simulates them, and
     /// every player sees them. Starts itself in the editor and debug builds; nothing to set up beyond a spawned Vehicle,
     /// the Claimant prefab and a test body prefab (FoodBody) in the network prefab list.
-    /// What they're thinking is shown by ClaimantDebugView (tags, lines and a focus panel).
+    /// What they're thinking is shown in the debug overlay (F3: ClaimantDebugSubject).
     /// </summary>
     public sealed class ClaimantDebugSpawner : MonoBehaviour
     {

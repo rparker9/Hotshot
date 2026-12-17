@@ -1,6 +1,7 @@
 using Unity.Netcode;
 using UnityEngine;
 using Hotshot.Characters;
+using Hotshot.Core;
 using Hotshot.Vehicles;
 
 namespace Hotshot.Claimants
@@ -48,12 +49,17 @@ namespace Hotshot.Claimants
             Goal = _netGoal.Value;
             Situation = _netSituation.Value;   // joined late: whatever it's doing
             Begin();
+            _debug = new ClaimantDebugSubject(this);
+            DebugSubjects.Add(this, _debug);   // the debug overlay (F3)
         }
 
         public override void OnNetworkDespawn()
         {
             if (TryGetComponent(out ClaimantMind mind)) mind.enabled = false;
+            DebugSubjects.Remove(_debug);
         }
+
+        private ClaimantDebugSubject _debug;
 
         /// <summary>SERVER: go after this person. Null: no one.</summary>
         public void ServerSetPrey(CharacterRoot prey)
