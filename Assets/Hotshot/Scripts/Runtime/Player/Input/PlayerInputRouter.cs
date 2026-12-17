@@ -18,6 +18,7 @@ namespace Hotshot.Player
     public sealed class PlayerInputRouter : MonoBehaviour, ILocalPlayerOnly, ICharacterBrain
     {
         private PlayerControls _controls;
+        private CharacterRiding _riding;
 
         /// <summary>The live actions, so the HUD can show what they're bound to. Null until switched on.</summary>
         public InputAction InteractAction => _controls?.Gameplay.Interact;
@@ -26,6 +27,8 @@ namespace Hotshot.Player
         // ============================================================
         // LIFECYCLE
         // ============================================================
+
+        private void Awake() => _riding = GetComponent<CharacterRiding>();
 
         private void OnEnable()
         {
@@ -66,9 +69,16 @@ namespace Hotshot.Player
         {
             if (_controls == null || GamePause.IsPaused || MenuFocus.IsOpen) return default;
 
-            PlayerInputFrame input = PlayerInputFrame.Read(_controls.Gameplay);
+            // Driving or not? (CharacterMode.Driver) The input map is different for driving vs walking.
+            bool driving = _riding != null && _riding.Mode == CharacterMode.Driver;
+            UseMap(driving);
+
+            PlayerInputFrame input = driving ? PlayerInputFrame.ReadDriving(_controls.Vehicle)
+                                 : PlayerInputFrame.Read(_controls.Gameplay);
+
             return new CharacterIntent
             {
+                // Walking
                 Move = input.Move,
                 Look = LookMode.Delta,
                 LookDelta = input.Look,
@@ -79,10 +89,17 @@ namespace Hotshot.Player
                 Aim = input.Aim,
                 Interact = input.Interact,
                 Throw = input.Throw,
-                Headlights = input.Headlights,
                 Family = input.Family,
                 Holster = input.Holster,
                 SwitchWeapon = input.SwitchWeapon,
+
+                // Driving
+                Throttle = input.Throttle,
+                Steer = input.Steer,
+                Brake = input.Brake,
+                Drift = input.Drift,
+                FreeLook = input.FreeLook,
+                Headlights = input.Headlights,
             };
         }
 
@@ -107,6 +124,14 @@ namespace Hotshot.Player
         {
             Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !locked;
+        }
+
+        /// <summary>Driver: the Vehicle map; anything else (on foot, passenger): Gameplay. UI stays on (Pause).</summary>
+        private void UseMap(bool driving)
+        {
+            if (_controls.Vehicle.enabled == driving) return;
+            if (driving) { _controls.Gameplay.Disable(); _controls.Vehicle.Enable(); }
+            else { _controls.Vehicle.Disable(); _controls.Gameplay.Enable(); }
         }
     }
 }

@@ -95,7 +95,7 @@ namespace Hotshot.Characters
         {
             if (intent.Interact) Seat.RequestExit();
             if (intent.Headlights) Seat.RequestToggleHeadlights();
-            Seat.SetDriverInput(intent.Move.y, intent.Move.x, intent.Jump, freeLook: intent.Aim, drift: intent.Run);
+            Seat.SetDriverInput(intent.Throttle, intent.Steer, intent.Brake, freeLook: intent.FreeLook, drift: intent.Drift);
             UpdateWeapon(intent, allowed: false);
             StandStill(dt);
         }
