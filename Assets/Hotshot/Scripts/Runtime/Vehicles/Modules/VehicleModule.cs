@@ -43,6 +43,7 @@ namespace Hotshot.Vehicles
         public const int Wheels = 400;
         public const int TireMarks = 450;   // Present only: after the wheels find the ground
         public const int Lights = 500;   // after everything that decides how the vehicle is driven
+        public const int Effects = 550;  // Present only: boost flames (VehicleBoostFx)
         public const int Audio = 600;
     }
 }

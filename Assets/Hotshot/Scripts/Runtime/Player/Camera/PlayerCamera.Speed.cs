@@ -15,6 +15,8 @@ namespace Hotshot.Player
     ///   - The camera drops lower and pulls back with speed, and lags further behind while accelerating.
     ///   - Shake builds near top speed and when the tyres skid.
     ///   - The horizon banks into turns.
+    ///   - Each boost burst (VehicleNetState.Bursts) punches: FOV kick, a jolt, and the camera snaps back, all fading
+    ///     out over Burst Fade. Added after the smoothing, so it hits at once.
     ///   - Optional: a post-processing profile (motion blur, lens distortion, chromatic aberration...) fades in
     ///     at high speed.
     /// Everything fades in when you take the wheel and out when you leave it. Speed and turn rate come from the
@@ -77,6 +79,16 @@ namespace Hotshot.Player
         [Tooltip("How quickly the bank follows (per second).")]
         [Unit("1/s")][SerializeField, Min(0.1f)] private float bankResponse = 4f;
 
+        [Header("Driving: boost burst")]
+        [Tooltip("Degrees of FOV a boost burst kicks in at once (still under Max Fov Add).")]
+        [Unit("°")][SerializeField, Min(0f)] private float burstFov = 8f;
+        [Tooltip("Shake (degrees) a burst adds at once.")]
+        [Unit("°")][SerializeField, Min(0f)] private float burstShake = 0.6f;
+        [Tooltip("Metres the camera snaps back on a burst, then catches up.")]
+        [Unit("m")][SerializeField, Min(0f)] private float burstPullBack = 0.8f;
+        [Tooltip("Seconds the burst punch takes to fade out.")]
+        [Unit("s")][SerializeField, Min(0.05f)] private float burstFade = 0.6f;
+
         [Header("Driving: post-processing (optional)")]
         [Tooltip("A profile with the high-speed look (motion blur, lens distortion, chromatic aberration, vignette). " +
                  "Empty = none. It's put on a global Volume on this machine only.")]
@@ -93,6 +105,8 @@ namespace Hotshot.Player
         private float _lastNetSpeed;    // the synced speed when it last changed...
         private float _lastNetTime;     // ...and when
         private bool _hasLast;
+        private byte _lastBursts;       // the synced burst count last seen
+        private float _burst;           // 1 on a burst, fading to 0 over Burst Fade
 
         private float _active;          // 0..1, fades in while driving
         private float _speed;           // smoothed forward speed, m/s
@@ -129,6 +143,7 @@ namespace Hotshot.Player
             _speedExtraDistance = 0f;
             _speedFocusOffset = Vector3.zero;
             _active = 0f;
+            _burst = 0f;
         }
 
         /// <summary>Every frame, before the camera is placed: work out this frame's speed effects.</summary>
@@ -143,6 +158,8 @@ namespace Hotshot.Player
 
             if (_vehicle != null) Measure(dt);
             _active = Mathf.MoveTowards(_active, driving ? 1f : 0f, dt / fadeTime);
+            _burst = Mathf.MoveTowards(_burst, 0f, dt / burstFade);
+            float punch = _burst * _burst * _active;   // sharp start, soft end
 
             // How far toward top speed (past 1 when over it).
             float t = _topSpeed > 0f ? Mathf.Max(0f, _speed) / _topSpeed : 0f;
@@ -156,13 +173,13 @@ namespace Hotshot.Player
 
             // Position: pull back and drop with speed, lag behind on acceleration.
             float lag = Mathf.Clamp(_accel * accelLag, accelLagLimits.x, accelLagLimits.y);
-            _speedExtraDistance = (pullBackAtTopSpeed * ramp + lag) * _active;
+            _speedExtraDistance = (pullBackAtTopSpeed * ramp + lag) * _active + burstPullBack * punch;
             _speedFocusOffset = Vector3.down * (dropAtTopSpeed * ramp * _active);
 
             // Shake: speed near the top, plus skids.
             float speedShake = shakeAtTopSpeed * Mathf.Pow(Mathf.Clamp(Mathf.InverseLerp(shakeStart, 1f, t) + Mathf.Max(0f, t - 1f), 0f, 2f), 2f);
             float skid = _vehicle != null ? _vehicle.State.Skid : 0f;
-            float amp = (speedShake + skidShake * skid) * _active;
+            float amp = (speedShake + skidShake * skid) * _active + burstShake * punch;
             float time = Time.time * shakeFrequency;
             Vector3 shake = new Vector3(
                 (Mathf.PerlinNoise(_shakeSeed, time) - 0.5f) * 2f,
@@ -173,7 +190,7 @@ namespace Hotshot.Player
             float bankTarget = Mathf.Clamp(-_yawRate * bankPerTurnRate, -maxBank, maxBank) * _active;
             _bank = Damp(_bank, bankTarget, bankResponse, dt);
 
-            _driveFov = _fov;
+            _driveFov = Mathf.Min(_fov + burstFov * punch, maxFovAdd);
             _driveTilt = Quaternion.Euler(shake.x, shake.y, shake.z + _bank);
 
             if (_volume != null)
@@ -219,6 +236,7 @@ namespace Hotshot.Player
                 _lastNetSpeed = state.ForwardSpeed;
                 _lastNetTime = now;
                 _speed = state.ForwardSpeed;
+                _lastBursts = state.Bursts;   // no punch for bursts from before we took the wheel
                 _hasLast = true;
             }
             else if (!Mathf.Approximately(state.ForwardSpeed, _lastNetSpeed))
@@ -232,6 +250,12 @@ namespace Hotshot.Player
             else if (now - _lastNetTime > 0.25f)
             {
                 _accelTarget = 0f;   // no change for a while: steady speed
+            }
+
+            if (state.Bursts != _lastBursts)
+            {
+                _lastBursts = state.Bursts;
+                _burst = 1f;
             }
 
             _speed = Damp(_speed, state.ForwardSpeed, speedSmoothing, dt);

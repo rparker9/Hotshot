@@ -12,7 +12,8 @@ namespace Hotshot.Vehicles
     ///  - A burst never adds speed past Boost Top Speed along the nose.
     ///  - The tank refills on its own after Refill Delay (empty to full in Refill Time).
     ///  - The push goes on the body, not through the wheels, as a speed change, so it's the same for any mass.
-    /// VehicleNetState.Nitro and Boosting (true for the Burst Time) tell every machine.
+    /// VehicleNetState.Nitro, Boosting (true for the Burst Time) and Bursts (counts every burst, for flames and the
+    /// camera punch) tell every machine.
     /// </summary>
     public sealed partial class VehicleHandling
     {
@@ -36,6 +37,7 @@ namespace Hotshot.Vehicles
         private float _sinceBurst;     // s since the last burst ended
         private bool _boostWasHeld;
         private bool _checkedBoost;
+        private byte _bursts;          // counts up every burst (wraps): VehicleNetState.Bursts
 
         /// <summary>SERVER: the tank, 0 (empty) .. 1 (full). Every machine: VehicleNetState.Nitro.</summary>
         public float Nitro => _nitro;
@@ -66,10 +68,12 @@ namespace Hotshot.Vehicles
 
             state.Nitro = Mathf.Round(_nitro * 100f) / 100f;
             state.Boosting = IsBoosting;
+            state.Bursts = _bursts;
         }
 
         private void Fire(float dt)
         {
+            _bursts++;
             _nitro = Mathf.Max(0f, _nitro - burstCost);
             if (burstTime <= dt)
             {

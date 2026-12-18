@@ -54,6 +54,10 @@ namespace Hotshot.Vehicles
         /// <summary>A boost burst is adding its speed (Burst Time). For flames, sound, the camera.</summary>
         public bool Boosting;
 
+        /// <summary>Counts up on every boost burst (wraps at 255). A change means "a burst just fired", even one
+        /// chained onto another while Boosting stayed true: flames (VehicleBoostFx), the camera's burst punch.</summary>
+        public byte Bursts;
+
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
         {
             serializer.SerializeValue(ref SteerAngle);
@@ -70,6 +74,7 @@ namespace Hotshot.Vehicles
             serializer.SerializeValue(ref Airborne);
             serializer.SerializeValue(ref Nitro);
             serializer.SerializeValue(ref Boosting);
+            serializer.SerializeValue(ref Bursts);
         }
 
         public bool Equals(VehicleNetState other) =>
@@ -86,9 +91,10 @@ namespace Hotshot.Vehicles
             Mathf.Approximately(YawRate, other.YawRate) &&
             Airborne == other.Airborne &&
             Mathf.Approximately(Nitro, other.Nitro) &&
-            Boosting == other.Boosting;
+            Boosting == other.Boosting &&
+            Bursts == other.Bursts;
 
         public override bool Equals(object obj) => obj is VehicleNetState other && Equals(other);
-        public override int GetHashCode() => HashCode.Combine(HashCode.Combine(SteerAngle, Brake, BrakeLights, Headlights, Throttle, EngineOn, Skid), ForwardSpeed, YawRate, BrokenLights, Parked, Airborne, HashCode.Combine(Nitro, Boosting));
+        public override int GetHashCode() => HashCode.Combine(HashCode.Combine(SteerAngle, Brake, BrakeLights, Headlights, Throttle, EngineOn, Skid), ForwardSpeed, YawRate, BrokenLights, Parked, Airborne, HashCode.Combine(Nitro, Boosting, Bursts));
     }
 }
