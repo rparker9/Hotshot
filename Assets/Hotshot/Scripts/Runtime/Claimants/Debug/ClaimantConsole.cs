@@ -19,16 +19,13 @@ namespace Hotshot.Claimants
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Register()
         {
-            ConsoleCommands.AddSpawn("claimant", SpawnClaimant);
+            ConsoleCommands.AddSpawn("claimant", SpawnClaimant, ClaimantDetails);
             ConsoleCommands.AddSpawn("food", SpawnFood);
         }
 
         private static string SpawnClaimant(ConsoleCall call, Vector3 at, Vector3 facing)
         {
-            NetworkObject prefab = FindPrefab(p => p.TryGetComponent(out ClaimantMotor _));
-            if (prefab == null)
-                throw Missing("no prefab with a ClaimantMotor in the NetworkManager's prefab list (add Prefabs/Claimant to DefaultNetworkPrefabs)");
-
+            NetworkObject prefab = ClaimantPrefab();
             ClaimantProfile.Growth growth = prefab.GetComponent<ClaimantMotor>().Profile.growth;
             float biomass = call.OptionalNumber("biomass", growth.minBiomass, growth.maxBiomass, growth.startingBiomass);
             call.End();
@@ -40,6 +37,21 @@ namespace Hotshot.Claimants
             spawned.GetComponent<ClaimantMotor>().ServerSetUp(vehicle, biomass);
             spawned.Spawn(true);
             return $"claimant (biomass {biomass:0}, hunting {vehicle.name.Replace("(Clone)", "")})";
+        }
+
+        /// <summary>For `help spawn`: the biomass it takes, from the profile, so it's always what spawn uses.</summary>
+        private static string ClaimantDetails()
+        {
+            ClaimantProfile.Growth growth = ClaimantPrefab().GetComponent<ClaimantMotor>().Profile.growth;
+            return $"biomass {growth.minBiomass:0.##} to {growth.maxBiomass:0.##}, default {growth.startingBiomass:0.##}.";
+        }
+
+        private static NetworkObject ClaimantPrefab()
+        {
+            NetworkObject prefab = FindPrefab(p => p.TryGetComponent(out ClaimantMotor _));
+            if (prefab == null)
+                throw Missing("no prefab with a ClaimantMotor in the NetworkManager's prefab list (add Prefabs/Claimant to DefaultNetworkPrefabs)");
+            return prefab;
         }
 
         private static string SpawnFood(ConsoleCall call, Vector3 at, Vector3 facing)
@@ -70,6 +82,7 @@ namespace Hotshot.Claimants
 
         private static NetworkObject FindPrefab(System.Func<GameObject, bool> match)
         {
+            if (NetworkManager.Singleton == null) throw Missing("no NetworkManager in the scene (add the AppRoot prefab)");
             foreach (NetworkPrefab entry in NetworkManager.Singleton.NetworkConfig.Prefabs.Prefabs)
                 if (entry.Prefab != null && match(entry.Prefab)) return entry.Prefab.GetComponent<NetworkObject>();
             return null;

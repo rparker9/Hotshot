@@ -49,6 +49,8 @@ namespace Hotshot.Core
         public ConsoleArg[] Args = Array.Empty<ConsoleArg>();
         /// <summary>For `help name`: more about it, and examples, one per line.</summary>
         public string Details;
+        /// <summary>More lines for `help name`, read when it's asked: for values that live in an asset.</summary>
+        public Func<IEnumerable<string>> LiveDetails;
         public string[] Examples = Array.Empty<string>();
         /// <summary>It changes the game, so it runs on the host (typed on a client, it's sent there).</summary>
         public bool OnHost;
@@ -76,6 +78,8 @@ namespace Hotshot.Core
         /// arguments of its own after the position. Returns what it made ("claimant, biomass 80").
         /// </summary>
         public Func<ConsoleCall, Vector3, Vector3, string> Spawn;
+        /// <summary>Optional: a line about it for `help spawn`, read when it's asked.</summary>
+        public Func<string> Details;
     }
 
     /// <summary>A mistake in what was typed (or something missing in the game): the command stops and says this.</summary>
@@ -109,12 +113,19 @@ namespace Hotshot.Core
         public static ConsoleCommand Find(string name) =>
             name != null && _commands.TryGetValue(name.ToLowerInvariant(), out ConsoleCommand c) ? c : null;
 
-        /// <summary>Add something spawn can make.</summary>
-        public static void AddSpawn(string name, Func<ConsoleCall, Vector3, Vector3, string> spawn)
+        /// <summary>Add something spawn can make, with a line about it for `help spawn` if it needs one.</summary>
+        public static void AddSpawn(string name, Func<ConsoleCall, Vector3, Vector3, string> spawn, Func<string> details = null)
         {
             name = name.ToLowerInvariant();
             if (_spawns.ContainsKey(name)) Debug.LogWarning($"[ConsoleCommands] spawn '{name}' was added twice: the second replaces the first.");
-            _spawns[name] = new ConsoleSpawnKind { Name = name, Spawn = spawn };
+            _spawns[name] = new ConsoleSpawnKind { Name = name, Spawn = spawn, Details = details };
+        }
+
+        /// <summary>What each spawn kind says about itself, for `help spawn`.</summary>
+        public static IEnumerable<string> SpawnDetails()
+        {
+            foreach (ConsoleSpawnKind kind in _spawns.Values)
+                if (kind.Details != null) yield return $"{kind.Name}: {kind.Details()}";
         }
 
         public static ConsoleSpawnKind FindSpawn(string name) =>

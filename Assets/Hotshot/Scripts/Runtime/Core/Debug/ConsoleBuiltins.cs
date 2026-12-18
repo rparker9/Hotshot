@@ -32,8 +32,9 @@ namespace Hotshot.Core
                     ConsoleArg.Choice("claimant | npc | food", () => ConsoleCommands.SpawnNames),
                     ConsoleArg.Position(optional: true), ConsoleArg.Number("biomass", optional: true),
                 },
-                Details = "Left out, the position is the point under your crosshair. Biomass (claimants only): 3 to 207, " +
-                          "default 40; it comes after the position, so setting it means writing one.",
+                Details = "Left out, the position is the point under your crosshair. Biomass (claimants only) comes after " +
+                          "the position, so setting it means writing one.",
+                LiveDetails = ConsoleCommands.SpawnDetails,
                 Examples = new[] { "spawn claimant", "spawn claimant ^ ^ ^15 120", "spawn npc ~ ~ ~4", "spawn food 12 0 -40" },
                 Run = Spawn,
             });
@@ -224,6 +225,8 @@ namespace Hotshot.Core
             call.Say(command.Usage);
             call.Say($"  {command.Summary}." + (command.OnHost ? " Runs on the host." : " Runs on your machine."));
             if (!string.IsNullOrEmpty(command.Details)) call.Say("  " + command.Details);
+            if (command.LiveDetails != null)
+                foreach (string line in command.LiveDetails()) call.Say("  " + line);
             foreach (string example in command.Examples) call.Say("    " + example);
         }
 

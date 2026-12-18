@@ -1,0 +1,133 @@
+# Character system: players and NPCs
+
+How every character works: players and NPCs are the same character, driven by a different brain. The ragdoll has its own doc: `ragdoll-system.md`.
+
+## In one paragraph
+
+A character is a hub, **`CharacterRoot`**, plus parts (movement, aim, eyes, animation, weapons, ragdoll...). A **brain** on the same object decides what the character wants each frame (a `CharacterIntent`); **`CharacterControl`** applies it to the parts. The player's brain reads input; an NPC's brain is AI. Everything below the brain is shared. Players own their character; NPCs are spawned and owned by the server, so their "owner" code runs on the host, the same path the host's own player takes. Parts that only make sense for a person (input, camera) are marked and switched on only for the local player.
+
+## Code layout
+
+Assemblies, layered (each uses only those to its right) App → UI → Player / Npc → Claimants → Characters → Vehicles → Combat → Interaction / Level → World → Audio → Core:
+
+| Assembly (folder under `Assets/Hotshot/Scripts/Runtime`) | What |
+|---|---|
+| `Hotshot.Characters` (`Characters/`) | Everything shared. `Core/`: `CharacterRoot`, `CharacterMotion`, `ICharacterView`, `LocalPlayer`. `Control/`: `CharacterIntent`, `ICharacterBrain`, `CharacterControl`, `CharacterMode`. Parts: `Movement/` (`CharacterMovement`, incl. `.Teleport`), `Aim/` (`CharacterAim`), `Body/` (`CharacterSightline`, `CharacterLocomotionAnimation`, `CharacterUpperBodyAnimation`, `CharacterFootstepSounds`, `CharacterRagdoll`, `CharacterHitReaction`, `CharacterFood`), `Weapon/` (`CharacterShooting`, `CharacterLoadout`, `CharacterWeaponPose`, `CharacterWeaponFx`, `ShotValidator`), `Interaction/` (`CharacterInteraction`), `Riding/` (`CharacterRiding`), `Debug/` (`CharacterDebugSubject`), `Data/` |
+| `Hotshot.Player` (`Player/`) | Player-only: `PlayerInputRouter` (the player's brain), `PlayerInputReader`, `PlayerCamera` (+ `.Bob`, `.Speed`, `.Head`: hides your own head), `CameraBobSettings` |
+| `Hotshot.Npc` (`Npc/`) | `Brains/DummyNpcBrain`, `Debug/NpcConsole` (`spawn npc`) |
+
+Rule: shared code never references player code. It reaches the camera through `ICharacterView` (`ViewTransform`, `SetThirdPerson`, `ClearThirdPerson`, `LateTick`), which `PlayerCamera` implements.
+
+## Words
+
+| Word | Means |
+|---|---|
+| **Owner** (`IsOwner`) | The machine that controls the character: the player's own machine, or the server for an NPC. Runs movement (KCC), aim, the brain. |
+| **Local player** (`IsLocal`) | `IsSpawned && IsOwner && Brain.IsPlayerControlled`: "this is me". Camera, input, HUD, `LocalPlayer`, 2D gun sounds, first-person body. Never true for an NPC. |
+| **Remote copy** | Any other machine's copy: plays back synced state (motion, aim, seat, ragdoll pose). |
+| **Server** | Validates requests (shots, use, seats), writes server state, simulates ragdolls and vehicles. |
+
+## The brain seam
+
+- **`ICharacterBrain`**: `bool IsPlayerControlled` and `CharacterIntent Think(float dt)`. A component on the root; one per character.
+- **`CharacterIntent`**, in three groups. **Body**: `Move`; `Look` (`LookMode.None`; `Delta` with `LookDelta`, like a mouse; `At` with absolute `LookYaw`/`LookPitch`, for an AI aiming *at* something); held `Jump`, `Run`, `Crouch`. **Hands**: this-frame `Interact` (use; seated: get out, or take the wheel if you're a passenger in a runaway: its driver was pulled out and it's still rolling), `Throw`, `Family` (1-4: that mod gun family in hand, or its next form if already in hand; 0 = none), `Holster`, `SwitchWeapon` (next family); held `Fire`, `Aim`. **Driving**: `Drive`, a `DriveIntent` (`Throttle`, `Steer`, held `Brake` (double-tap parks), `Drift`, `FreeLook`, `Jump` (hold to charge), `Boost` (each press a burst); this-frame `Headlights`), read only in the driver's seat. Default = do nothing. An AI driver fills `Drive` the same way.
+- **`CharacterControl`** (plain class): applies an intent by mode: on foot, driver, passenger, knocked down (look only, trigger released). Same rules for every brain. Skips weapon input when there's no `CharacterShooting`.
+- **Player brain**: `PlayerInputRouter`. Owns the controls, pause and cursor; returns an empty intent while paused or in a menu. See Input below.
+- **NPC brain**: e.g. `DummyNpcBrain`: targets the nearest live claimant within `Engage Range`, turns to face it (`LookMode.At`), closes to `keepDistance` (it doesn't walk while standing on a vehicle), aims when facing and in sight, fires in bursts, moves to the next family when one runs dry. With no claimant in range it stands still. Targeting players is disabled on purpose for now (commented out in `FindTarget`).
+
+## Input (the player)
+
+`Input/PlayerControls.inputactions` has three action maps, named for who is acting:
+
+| Map | On when | Actions |
+|---|---|---|
+| `Character` | On foot, or riding as a passenger: your body and hands | Move, Look, Jump, Sprint, Crouch, Interact, Throw, Fire, Aim, Gun1-4, Holster, SwitchWeapon |
+| `Driving` | In the driver's seat (`CharacterMode.Driver`) | Drive (W/S throttle, A/D steer), Look, Brake, Drift, FreeLook, Headlights, Exit, Jump (Space), Boost (Q) |
+| `UI` | Always (Pause lives here) | Pause, navigation |
+
+- `PlayerInputRouter.Think` picks the map from `CharacterRiding.Mode` each frame (`UseMap`: only one of Character and Driving is enabled, so the two can share keys), and `PlayerInputReader.ReadCharacter` / `ReadDriving` turns that map into a `CharacterIntent` (Driving fills `Drive`, `Look` and `Interact` from Exit).
+- A button held while the map switches reads as released in the new map until it's pressed again. Value actions (Move, Look, Drive, SwitchWeapon) are read as held, so W held as you get in should drive at once (from the action types; not tested in Play mode).
+- HUD key icons come from two live actions, `InteractAction` and `ThrowAction` (Character map), looked up once, when the input first exists. "Get out" shows the Interact key. `ExitAction` (Driving map) is exposed, but the HUD doesn't use it.
+- `PlayerControls.cs` is generated from the `.inputactions` asset: change the asset, not the class.
+
+## Switched parts
+
+| Marker | Runs on | Examples |
+|---|---|---|
+| `IOwnerOnly` | The owner | `CharacterAim`, NPC brains |
+| `ILocalPlayerOnly` | The local player only | `PlayerInputRouter`, `PlayerCamera` |
+
+- Plain MonoBehaviours, **unticked in the prefab**. `CharacterRoot` switches them on at spawn and off at despawn. Do setup in `OnEnable`, cleanup in `OnDisable`.
+- A non-player-controlled character with `ILocalPlayerOnly` parts logs an error naming them; they stay off.
+
+## Frame order (`CharacterRoot`, execution order -90)
+
+- **Update**: if the brain is switched on here, `CharacterControl.Tick(Brain.Think(dt))`, before the parts' own Updates.
+- **LateUpdate**, in order:
+  1. Where the body is: `Movement`, `Riding`.
+  2. Where it's looking: `Aim`.
+  3. The body: `Locomotion`, head aim, `UpperBody` (skipped while limp); `HitReaction` (the flinch; reset while limp); then `Ragdoll`.
+  4. The eyes: `Sightline`.
+  5. The camera (`View`, local player only), then the gun and hands (`WeaponPose`, or `LimpTick` while limp).
+
+## Synced state and authority
+
+- **Motion** (owner writes, every frame, via `CharacterMovement`): movement and aim as one `CharacterMotion`.
+- **Teleport** (`CharacterMovement.ServerTeleport`): the server asks the owner, which moves at its next physics step (off any deck, stopped) and snaps everyone with `NetworkTransform.Teleport`. Seated, it waits until the character is out.
+- **Held** (server writes, `CharacterInteraction`): the object in the character's hands.
+- **Seat** (server writes, vehicle seating through `ISeatOccupant`): which vehicle seat.
+- **Ragdoll** (server writes): see the ragdoll doc.
+- Shots: the owner predicts, the server validates (`ShotValidator`). Server-owned shooters take the host path.
+- **Loadout** (`CharacterLoadout`): one `FamilyState` per mod gun family (server writes: form, unlocked forms, ammo pool, serial) and the family in hand (owner writes, so switching is instant). Form changes are owner requests (`FormServerRpc`); a new serial rebuilds that family's `ShotValidator`, and the gun morphs (put away, draw).
+- **Ammo**: no magazines, no reloading. The server spends a round from the family's pool for every accepted shot; the owner shows the synced pool minus its own shots not yet counted (reset when the server refuses one for firing too fast or an empty pool, or 1 s after the last shot; other refusals wait for that timeout).
+- `CharacterRoot.ServerRefuseWhileDown` refuses use, throws, shots and form changes from a downed character.
+
+## Prefabs
+
+| Prefab | What | Network Prefabs list |
+|---|---|---|
+| `Character` | The base: body and Ragdoll Wizard setup, KCC, every shared part, `CameraRig/YawPivot/PitchPivot` with its `EyePoint`. No camera, input or brain. Never spawned. | No |
+| `Player` (variant) | + Player Input Router, Player Camera, `Main Camera` under `PitchPivot`. The NetworkManager's player prefab. | Yes |
+| `NPC_Dummy` (variant) | + Dummy Npc Brain; `Organic` + `CharacterFood` (claimants can eat it); Loadout `Draw On Spawn` ticked (armed). | Yes |
+
+Change something every character shares in `Character`; it flows to both variants. `CharacterLoadout.Draw On Spawn` is off in `Character`, so the player spawns holstered; NPCs tick it and draw `Spawn Family` (default 1, Precise). Every character carries the same `Mod Gun` asset (`Data/Weapons/Mod Gun.asset`).
+
+## Weapons: the mod gun
+
+- `ModGun` (Combat/Data): four families (Scatter, Precise, Rapid, Heavy), each a list of forms; form 0 is the base, unlocked at spawn, the rest are mods. Every form is a plain `WeaponDefinition`, so `ShotValidator`, `CharacterWeaponPose` and `CharacterWeaponFx` never see families. `CharacterShooting` does: it keeps a validator and an ammo count for each.
+- Each family has its own ammo pool (`Max Carried`, `Start Carried`), shared by its forms. Every shot takes one round.
+- **Holding is all procedural**: no hold or aim clips and no Upper Body Animator layer. The Animator does need a fingers-only `Hands` layer (error if missing); `CharacterWeaponPose` drives its weight. `CharacterUpperBodyAnimation` squares and pitches the chest (bladed by `bladeAngle`); `CharacterWeaponPose` places the gun from the form's Hip and ADS numbers and puts both hands on the model's points (handle via Hand Socket, `Left Hand Grip`; none = one-handed, the left arm keeps the locomotion clip). Any gun shape works without new animation.
+- **Being hit**: `IHitReactor` (Combat) beside a Health is the one door for hits. Bullets and projectiles call `Flinch` on every machine (cosmetic, from the hits each machine already gets) and show the body's own `HitFx` (`SurfaceFx`: Flesh, Claimant Goo) instead of the weapon's world impact; explosions call `ServerKnockDown`. `CharacterHitReaction` (on Character): the chest springs away from the hit after the upper body is posed (gentler for your own body); knockdown goes to the ragdoll. Claimants: lumps and nearby tentacles kick (`ClaimantMass.Flinch`).
+- **Files**: `Data/Weapons/Mod Gun.asset`, surfaces in `Data/Weapons/Surfaces/`, forms in `Data/Weapons/Forms/`; the model (`Gun Model Full`), `Heavy Shell`, `Tracer` in `Prefabs/Weapons/`; their materials in `Materials/Weapons/`; sounds in `Audio/Clips/Weapons/`.
+- Controls: 1-4 a family; the same key again its next unlocked form; X holsters; scroll steps through the families.
+
+## What a character needs
+
+| Tier | Parts |
+|---|---|
+| Required (a missing brain or `CharacterMovement` logs an error on spawn; `CharacterMovement` brings the motor by `RequireComponent`) | `CharacterRoot`, `NetworkObject`, a brain, `KinematicCharacterMotor`, `CharacterMovement` |
+| Should have | `Health` (to be hurt), `CharacterAim` (facing), `CharacterSightline` (eyes, line of sight; also needed by `DummyNpcBrain`), `CharacterLocomotionAnimation` (also finds the head bone) |
+| Optional, one at a time | `CharacterHitReaction` (flinch, blood, knockdown from blasts), `CharacterFootstepSounds`, `CharacterInteraction`, `CharacterRiding`, `CharacterRagdoll`; `CharacterFood` with an `Organic` beside it (needs `CharacterRagdoll`) to be food for claimants |
+| Weapons, all or none | `CharacterShooting`, `CharacterLoadout`, `CharacterWeaponPose`, `CharacterWeaponFx`, `CharacterUpperBodyAnimation`. Tied by `RequireComponent`; remove in the order WeaponFx and UpperBody, WeaponPose, Shooting, Loadout |
+
+Non-human limits: the head bone and ragdoll pelvis come from a humanoid Animator (both have fields to set by hand on a generic rig); the ragdoll assumes a Ragdoll Wizard (person-shaped) body; KCC is an upright capsule only; `CharacterLocomotionAnimation` drives fixed parameter and state names. An unarmed character has no attack (melee doesn't exist yet).
+
+## Making a new NPC type
+
+1. **Brain**: a MonoBehaviour in `Npc/Brains/` implementing `IOwnerOnly` and `ICharacterBrain`, with `IsPlayerControlled => false`. `Think` returns a `CharacterIntent`; aim with `LookMode.At`. Read the character through `CharacterRoot` (`Aim`, `Sightline`, `Shooting`...). It runs on the server only.
+2. **Prefab**: a variant of `Character` (or of an existing NPC). Add the brain, **unticked**. Remove the parts it doesn't need (see the tiers above). Never add `ILocalPlayerOnly` parts.
+3. **Register** it in the NetworkManager's Network Prefabs list.
+4. **Spawn on the server**: `Instantiate`, then `NetworkObject.Spawn(destroyWithScene: true)`. No ownership change: the server owns NPCs. For testing, the console (` to open): `spawn npc` (at the crosshair, e.g. on a truck bed), `remove @e[type=npc]`. `NpcConsole` takes the first prefab in the list with a `CharacterRoot` and a non-player brain.
+
+## Setup pitfalls
+
+- **Paste Component Values from another prefab copies object references as they are**, so fields can end up pointing into *that* prefab. Seen: Player Camera driving the old prefab's camera, so the view stopped following the head. Re-assign references to the prefab's own children.
+- Switched parts left ticked start on every machine (Unity runs `OnEnable` before ownership is known).
+- One camera and one audio listener per machine: only the local player's `PlayerCamera` turns its camera on.
+- Prefab overrides can hide a script's defaults: `NPC_Dummy` once had Engage Range 1 m, so NPCs targeted nothing.
+
+## Debugging
+
+- **F3** (debug overlay, `CharacterDebugSubject`): per character (you, client N, NPC): ragdoll phase and sync, role on this machine; buttons Knock down, Refill ammo, All forms.
+- **Console** (` to open, editor and debug builds; `console-commands.md`): `knockdown @s`, `give @s ammo|forms`, `tp`, `spawn npc`, `remove @e[type=npc]`. Characters can't be killed yet.
+- Errors to look for: `[CharacterRoot] ... no brain`, `no CharacterMovement`, `has player-only parts`; `[PlayerCamera] ... no Player Camera assigned`; `[CharacterSightline] ... no head bone`.
