@@ -30,6 +30,7 @@ namespace Hotshot.Characters
         private ICharacterView _camera;  // a person's: the seat camera (null for an NPC)
 
         private VehicleSeating _vehicle;
+        private Vehicle _vehicleState;      // its synced state (VehicleNetState.Airborne)
         private Rigidbody _vehicleBody;
         private VehicleSeat _seat;
 
@@ -139,7 +140,8 @@ namespace Hotshot.Characters
 
         /// <summary>
         /// Keys: A/D as given, and no automatic drift.
-        /// Camera (Halo-style): steer toward where the camera looks, reversed when backing up so the rear swings toward the camera.
+        /// Camera (Halo-style): steer toward where the camera looks, reversed when backing up so the rear swings toward the camera
+        /// (not in the air, where S pitches the nose up and the turn should stay toward the camera).
         /// With the seat's Camera Drift on, swinging the camera well past full lock while driving forward also drifts (<paramref name="drift"/>, 0 to 1),
         /// until the vehicle has swung round to face it.
         /// </summary>
@@ -166,7 +168,8 @@ namespace Hotshot.Characters
                 }
             }
 
-            return _throttle < -0.01f ? -steer : steer;
+            bool airborne = _vehicleState != null && _vehicleState.State.Airborne;
+            return _throttle < -0.01f && !airborne ? -steer : steer;
         }
 
         /// <summary>Per-frame presentation. CharacterRoot calls this, in its frame order.</summary>
@@ -209,6 +212,7 @@ namespace Hotshot.Characters
             VehicleSeat previous = _seat;
             _vehicle = vehicle;
             _vehicleBody = vehicle != null ? vehicle.GetComponent<Rigidbody>() : null;
+            _vehicleState = vehicle != null ? vehicle.GetComponent<Vehicle>() : null;
             _seat = seat;
 
             if (seat != null)

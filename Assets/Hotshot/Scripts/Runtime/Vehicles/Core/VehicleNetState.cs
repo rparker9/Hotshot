@@ -44,6 +44,10 @@ namespace Hotshot.Vehicles
         /// <summary>Turn rate around the vehicle's up axis (degrees per second, + = right), rounded to 0.5. For camera effects.</summary>
         public float YawRate;
 
+        /// <summary>Every wheel off the ground long enough for air control (VehicleHandling.Air). The driver's
+        /// machine stops reversing camera steer while it's set; camera or audio can use it later.</summary>
+        public bool Airborne;
+
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
         {
             serializer.SerializeValue(ref SteerAngle);
@@ -57,6 +61,7 @@ namespace Hotshot.Vehicles
             serializer.SerializeValue(ref BrokenLights);
             serializer.SerializeValue(ref ForwardSpeed);
             serializer.SerializeValue(ref YawRate);
+            serializer.SerializeValue(ref Airborne);
         }
 
         public bool Equals(VehicleNetState other) =>
@@ -70,9 +75,10 @@ namespace Hotshot.Vehicles
             Mathf.Approximately(Skid, other.Skid) &&
             BrokenLights == other.BrokenLights &&
             Mathf.Approximately(ForwardSpeed, other.ForwardSpeed) &&
-            Mathf.Approximately(YawRate, other.YawRate);
+            Mathf.Approximately(YawRate, other.YawRate) &&
+            Airborne == other.Airborne;
 
         public override bool Equals(object obj) => obj is VehicleNetState other && Equals(other);
-        public override int GetHashCode() => HashCode.Combine(HashCode.Combine(SteerAngle, Brake, BrakeLights, Headlights, Throttle, EngineOn, Skid), ForwardSpeed, YawRate, BrokenLights, Parked);
+        public override int GetHashCode() => HashCode.Combine(HashCode.Combine(SteerAngle, Brake, BrakeLights, Headlights, Throttle, EngineOn, Skid), ForwardSpeed, YawRate, BrokenLights, Parked, Airborne);
     }
 }
