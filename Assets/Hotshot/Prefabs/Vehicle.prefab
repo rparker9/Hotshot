@@ -2095,6 +2095,7 @@ GameObject:
   - component: {fileID: 8915519870896995753}
   - component: {fileID: -4705548068796739799}
   - component: {fileID: 8386646784144045731}
+  - component: {fileID: 3685024223348955854}
   m_Layer: 8
   m_Name: Vehicle
   m_TagString: Untagged
@@ -2410,9 +2411,8 @@ MonoBehaviour:
   levelling: 0.8
   airDelay: 0.1
   burstCost: 0.34
-  burstDuration: 1.5
-  burstKick: 6
-  burstAcceleration: 10
+  burstSpeed: 12
+  burstTime: 0.15
   boostTopSpeed: 40
   refillDelay: 1.5
   refillTime: 6
@@ -2454,6 +2454,25 @@ MonoBehaviour:
   steerSpeed: 360
   steerAtHighSpeed: 0.3
   highSpeed: 25
+--- !u!114 &3685024223348955854
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3430703773991628202}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1b4fcf016f3a459f80ee6698cf660c3b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.Vehicles::Hotshot.Vehicles.VehicleBoostFx
+  exhaustPoints:
+  - {fileID: 9012758613979271830}
+  - {fileID: 1981407558525599425}
+  flame: {fileID: 19800002, guid: b8f9e29cc9e6dcf4387b96b6dacc819e, type: 3}
+  flameTime: 0.7
+  flashLight: {fileID: 0}
+  flashIntensity: 8
 --- !u!1 &3480582597879332454
 GameObject:
   m_ObjectHideFlags: 0
@@ -2594,6 +2613,37 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &3576012186423027419
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 9012758613979271830}
+  m_Layer: 8
+  m_Name: Exhaust_L
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &9012758613979271830
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3576012186423027419}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 1, z: 0, w: 0}
+  m_LocalPosition: {x: 0.622, y: 0.701, z: -2.402}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 5686508989458875294}
+  m_LocalEulerAnglesHint: {x: 0, y: 180, z: 0}
 --- !u!1 &3683194105152472180
 GameObject:
   m_ObjectHideFlags: 0
@@ -3840,6 +3890,8 @@ Transform:
   - {fileID: 7207888092733797421}
   - {fileID: 5655282008033948558}
   - {fileID: 8853177417783978550}
+  - {fileID: 9012758613979271830}
+  - {fileID: 1981407558525599425}
   m_Father: {fileID: 8621051122680501763}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &7541650409006057263
@@ -4621,6 +4673,37 @@ MonoBehaviour:
   m_ShadowLayerMask: 1
   m_RenderingLayers: 1
   m_ShadowRenderingLayers: 1
+--- !u!1 &8701516325752371803
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1981407558525599425}
+  m_Layer: 8
+  m_Name: Exhaust_R
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1981407558525599425
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8701516325752371803}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 1, z: 0, w: 0}
+  m_LocalPosition: {x: 0.721, y: 0.701, z: -2.402}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 5686508989458875294}
+  m_LocalEulerAnglesHint: {x: 0, y: 180, z: 0}
 --- !u!1 &8879928720751144360
 GameObject:
   m_ObjectHideFlags: 0
