@@ -8,6 +8,7 @@ namespace Hotshot.Vehicles
     ///   Power    (VehicleHandling.Power.cs)     engine force, split across the driven wheels.
     ///   Brakes   (VehicleHandling.Brakes.cs)    brake, handbrake slide, park.
     ///   Drift    (VehicleHandling.Drift.cs)     the drift button.
+    ///   Jump     (VehicleHandling.Jump.cs)      hold to charge (squat), let go to jump.
     ///
     /// They run in that order every physics step (Simulate, below), before the wheels apply their forces: each
     /// reads what the ones before it decided. The wheels, lights, audio and tyre marks stay separate modules.
@@ -24,6 +25,7 @@ namespace Hotshot.Vehicles
             SimulatePower(controls, dt);                 // drive force per wheel (cut while braking)
             SimulateBrakes(controls, ref state, dt);     // brake, handbrake, park
             SimulateDrift(controls, dt);                 // grip, yaw and travel while drifting
+            SimulateJump(controls, dt);                  // charge, squat, jump on letting go
         }
 
         /// <summary>EVERY MACHINE, every frame: clients turn their copy's axle.</summary>

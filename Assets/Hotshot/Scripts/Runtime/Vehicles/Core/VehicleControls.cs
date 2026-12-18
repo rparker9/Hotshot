@@ -25,13 +25,17 @@ namespace Hotshot.Vehicles
         /// <summary>Held: arcade drift (VehicleHandling). The side comes from Steer when it starts.</summary>
         public bool Drift;
 
-        public VehicleControls(float throttle, float steer, float brake, float handbrake = 0f, bool drift = false)
+        /// <summary>Held: charge the jump (the suspension squats); let go: jump (VehicleHandling).</summary>
+        public bool Jump;
+
+        public VehicleControls(float throttle, float steer, float brake, float handbrake = 0f, bool drift = false, bool jump = false)
         {
             Throttle = Mathf.Clamp(throttle, -1f, 1f);
             Steer = Mathf.Clamp(steer, -1f, 1f);
             Brake = Mathf.Clamp01(brake);
             Handbrake = Mathf.Clamp01(handbrake);
             Drift = drift;
+            Jump = jump;
         }
 
         /// <summary>No input, brake fully on. Used when nothing is controlling the vehicle.</summary>

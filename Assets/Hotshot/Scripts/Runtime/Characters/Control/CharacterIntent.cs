@@ -55,5 +55,6 @@ namespace Hotshot.Characters
         public bool Drift;        // held
         public bool FreeLook;     // held: look around without the view turning with the truck
         public bool Headlights;   // this tick: on / off
+        public bool Jump;         // held: charge the jump; let go: jump
     }
 }

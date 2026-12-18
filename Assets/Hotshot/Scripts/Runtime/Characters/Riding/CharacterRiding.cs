@@ -42,6 +42,7 @@ namespace Hotshot.Characters
         private bool _freeLook;         // camera steering ignores the camera while held...
         private float _heldYaw;         // ...and holds this heading: the vehicle's when it was pressed
         private float _nextSendTime;
+        private bool _jump, _jumpSinceSend;   // held now; pressed at all since the last send
 
         private const float TravelSmoothing = 10f;     // how quickly the measured travel follows changes (per second)
         private const float MinTravelSpeed = 2f;       // m/s: slower than this, free look holds the nose's heading instead
@@ -96,6 +97,9 @@ namespace Hotshot.Characters
             _brake = drive.Brake;
             _drift = drive.Drift;
 
+            _jump = drive.Jump;
+            _jumpSinceSend |= drive.Jump;         // a tap between two sends still goes out once
+
             if (drive.FreeLook && !_freeLook && _seat != null)
                 _heldYaw = TravelYaw();
             _freeLook = drive.FreeLook;
@@ -128,7 +132,8 @@ namespace Hotshot.Characters
             {
                 _nextSendTime = Time.unscaledTime + 1f / Mathf.Max(1f, inputSendRate);
                 float steer = ComputeSteer(out float drift);
-                DriverInputServerRpc(_throttle, steer, _brake, drift, _drift);
+                DriverInputServerRpc(_throttle, steer, _brake, drift, _drift, _jump || _jumpSinceSend);
+                _jumpSinceSend = false;
             }
         }
 
@@ -220,7 +225,7 @@ namespace Hotshot.Characters
             if (IsOwner && _motor != null) _motor.enabled = false;
             if (IsOwner && _movement != null) _movement.ForgetPlatform();   // off the truck bed, into the seat
             _throttle = _steer = 0f;
-            _brake = _freeLook = _drift = false;
+            _brake = _freeLook = _drift = _jump = _jumpSinceSend = false;
 
             // Third person starts behind the vehicle, looking slightly down.
             if (IsOwner && _aim != null && _seat.ThirdPerson)

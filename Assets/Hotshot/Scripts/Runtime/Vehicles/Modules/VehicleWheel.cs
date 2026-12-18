@@ -39,6 +39,9 @@ namespace Hotshot.Vehicles
         /// <summary>Share of sideways grip kept, 0..1 (1 = normal). Set by VehicleHandling (drift).</summary>
         public float SideGripScale { get; set; } = 1f;
 
+        /// <summary>0..1: share of the suspension travel the jump charge takes away (the body sinks). Set by VehicleHandling.</summary>
+        public float Squat { get; set; }
+
         // ---- Read-only state ----
         public bool IsDriven => isDriven;
         public bool HasBrake => hasBrake;
@@ -185,7 +188,8 @@ namespace Hotshot.Vehicles
             float drop = _hit.distance - headroom - (profile.radius - castRadius);
 
             // Spring-damper. Past full compression the spring keeps stiffening, acting as a bump stop.
-            float compression = profile.suspensionTravel - drop;
+            // Squatting (jump charge): a shorter spring, so it holds the body lower.
+            float compression = profile.suspensionTravel * (1f - Squat) - drop;
             float compressionSpeed = (compression - _lastCompression) / Mathf.Max(dt, 1e-4f);
             _lastCompression = compression;
             _wheelDrop = Mathf.Clamp(drop, 0f, profile.suspensionTravel);
