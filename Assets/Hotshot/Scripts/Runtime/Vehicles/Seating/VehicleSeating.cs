@@ -150,11 +150,12 @@ namespace Hotshot.Vehicles
         }
 
         /// <summary>Driver input from the driver's machine (the Player's CharacterRiding). Ignored unless that client is in a driver seat.</summary>
-        public void ServerDriverInput(ulong clientId, float throttle, float steer, bool brake, float handbrake, bool drift, bool jump)
+        public void ServerDriverInput(ulong clientId, float throttle, float steer, bool brake, float handbrake, bool drift, bool jump,
+                                      bool boost)
         {
             if (!RequireServer()) return;
             if (!IsDriver(clientId)) return;
-            _driverControls = new VehicleControls(throttle, steer, brake ? 1f : 0f, handbrake, drift, jump);
+            _driverControls = new VehicleControls(throttle, steer, brake ? 1f : 0f, handbrake, drift, jump, boost);
 
             if (drift && !_warnedNoDrift && _vehicle.GetModule<VehicleHandling>() == null)
             {

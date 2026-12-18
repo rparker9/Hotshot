@@ -48,6 +48,7 @@ namespace Hotshot.Player
                     FreeLook = a.FreeLook.IsPressed(),
                     Headlights = a.Headlights.triggered,
                     Jump = a.Jump.IsPressed(),
+                    Boost = a.Boost.IsPressed(),
                 },
             };
         }

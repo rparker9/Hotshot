@@ -48,6 +48,12 @@ namespace Hotshot.Vehicles
         /// machine stops reversing camera steer while it's set; camera or audio can use it later.</summary>
         public bool Airborne;
 
+        /// <summary>The nitro tank, 0 (empty) .. 1 (full), rounded to 0.01 (VehicleHandling.Boost). For the HUD.</summary>
+        public float Nitro;
+
+        /// <summary>Boost is pushing this step. For flames, sound, the camera.</summary>
+        public bool Boosting;
+
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
         {
             serializer.SerializeValue(ref SteerAngle);
@@ -62,6 +68,8 @@ namespace Hotshot.Vehicles
             serializer.SerializeValue(ref ForwardSpeed);
             serializer.SerializeValue(ref YawRate);
             serializer.SerializeValue(ref Airborne);
+            serializer.SerializeValue(ref Nitro);
+            serializer.SerializeValue(ref Boosting);
         }
 
         public bool Equals(VehicleNetState other) =>
@@ -76,9 +84,11 @@ namespace Hotshot.Vehicles
             BrokenLights == other.BrokenLights &&
             Mathf.Approximately(ForwardSpeed, other.ForwardSpeed) &&
             Mathf.Approximately(YawRate, other.YawRate) &&
-            Airborne == other.Airborne;
+            Airborne == other.Airborne &&
+            Mathf.Approximately(Nitro, other.Nitro) &&
+            Boosting == other.Boosting;
 
         public override bool Equals(object obj) => obj is VehicleNetState other && Equals(other);
-        public override int GetHashCode() => HashCode.Combine(HashCode.Combine(SteerAngle, Brake, BrakeLights, Headlights, Throttle, EngineOn, Skid), ForwardSpeed, YawRate, BrokenLights, Parked, Airborne);
+        public override int GetHashCode() => HashCode.Combine(HashCode.Combine(SteerAngle, Brake, BrakeLights, Headlights, Throttle, EngineOn, Skid), ForwardSpeed, YawRate, BrokenLights, Parked, Airborne, HashCode.Combine(Nitro, Boosting));
     }
 }

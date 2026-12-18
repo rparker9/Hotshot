@@ -28,7 +28,11 @@ namespace Hotshot.Vehicles
         /// <summary>Held: charge the jump (the suspension squats); let go: jump (VehicleHandling).</summary>
         public bool Jump;
 
-        public VehicleControls(float throttle, float steer, float brake, float handbrake = 0f, bool drift = false, bool jump = false)
+        /// <summary>Held: boost while the nitro tank has any (VehicleHandling).</summary>
+        public bool Boost;
+
+        public VehicleControls(float throttle, float steer, float brake, float handbrake = 0f, bool drift = false, bool jump = false,
+                               bool boost = false)
         {
             Throttle = Mathf.Clamp(throttle, -1f, 1f);
             Steer = Mathf.Clamp(steer, -1f, 1f);
@@ -36,6 +40,7 @@ namespace Hotshot.Vehicles
             Handbrake = Mathf.Clamp01(handbrake);
             Drift = drift;
             Jump = jump;
+            Boost = boost;
         }
 
         /// <summary>No input, brake fully on. Used when nothing is controlling the vehicle.</summary>

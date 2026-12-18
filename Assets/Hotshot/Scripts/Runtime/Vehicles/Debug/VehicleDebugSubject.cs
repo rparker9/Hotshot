@@ -118,6 +118,8 @@ namespace Hotshot.Vehicles
             sheet.Row("Source", s.ControlSource.ToString());
             sheet.Row("Input", $"thr {s.Controls.Throttle:0.00} str {s.Controls.Steer:0.00} brk {s.Controls.Brake:0.00}");
             sheet.Row("Axle", $"{s.State.SteerAngle:0.0}°, brake {s.State.Brake:0.00}");
+            sheet.Row("Nitro", $"{s.State.Nitro * 100f:0}%" + (s.State.Boosting ? "  BOOSTING" : "") +
+                               (s.State.Airborne ? "  AIRBORNE" : ""));
 
             sheet.Section("Body");
             sheet.Row("Mass", $"{s.Mass:0} kg, |v| {s.Velocity.magnitude:0.0} m/s");
