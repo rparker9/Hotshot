@@ -149,9 +149,21 @@ PrefabInstance:
       propertyPath: m_Name
       value: Player
       objectReference: {fileID: 0}
+    - target: {fileID: 2878772368533645448, guid: 4119e415e0b09b243903ae4a90ab7804, type: 3}
+      propertyPath: m_Radius
+      value: 0.4
+      objectReference: {fileID: 0}
+    - target: {fileID: 2878772368533645448, guid: 4119e415e0b09b243903ae4a90ab7804, type: 3}
+      propertyPath: m_Center.y
+      value: 0.9
+      objectReference: {fileID: 0}
     - target: {fileID: 3831143557451726574, guid: 4119e415e0b09b243903ae4a90ab7804, type: 3}
       propertyPath: smoothing
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4639774502187921005, guid: 4119e415e0b09b243903ae4a90ab7804, type: 3}
+      propertyPath: CapsuleRadius
+      value: 0.4
       objectReference: {fileID: 0}
     - target: {fileID: 4644417573710800290, guid: 4119e415e0b09b243903ae4a90ab7804, type: 3}
       propertyPath: GlobalObjectIdHash
@@ -200,6 +212,14 @@ PrefabInstance:
     - target: {fileID: 7066926710435745881, guid: 4119e415e0b09b243903ae4a90ab7804, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8705800762963990185, guid: 4119e415e0b09b243903ae4a90ab7804, type: 3}
+      propertyPath: m_Radius
+      value: 0.15
+      objectReference: {fileID: 0}
+    - target: {fileID: 8705800762963990185, guid: 4119e415e0b09b243903ae4a90ab7804, type: 3}
+      propertyPath: m_Enabled
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -290,6 +310,10 @@ MonoBehaviour:
   bankPerTurnRate: 0.04
   maxBank: 3
   bankResponse: 4
+  burstFov: 8
+  burstShake: 0.6
+  burstPullBack: 0.8
+  burstFade: 0.6
   speedProfile: {fileID: 11400000, guid: 8b5af7542b84d8b448d2ed8b7710bb12, type: 2}
   profileRange: {x: 0.6, y: 1.15}
   profilePriority: 50

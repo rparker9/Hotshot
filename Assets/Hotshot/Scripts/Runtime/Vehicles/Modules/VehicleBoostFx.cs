@@ -35,6 +35,8 @@ namespace Hotshot.Vehicles
         private bool _hasLast;
         private float _flameLeft;   // s of flames still to come
 
+        private bool _warnedGone;   // only warn once if a flame prefab destroys itself
+
         protected override void OnBind()
         {
             if (flashLight != null) flashLight.enabled = false;
@@ -94,8 +96,17 @@ namespace Hotshot.Vehicles
         private void Ignite()
         {
             _flameLeft = flameTime;
-            foreach (ParticleSystem f in _flames)
-                if (f != null) f.Play(true);
+            for (int i = 0; i < _flames.Length; i++)
+            {
+                if (_flames[i] != null) { _flames[i].Play(true); continue; }
+                if (exhaustPoints[i] != null && !_warnedGone)
+                {
+                    _warnedGone = true;
+                    Debug.LogError($"[VehicleBoostFx] '{name}': the flame at '{exhaustPoints[i].name}' was destroyed. " +
+                                   "The Flame prefab probably destroys itself when it finishes (e.g. a CFX_AutoDestruct script); " +
+                                   "remove that from the prefab.", this);
+                }
+            }
         }
 
         private void Extinguish()

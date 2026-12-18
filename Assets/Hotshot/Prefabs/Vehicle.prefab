@@ -2469,7 +2469,7 @@ MonoBehaviour:
   exhaustPoints:
   - {fileID: 9012758613979271830}
   - {fileID: 1981407558525599425}
-  flame: {fileID: 19800002, guid: b8f9e29cc9e6dcf4387b96b6dacc819e, type: 3}
+  flame: {fileID: 8801577518137701834, guid: 9724ca1e034dc9d45b1203e8090fe265, type: 3}
   flameTime: 0.7
   flashLight: {fileID: 0}
   flashIntensity: 8
