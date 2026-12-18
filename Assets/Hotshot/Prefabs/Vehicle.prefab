@@ -2409,6 +2409,13 @@ MonoBehaviour:
   airSteadiness: 4
   levelling: 0.8
   airDelay: 0.1
+  burstCost: 0.34
+  burstDuration: 1.5
+  burstKick: 6
+  burstAcceleration: 10
+  boostTopSpeed: 40
+  refillDelay: 1.5
+  refillTime: 6
   brakeResponse: 6
   brakeReleaseResponse: 0
   handbrakeDrag: 0.5

@@ -51,7 +51,7 @@ MonoBehaviour:
   projectileSpeed: 28
   gravityScale: 1
   projectileRadius: 0.1
-  lifetime: 5
+  lifetime: 20
   explosionRadius: 6
   blastLaunchSpeed: 16
   blastLift: 6
@@ -71,6 +71,6 @@ MonoBehaviour:
   kickReturnSpeed: 8
   tracerPrefab: {fileID: 5009966377432985916, guid: 42adb1d07dd78c449ae89f60b74f15d5, type: 3}
   muzzleFlashPrefab: {fileID: 100000, guid: 8eaaa4f553116f44b8459bc24201c514, type: 3}
-  impactPrefab: {fileID: 100012, guid: 3364c97de68d3a147af572d1c71c6455, type: 3}
+  impactPrefab: {fileID: 100006, guid: a49596ebf788acd4ab1281bffea444b1, type: 3}
   fireSound: {fileID: 11400000, guid: a9efd67e1f8998a4e96a7744a2687ab8, type: 2}
   impactSound: {fileID: 11400000, guid: 556a2b977f57ac9478344e77ddcea235, type: 2}
