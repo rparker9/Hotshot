@@ -23,6 +23,12 @@ namespace Hotshot.Vehicles
         [Tooltip("Speed (m/s) at which steering is reduced to Steer At High Speed")]
         [Unit("m/s")][SerializeField] private float highSpeed = 16f;
 
+        private void Awake()
+        {
+            if (axle == null)
+                Debug.LogError($"[VehicleHandling] '{Vehicle.name}': no Axle assigned, so the front wheels can't steer. " +
+                               "Drag the pivoting front axle (the front wheels' parent) into Steering > Axle.", this);
+        }
         private void SimulateSteering(in VehicleControls controls, ref VehicleNetState state, float dt)
         {
             // Less lock the faster we go: sharp turns at speed are what flip vehicles.

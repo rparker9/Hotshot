@@ -2365,7 +2365,7 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 897
   damageStartSpeed: 3
-  damagePerSpeed: 6
+  damagePerSpeed: 5
   fullDamageMass: 400
   crashWindow: 0.2
   dentStartSpeed: 2
@@ -2405,6 +2405,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4837693a6d739af4f984f48c06604ca5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Hotshot.Vehicles::Hotshot.Vehicles.VehicleHandling
+  airTurnRate: 60
+  airSteadiness: 4
+  levelling: 0.8
+  airDelay: 0.1
   brakeResponse: 6
   brakeReleaseResponse: 0
   handbrakeDrag: 0.5
@@ -2429,6 +2433,10 @@ MonoBehaviour:
   exitDriveAfter: 1.2
   exitDriveSpeed: 2
   exitDriveTime: 0.5
+  jumpHeight: 1.5
+  chargeTime: 0.25
+  tapHeight: 0.9
+  squat: 0.8
   maxForce: 6200
   enginePower: 60000
   reverseForce: 3100
@@ -2750,7 +2758,7 @@ MonoBehaviour:
   verb: 
   priority: 0
   promptAnchor: {fileID: 0}
-  promptAngle: 20
+  promptRadius: 0.35
   interactRange: 1.5
   seat: {fileID: 2262851955697819312}
 --- !u!1 &3979644184627595199
@@ -3622,7 +3630,7 @@ MonoBehaviour:
   verb: 
   priority: 0
   promptAnchor: {fileID: 0}
-  promptAngle: 20
+  promptRadius: 0.35
   interactRange: 1.5
   seat: {fileID: 4212663566235344634}
 --- !u!1 &6677580945485784176
