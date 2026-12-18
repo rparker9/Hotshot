@@ -56,6 +56,6 @@ namespace Hotshot.Characters
         public bool FreeLook;     // held: look around without the view turning with the truck
         public bool Headlights;   // this tick: on / off
         public bool Jump;         // held: charge the jump; let go: jump
-        public bool Boost;        // held: boost while there's nitro
+        public bool Boost;        // held; each press fires a burst from the nitro tank
     }
 }

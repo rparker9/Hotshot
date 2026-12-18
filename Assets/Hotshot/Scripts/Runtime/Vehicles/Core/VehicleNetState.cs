@@ -51,7 +51,7 @@ namespace Hotshot.Vehicles
         /// <summary>The nitro tank, 0 (empty) .. 1 (full), rounded to 0.01 (VehicleHandling.Boost). For the HUD.</summary>
         public float Nitro;
 
-        /// <summary>Boost is pushing this step. For flames, sound, the camera.</summary>
+        /// <summary>A boost burst is pushing. For flames, sound, the camera.</summary>
         public bool Boosting;
 
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter

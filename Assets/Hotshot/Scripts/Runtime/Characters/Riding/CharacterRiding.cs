@@ -44,7 +44,7 @@ namespace Hotshot.Characters
         private float _heldYaw;         // ...and holds this heading: the vehicle's when it was pressed
         private float _nextSendTime;
         private bool _jump, _jumpSinceSend;   // held now; pressed at all since the last send
-        private bool _boost;                  // held
+        private bool _boost, _boostSinceSend; // held now; pressed at all since the last send
 
         private const float TravelSmoothing = 10f;     // how quickly the measured travel follows changes (per second)
         private const float MinTravelSpeed = 2f;       // m/s: slower than this, free look holds the nose's heading instead
@@ -100,6 +100,7 @@ namespace Hotshot.Characters
             _drift = drive.Drift;
 
             _boost = drive.Boost;
+            _boostSinceSend |= drive.Boost;       // a tap between two sends still fires a burst
             _jump = drive.Jump;
             _jumpSinceSend |= drive.Jump;         // a tap between two sends still goes out once
 
@@ -135,8 +136,8 @@ namespace Hotshot.Characters
             {
                 _nextSendTime = Time.unscaledTime + 1f / Mathf.Max(1f, inputSendRate);
                 float steer = ComputeSteer(out float drift);
-                DriverInputServerRpc(_throttle, steer, _brake, drift, _drift, _jump || _jumpSinceSend, _boost);
-                _jumpSinceSend = false;
+                DriverInputServerRpc(_throttle, steer, _brake, drift, _drift, _jump || _jumpSinceSend, _boost || _boostSinceSend);
+                _jumpSinceSend = _boostSinceSend = false;
             }
         }
 
@@ -231,7 +232,7 @@ namespace Hotshot.Characters
             if (IsOwner && _motor != null) _motor.enabled = false;
             if (IsOwner && _movement != null) _movement.ForgetPlatform();   // off the truck bed, into the seat
             _throttle = _steer = 0f;
-            _brake = _freeLook = _drift = _jump = _jumpSinceSend = _boost = false;
+            _brake = _freeLook = _drift = _jump = _jumpSinceSend = _boost = _boostSinceSend = false;
 
             // Third person starts behind the vehicle, looking slightly down.
             if (IsOwner && _aim != null && _seat.ThirdPerson)

@@ -8,7 +8,7 @@ namespace Hotshot.Vehicles
     ///   Power    (VehicleHandling.Power.cs)     engine force, split across the driven wheels.
     ///   Brakes   (VehicleHandling.Brakes.cs)    brake, handbrake slide, park.
     ///   Drift    (VehicleHandling.Drift.cs)     the drift button.
-    ///   Boost    (VehicleHandling.Boost.cs)     nitro: push along the nose, drain, refill on its own.
+    ///   Boost    (VehicleHandling.Boost.cs)     nitro bursts along the nose; the tank refills on its own.
     ///   Jump     (VehicleHandling.Jump.cs)      hold to charge (squat), let go to jump.
     ///   Air      (VehicleHandling.Air.cs)       in the air: W/S pitch, A/D turn, levelling.
     ///
@@ -27,7 +27,7 @@ namespace Hotshot.Vehicles
             SimulatePower(controls, dt);                 // drive force per wheel (cut while braking)
             SimulateBrakes(controls, ref state, dt);     // brake, handbrake, park
             SimulateDrift(controls, dt);                 // grip, yaw and travel while drifting
-            SimulateBoost(controls, ref state, dt);      // nitro push, tank drain and refill
+            SimulateBoost(controls, ref state, dt);      // nitro bursts, tank refill
             SimulateJump(controls, dt);                  // charge, squat, jump on letting go
             SimulateAir(controls, ref state, dt);        // airborne: keys turn it, unheld spin settles
         }

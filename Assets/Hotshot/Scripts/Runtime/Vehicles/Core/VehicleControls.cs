@@ -28,7 +28,7 @@ namespace Hotshot.Vehicles
         /// <summary>Held: charge the jump (the suspension squats); let go: jump (VehicleHandling).</summary>
         public bool Jump;
 
-        /// <summary>Held: boost while the nitro tank has any (VehicleHandling).</summary>
+        /// <summary>Held; each press fires a boost burst from the nitro tank (VehicleHandling).</summary>
         public bool Boost;
 
         public VehicleControls(float throttle, float steer, float brake, float handbrake = 0f, bool drift = false, bool jump = false,
