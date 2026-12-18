@@ -74,19 +74,15 @@ namespace Hotshot.Characters
         // ============================================================
 
         /// <summary>
-        /// Sets this character's driver input. CharacterControl calls it with the brain's intent.
+        /// The driver's input this frame (DriveIntent): sent to the vehicle at 20 Hz. Brake double-tap parks;
+        /// FreeLook held keeps the heading the vehicle had when pressed, so the driver can look around.
         /// </summary>
-        /// <param name="throttle">The throttle input, clamped between -1 and 1.</param>
-        /// <param name="steer">The steer input, clamped between -1 and 1.</param>
-        /// <param name="brake">Whether the brake is applied.</param>
-        /// <param name="freeLook">While held, camera steering stops following the camera and holds the heading the vehicle had when it was pressed, so the driver can look around.</param>
-        /// <param name="drift">Arcade drift button held (VehicleHandling).</param>
-        public void SetDriverInput(float throttle, float steer, bool brake, bool freeLook, bool drift)
+        public void SetDriverInput(in DriveIntent drive)
         {
-            _throttle = Mathf.Clamp(throttle, -1f, 1f);
-            _steer = Mathf.Clamp(steer, -1f, 1f);
+            _throttle = Mathf.Clamp(drive.Throttle, -1f, 1f);
+            _steer = Mathf.Clamp(drive.Steer, -1f, 1f);
             // Double-tap brake = park / unpark. Counted on press, not hold.
-            if (brake && !_brake && IsOwner && IsDriving)
+            if (drive.Brake && !_brake && IsOwner && IsDriving)
             {
                 float now = Time.unscaledTime;
                 if (now - _lastBrakeTap <= parkDoubleTapTime)
@@ -97,12 +93,12 @@ namespace Hotshot.Characters
                 else _lastBrakeTap = now;
             }
 
-            _brake = brake;
-            _drift = drift;
+            _brake = drive.Brake;
+            _drift = drive.Drift;
 
-            if (freeLook && !_freeLook && _seat != null)
+            if (drive.FreeLook && !_freeLook && _seat != null)
                 _heldYaw = TravelYaw();
-            _freeLook = freeLook;
+            _freeLook = drive.FreeLook;
         }
 
         public void RequestExit()

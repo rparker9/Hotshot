@@ -15,29 +15,45 @@ namespace Hotshot.Characters
 
     /// <summary>
     /// What a character wants to do this tick, from its brain (ICharacterBrain): the player's input, or an AI.
-    /// CharacterControl applies it to the character's parts according to what it's doing (on foot, driving,
-    /// riding, knocked down). Plain data; default = do nothing.
+    /// CharacterControl applies it according to what the character is doing (on foot, driving, riding, knocked
+    /// down). Plain data; default = do nothing.
+    ///
+    /// Three groups: the body (moving, looking), the hands (using things, the gun), and Drive (the driver's seat
+    /// only). A brain fills what makes sense for its mode; the rest stays default.
     /// </summary>
     public struct CharacterIntent
     {
-        public Vector2 Move;      // -1..1: walking (x strafe, y forward), or steer (x) and throttle (y) when driving
-
+        // ---- Body ----
+        public Vector2 Move;      // -1..1: x strafe, y forward
         public LookMode Look;
         public Vector2 LookDelta; // LookMode.Delta: raw look input (mouse delta)
         public float LookYaw;     // LookMode.At: world heading (degrees)...
         public float LookPitch;   // ...and pitch (degrees, down = positive)
-
-        public bool Jump;         // held. Brake when driving
-        public bool Run;          // held. Drift when driving
+        public bool Jump;         // held
+        public bool Run;          // held
         public bool Crouch;       // held
-        public bool Fire;         // held
-        public bool Aim;          // held: aim down sights. Free look when driving
 
-        public bool Interact;     // this tick: use what's in front, or get out of a seat
+        // ---- Hands ----
+        public bool Interact;     // this tick: use what's in front; seated: get out
         public bool Throw;        // this tick
-        public bool Headlights;   // this tick, when driving
+        public bool Fire;         // held
+        public bool Aim;          // held: aim down sights
         public int Family;        // this tick: 1-4 = that mod gun family in hand (again: its next form); 0 = none
         public bool Holster;      // this tick: put the gun away
         public bool SwitchWeapon; // this tick: the next family
+
+        // ---- Driving ----
+        public DriveIntent Drive; // read only in the driver's seat (CharacterMode.Driver)
+    }
+
+    /// <summary>The driver's hands and feet. Ignored in any other mode.</summary>
+    public struct DriveIntent
+    {
+        public float Throttle;    // -1..1: forward / reverse
+        public float Steer;       // -1..1: left / right
+        public bool Brake;        // held (double-tap parks)
+        public bool Drift;        // held
+        public bool FreeLook;     // held: look around without the view turning with the truck
+        public bool Headlights;   // this tick: on / off
     }
 }

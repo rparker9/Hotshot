@@ -11,8 +11,9 @@ namespace Hotshot.Player
     /// It decides nothing about what the keys do: CharacterControl applies the intent by mode (on foot, driver,
     /// passenger, knocked down), the same way for players and NPCs.
     ///
-    /// Paused, or a menu open: an empty intent (nothing pressed, no look), so the trigger lets go, the motor
-    /// keeps applying gravity and a vehicle gets "no throttle".
+    /// Input maps (PlayerControls): Character on foot or as a passenger, Driving in the driver's seat, UI always
+    /// (Pause). Only one of Character and Driving is on at a time, so they can share keys. PlayerInputReader
+    /// turns the map that's on into the intent.
     /// </summary>
     [RequireComponent(typeof(CharacterMovement))]
     public sealed class PlayerInputRouter : MonoBehaviour, ILocalPlayerOnly, ICharacterBrain
@@ -21,19 +22,25 @@ namespace Hotshot.Player
         private CharacterRiding _riding;
 
         /// <summary>The live actions, so the HUD can show what they're bound to. Null until switched on.</summary>
-        public InputAction InteractAction => _controls?.Gameplay.Interact;
-        public InputAction ThrowAction => _controls?.Gameplay.Throw;
+        public InputAction InteractAction => _controls?.Character.Interact;
+        public InputAction ThrowAction => _controls?.Character.Throw;
+        public InputAction ExitAction => _controls?.Driving.Exit;
 
         // ============================================================
         // LIFECYCLE
         // ============================================================
 
-        private void Awake() => _riding = GetComponent<CharacterRiding>();
+        private void Awake()
+        {
+            _riding = GetComponent<CharacterRiding>();
+            if (_riding == null)
+                Debug.LogError($"[PlayerInputRouter] {name}: no CharacterRiding, so the Driving map never turns on.", this);
+        }
 
         private void OnEnable()
         {
             _controls = new PlayerControls();
-            _controls.Gameplay.Enable();
+            _controls.Character.Enable();
             _controls.UI.Enable();
             _controls.UI.Pause.performed += OnPausePressed;
             GamePause.Changed += OnPauseChanged;
@@ -69,38 +76,22 @@ namespace Hotshot.Player
         {
             if (_controls == null || GamePause.IsPaused || MenuFocus.IsOpen) return default;
 
-            // Driving or not? (CharacterMode.Driver) The input map is different for driving vs walking.
             bool driving = _riding != null && _riding.Mode == CharacterMode.Driver;
             UseMap(driving);
+            return driving ? PlayerInputReader.ReadDriving(_controls.Driving)
+                           : PlayerInputReader.ReadCharacter(_controls.Character);
+        }
 
-            PlayerInputFrame input = driving ? PlayerInputFrame.ReadDriving(_controls.Vehicle)
-                                 : PlayerInputFrame.Read(_controls.Gameplay);
+        // ============================================================
+        // INPUT MAPS
+        // ============================================================
 
-            return new CharacterIntent
-            {
-                // Walking
-                Move = input.Move,
-                Look = LookMode.Delta,
-                LookDelta = input.Look,
-                Jump = input.Jump,
-                Run = input.Run,
-                Crouch = input.Crouch,
-                Fire = input.Fire,
-                Aim = input.Aim,
-                Interact = input.Interact,
-                Throw = input.Throw,
-                Family = input.Family,
-                Holster = input.Holster,
-                SwitchWeapon = input.SwitchWeapon,
-
-                // Driving
-                Throttle = input.Throttle,
-                Steer = input.Steer,
-                Brake = input.Brake,
-                Drift = input.Drift,
-                FreeLook = input.FreeLook,
-                Headlights = input.Headlights,
-            };
+        /// <summary>Driver: the Driving map; anything else (on foot, passenger): Character. UI stays on (Pause).</summary>
+        private void UseMap(bool driving)
+        {
+            if (_controls.Driving.enabled == driving) return;
+            if (driving) { _controls.Character.Disable(); _controls.Driving.Enable(); }
+            else { _controls.Driving.Disable(); _controls.Character.Enable(); }
         }
 
         // ============================================================
@@ -124,14 +115,6 @@ namespace Hotshot.Player
         {
             Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !locked;
-        }
-
-        /// <summary>Driver: the Vehicle map; anything else (on foot, passenger): Gameplay. UI stays on (Pause).</summary>
-        private void UseMap(bool driving)
-        {
-            if (_controls.Vehicle.enabled == driving) return;
-            if (driving) { _controls.Gameplay.Disable(); _controls.Vehicle.Enable(); }
-            else { _controls.Vehicle.Disable(); _controls.Gameplay.Enable(); }
         }
     }
 }

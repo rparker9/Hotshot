@@ -5,7 +5,7 @@ namespace Hotshot.Characters
     /// <summary>
     /// Applies a brain's intent to the character's parts, according to what the character is doing:
     ///   on foot    walk, use and carry things, choose and fire weapons (not while carrying or sprinting);
-    ///   driver     drive, brake, drift, free look, headlights, get out; no shooting;
+    ///   driver     Drive (throttle, steer, brake, drift, free look, headlights); Interact gets out; no shooting;
     ///   passenger  look around, get out; no shooting (for now: CharacterMode.CanShoot);
     ///   knocked down (ragdoll): look only; the trigger lets go.
     /// The same rules for a player and an NPC: only the brain differs. Every mode still runs with an empty
@@ -90,12 +90,12 @@ namespace Hotshot.Characters
             Motor.Move(intent.Move, Yaw, Pitch, intent.Jump, intent.Run, intent.Crouch, dt);
         }
 
-        /// <summary>Move drives, Jump brakes (double-tap parks), Run drifts, Aim is free look. Interact gets out. No shooting.</summary>
+        /// <summary>intent.Drive drives the truck; Interact gets out. No shooting.</summary>
         private void UpdateDriver(in CharacterIntent intent, float dt)
         {
             if (intent.Interact) Seat.RequestExit();
-            if (intent.Headlights) Seat.RequestToggleHeadlights();
-            Seat.SetDriverInput(intent.Throttle, intent.Steer, intent.Brake, freeLook: intent.FreeLook, drift: intent.Drift);
+            if (intent.Drive.Headlights) Seat.RequestToggleHeadlights();
+            Seat.SetDriverInput(intent.Drive);
             UpdateWeapon(intent, allowed: false);
             StandStill(dt);
         }
