@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using Hotshot.Audio;
+using Hotshot.World;
 
 namespace Hotshot.Combat
 {
@@ -49,10 +50,17 @@ namespace Hotshot.Combat
         }
 
         private readonly List<Projectile> _active = new();
-        private readonly Collider[] _overlap = new Collider[64];
-        private readonly HashSet<Health> _damaged = new();
-        private readonly HashSet<Rigidbody> _pushed = new();
-        private readonly HashSet<IHitReactor> _thrown = new();
+        private Collider[] _overlap = new Collider[128];   // grows when a blast catches more
+
+        /// <summary>Where a blast reaches something: its nearest collider to the centre.</summary>
+        private struct Reach
+        {
+            public float Distance;
+            public Vector3 Point;
+            public Hitbox Hitbox;   // damage only
+        }
+        private readonly Dictionary<Health, Reach> _hurt = new();
+        private readonly Dictionary<IWorldBody, Reach> _pushed = new();
 
         public void Spawn(WeaponDefinition def, Vector3 origin, Vector3 direction, int mask,
                           Transform ignoreShooter, Transform ignoreVehicle, ulong attackerClientId, bool authoritative,
@@ -168,48 +176,64 @@ namespace Hotshot.Combat
                 return;
             }
 
-            // Explosion: each Health is damaged once, by its closest hitbox. No multipliers. Each body (IHitReactor
-            // beside its Health) is knocked down once, whether or not it takes damage, so a blast throws players
-            // even without friendly fire.
-            float radius = p.Def.explosionRadius;
-            int count = Physics.OverlapSphereNonAlloc(hit.point, radius, _overlap, p.Mask, QueryTriggerInteraction.Ignore);
-            _damaged.Clear();
-            _pushed.Clear();
-            _thrown.Clear();
+            Explode(p, hit.point);
+        }
 
+        /// <summary>
+        /// SERVER: each body caught is pushed once, for its mass, and knocked down, whether or not it takes damage; each
+        /// Health is hurt once. Both by whichever part of it is closest to the centre. No hitbox multipliers.
+        /// </summary>
+        private void Explode(Projectile p, Vector3 center)
+        {
+            float radius = p.Def.explosionRadius;
+            int count;
+            while ((count = Physics.OverlapSphereNonAlloc(center, radius, _overlap, p.Mask, QueryTriggerInteraction.Ignore)) == _overlap.Length)
+                _overlap = new Collider[_overlap.Length * 2];   // full: there may be more
+
+            _hurt.Clear();
+            _pushed.Clear();
             for (int i = 0; i < count; i++)
             {
-                // Shove each physics object once (skips kinematic bodies, like ImpactPhysics.Push). Bodies that
-                // belong to an IHitReactor are thrown by it instead.
-                Rigidbody rb = _overlap[i].attachedRigidbody;
-                if (rb != null && !rb.isKinematic && p.Def.impactImpulse > 0f && _pushed.Add(rb) &&
-                    rb.GetComponentInParent<IHitReactor>() == null)
-                    rb.AddExplosionForce(p.Def.impactImpulse, hit.point, radius, 0.3f, ForceMode.Impulse);
+                IWorldBody body = WorldBodies.Of(_overlap[i]);
+                Health health = _overlap[i].TryGetComponent(out Hitbox hitbox) ? hitbox.Owner : null;
+                if (body == null && health == null) continue;   // the ground, a wall
 
-                if (!_overlap[i].TryGetComponent(out Hitbox hitbox) || hitbox.Owner == null) continue;
-                Health health = hitbox.Owner;
-                float distance = Vector3.Distance(hit.point, _overlap[i].ClosestPoint(hit.point));
-                float scale = 1f - Mathf.Clamp01(distance / radius);
+                Vector3 point = _overlap[i].ClosestPoint(center);
+                var reach = new Reach { Distance = Vector3.Distance(center, point), Point = point, Hitbox = hitbox };
+                if (body != null) KeepNearest(_pushed, body, reach);
+                if (health != null) KeepNearest(_hurt, health, reach);
+            }
 
-                if (p.Def.blastLaunchSpeed > 0f && health.TryGetComponent(out IHitReactor body) && _thrown.Add(body))
+            if (p.Def.blastLaunchSpeed > 0f)
+                foreach ((IWorldBody body, Reach reach) in _pushed)
                 {
-                    Vector3 away = Vector3.ProjectOnPlane(health.transform.position - hit.point, Vector3.up);
+                    Vector3 away = Vector3.ProjectOnPlane(body.Center - center, Vector3.up);
                     away = away.sqrMagnitude > 1e-4f ? away.normalized : Vector3.zero;   // right on top: straight up
-                    Vector3 launch = (away * p.Def.blastLaunchSpeed + Vector3.up * p.Def.blastLift) * scale;
-                    body.ServerKnockDown(launch, hit.point, launch);
+                    body.ServerPush(p.Def.BlastImpulse(away, Falloff(reach, radius), body.Mass), reach.Point,
+                                    ForceMode.Impulse, knockDown: true);
                 }
 
-                if (!health.DamagedByPlayers || !_damaged.Add(health)) continue;
+            foreach ((Health health, Reach reach) in _hurt)
+            {
+                if (!health.DamagedByPlayers) continue;
                 health.ServerApplyDamage(new DamageInfo
                 {
-                    Amount = p.Def.damage * scale,
-                    Point = hit.point,
-                    Direction = (health.transform.position - hit.point).normalized,
+                    Amount = p.Def.damage * Falloff(reach, radius),
+                    Point = center,
+                    Direction = (health.transform.position - center).normalized,
                     AttackerClientId = p.AttackerClientId,
-                    Hitbox = hitbox,
+                    Hitbox = reach.Hitbox,
                     Attacker = p.IgnoreShooter,
                 });
             }
+        }
+
+        /// <summary>1 at the centre, 0 at the edge.</summary>
+        private static float Falloff(in Reach reach, float radius) => 1f - Mathf.Clamp01(reach.Distance / radius);
+
+        private static void KeepNearest<T>(Dictionary<T, Reach> reached, T what, in Reach reach)
+        {
+            if (!reached.TryGetValue(what, out Reach nearest) || reach.Distance < nearest.Distance) reached[what] = reach;
         }
 
         private void UpdateVisual(Projectile p)

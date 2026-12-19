@@ -1,4 +1,5 @@
 using UnityEngine;
+using Hotshot.World;
 
 namespace Hotshot.Characters
 {
@@ -39,6 +40,7 @@ namespace Hotshot.Characters
 
             _physRoot = new GameObject($"{name} Ragdoll").transform;
             _physRoot.gameObject.SetActive(false);   // off until knocked down
+            _physRoot.gameObject.AddComponent<BodyLink>().Body = this;   // it isn't under the character: what's hit is us
 
             // Bodies and colliders. Flat under the root, in world space; the joints hold them together.
             var colliders = new System.Collections.Generic.List<Collider>();

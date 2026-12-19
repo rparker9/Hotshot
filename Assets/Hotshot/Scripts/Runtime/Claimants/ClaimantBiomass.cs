@@ -9,8 +9,8 @@ namespace Hotshot.Claimants
     /// the food it's taking in (Meal, and whether its tentacles are Dragging it). Eating adds to it; losing a tentacle
     /// takes from it (ClaimantGrowth). The server decides; only these three are synced.
     ///
-    /// Every machine drags its own copy of the food in (FixedUpdate), like the body itself; the server also feels the
-    /// pull back on the claimant, so heavy food anchors it.
+    /// The server drags the food in (FixedUpdate), and the claimant feels the pull back, so heavy food anchors it. The
+    /// others see the food move through its own sync (a character's ragdoll, PropPoseSync, NetworkTransform).
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class ClaimantBiomass : NetworkBehaviour
@@ -107,15 +107,15 @@ namespace Hotshot.Claimants
         }
 
         /// <summary>
-        /// Every machine: food its tentacles have hold of is dragged toward its knot, by the food's center, so the rest of
-        /// it trails behind, but only while nothing of the place is in between (it isn't hauled into a wall). On the server
-        /// the claimant feels the same pull back.
+        /// SERVER: food its tentacles have hold of is dragged toward its knot, by the food's center, so the rest of
+        /// it trails behind, but only while nothing of the place is in between (it isn't hauled into a wall). The
+        /// claimant feels the same pull back.
         /// </summary>
         private void FixedUpdate()
         {
-            if (!IsSpawned) return;
+            if (!IsSpawned || !IsServer) return;
             Vector3 knot = _mass.transform.position;
-            Vector3 knotVelocity = (knot - _knotBefore) / Time.fixedDeltaTime;   // the same way on every machine
+            Vector3 knotVelocity = (knot - _knotBefore) / Time.fixedDeltaTime;
             _knotBefore = knot;
             if (!Dragging || Meal == null || knotVelocity.magnitude > 80f) return;   // a jump: placed, not moved
             Rigidbody food = Meal.CenterBody;
@@ -125,7 +125,7 @@ namespace Hotshot.Claimants
             Vector3 wanted = (knot - food.position) * DragStiffness + (knotVelocity - food.linearVelocity) * DragDamping;   // m/s²
             Vector3 force = Vector3.ClampMagnitude(wanted * Meal.TotalMass, Profile.eating.foodDragForce);   // N
             food.AddForce(force, ForceMode.Force);
-            if (IsServer && _mass.Body != null && !_mass.Body.isKinematic) _mass.Body.AddForce(-force, ForceMode.Force);
+            if (_mass.Body != null && !_mass.Body.isKinematic) _mass.Body.AddForce(-force, ForceMode.Force);
         }
     }
 }

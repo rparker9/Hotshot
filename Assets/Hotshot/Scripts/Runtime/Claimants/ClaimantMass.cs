@@ -2,6 +2,7 @@ using UnityEngine;
 using Unity.Netcode;
 using Hotshot.Core;
 using Hotshot.Interaction;
+using Hotshot.World;
 
 namespace Hotshot.Claimants
 {
@@ -28,7 +29,7 @@ namespace Hotshot.Claimants
     /// </summary>
     [DefaultExecutionOrder(-10)]   // Awake: its hitbox has to be there before Health looks for it
     [DisallowMultipleComponent]
-    public sealed partial class ClaimantMass : NetBehaviour, Hotshot.Combat.IHitReactor
+    public sealed partial class ClaimantMass : NetBehaviour, Hotshot.Combat.IHitReactor, IWorldBody
     {
         private const string PhysicsLayer = "Ragdoll";
 
@@ -292,16 +293,32 @@ namespace Hotshot.Claimants
                 tentacle.Kick(point, d * (wounds.tentacleFlinch * s), wounds.flinchReach * Scale);
         }
 
+        // ============================================================
+        // BEING PUSHED (IWorldBody)
+        // ============================================================
+
+        private PushMeter _pushed;
+
+        /// <summary>Its mass at its size now (kg). Worked out, so it's right on every machine.</summary>
+        public float Mass => mass * Scale * Scale * Scale;
+
+        public Vector3 Center => transform.position;
+
         /// <summary>
-        /// SERVER: knocked down (an explosion). For now: alive, every hold is torn off and it's thrown (ServerShakeOff),
-        /// so it has to come back; dead, the body is just thrown. To become a real knockdown like the characters'
-        /// (claude/claimant-behavior.md, "Later: knockdown").
+        /// SERVER: the knot takes the push (it doesn't turn, so where it lands doesn't matter), and its ropes pull back. A
+        /// blast, or enough push at once (Clinging, Shake Off Speed), tears off every hold, so it has to come back. To
+        /// become a real knockdown like the characters'.
         /// </summary>
-        public void ServerKnockDown(Vector3 launch, Vector3 point, Vector3 push)
+        public void ServerPush(Vector3 push, Vector3 point, ForceMode mode, bool knockDown = false)
         {
-            if (!_built || !IsServer) return;
-            if (_dead) _rb.linearVelocity += launch;
-            else ServerShakeOff(launch);
+            if (!_built || !RequireServer()) return;
+            Vector3 speed = WorldBodies.VelocityChange(push, mode, Mass);
+            if (!_dead && (knockDown || _pushed.Add(speed).magnitude >= _motor.Profile.clinging.shakeOffSpeed))
+            {
+                _pushed.Reset();
+                ServerShakeOff(speed);
+            }
+            else _rb.AddForce(speed, ForceMode.VelocityChange);
         }
 
         private void FixedUpdate()

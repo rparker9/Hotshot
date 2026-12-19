@@ -1,0 +1,53 @@
+# Mod gun: forms and world systems
+
+The mod gun is the main way players express power (new verbs). Set 2026-12-18.
+
+## Core rule
+Forms change object properties, not targets. Every object has the same few readable properties, and each form reads or changes them. A form works the same on props, claimants, the rig, teammates and you.
+
+- Forms interact through properties alone; some have synergy or systemic interactions.
+- Forms affect teammates and the rig (friendly effects are on).
+- Sequence breaks are embraced; traversal isn't policed.
+- Anything that would intuitively light a fire does (lasers, sparks, explosions, electric arcs, boost exhaust, fire).
+- Each effect leaves something behind, reads at a glance (one color and sound per property), and brute force drains the family's ammo pool.
+
+## World systems
+Force and mass are built: see `world-bodies.md`. The rest isn't yet.
+
+- **Force:** pushes, scaled by mass.
+- **Mass:** how far things fly, rig handling, whether claimants can drag or climb something, crush damage. No form changes mass directly; forms read it (Gravity Well changes it only if code needs that for the intended effect).
+- **Scent:** claimants are carnivores and hunt meat (players and each other). Scent is the readable part the gun plays with; fire burns scent off.
+- **Surface:** normal or slick.
+- **Temperature:** fire spreads only to nearby things, burns scent and oil; cold freezes solid (frozen things are brittle, slide, can't be eaten); ice puts out fire, fire thaws ice.
+- **Electricity:** arcs through metal and wet things and stuns.
+- **Constraints:** tethers pull, pins hold; both snap under load.
+
+## Lineup
+
+| Shotgun | Rifle | Minigun | Launcher |
+|---|---|---|---|
+| Concusser | Tri-Lancer | Hornet Drill | Omni Lobber |
+| Dragon's Breath | Prismatic Lancer | Slickshot | Gravity Well |
+| Barb Spitter | Spike Driver | Arc Chainer | Zero-G Shell |
+
+Families: **Shotgun** (power and area, short range and slow), **Rifle** (power and range, poor ammo efficiency, needs precise aim), **Minigun** (rate of fire and range, low power and ammo efficiency; crowd control, strong enemies, chaos), **Launcher** (power, destruction and chaos, high ammo cost).
+
+- **Concusser:** multi-pellet blast of force.
+- **Dragon's Breath:** short cone of fire or ice; the player cycles between them, like the Omni Lobber. Ice blows targets away and freezes them solid mid-fall.
+- **Barb Spitter:** barbed spikes that hurt and stick in anything (ground, walls, claimants). Stuck barbs give off scent, drawing claimants into a spike field.
+- **Tri-Lancer:** three-round burst with a 2x scope and laser trails. The dependable baseline.
+- **Prismatic Lancer:** Tri-Lancer shots that refract off enemies and walls into chaotic crossfire. Best for clearing rooms.
+- **Spike Driver:** fires a spike with a chain (tether) or without (pin), toggled.
+- **Hornet Drill:** rapid shots that home slightly on the target nearest the crosshair centre (like Jak 3's Needle Lazer).
+- **Slickshot:** sprays a slippery, flammable coating.
+- **Arc Chainer:** rapid chain lightning that jumps between targets and through metal and wet things.
+- **Omni Lobber:** fire, electric or ice shells on one shared ammo pool; the player cycles elements.
+- **Gravity Well:** pulls everything in, then lets go.
+- **Zero-G Shell:** anti-gravity field (like Jak 3's Mass Inverter) that paralyzes anything inside, enemies, players and vehicles alike, and floats it up; it falls and takes some damage when the field ends.
+
+## Special form (later, speculative)
+Tools that change the world without damage. Ideas: Decoy (make one thing the strongest scent), Swap, Rewind (expensive), Echo, Douse (water: puts out fire, makes things conductive, sets up freezes).
+
+## Open
+- Special form name and contents.
+- Network cost is unknown. Main risk: Gravity Well or Zero-G Shell moving many loose physics objects at once. Stress-test that early in a prototype; fire, freezing, slick and arcs should be cheap as one-off events with capped spread.

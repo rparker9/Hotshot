@@ -56,3 +56,5 @@ disagree, the code is right; fix the doc and say so.
 - `docs/claimant-guide.md`: claimant code, how to add urges, senses, food
 - `docs/claimant-pathfinding.md`: the surface grid, flow fields, what's left to build
 - `docs/console-commands.md`: the debug console's commands, selectors and positions
+- `docs/mod-gun.md`: the mod gun's forms and the world systems they play with (design)
+- `docs/world-bodies.md`: pushing anything (shots, blasts, fields), mass, how props are synced

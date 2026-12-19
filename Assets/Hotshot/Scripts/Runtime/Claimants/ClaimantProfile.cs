@@ -171,6 +171,9 @@ namespace Hotshot.Claimants
             [FormerlySerializedAs("maxExtraHandsFromFalls")][Range(0, 3)] public int maxExtraTentaclesFromFalls = 2;
             [Tooltip("How quickly it forgets a rough ride. Lower = it keeps clinging with more tentacles for longer after a swerve.")]
             [Unit("m/s²/s")][Min(0f)] public float swerveForgetRate = 6f;
+            [Tooltip("Pushed this hard (m/s) within about half a second, every hold is torn off. Higher = harder to blow off. " +
+                     "Blasts always tear it off.")]
+            [Unit("m/s")][Min(0.1f)] public float shakeOffSpeed = 6f;
         }
 
         [Serializable]

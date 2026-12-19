@@ -27,7 +27,7 @@ A claimant is a hungry animal: a knot with up to 16 tentacles. Its **mind** feel
 |---|---|---|
 | `NetworkObject` | Netcode | Spawned by the server only. |
 | `ClaimantMotor` (+ `.Net`) | NetworkBehaviour | **The front door.** The mind talks to the body only through it. Holds the synced state: situation (Ground, Air, Holding, Dead), goal, every tentacle's job, speed, prey, mood, the vehicle it hunts. Works out where it is relative to the truck (`Here`) and turns goals into instructions for the body. Registers the claimant's debug subject. |
-| `ClaimantBiomass` | NetworkBehaviour | **How much it's made of** (`Amount`) and the food it's taking in (`Meal`, `Dragging`). Drags food toward the knot: a prop on every machine, a character on the server only (the others see it through the ragdoll's pose stream). The server also feels the pull back. Synced. |
+| `ClaimantBiomass` | NetworkBehaviour | **How much it's made of** (`Amount`) and the food it's taking in (`Meal`, `Dragging`). Drags food toward the knot on the server, which feels the pull back; the others see the food through its own sync. Synced. |
 | `ClaimantMass` (+ `.Holds`, `.Ropes`, `.Route`, `.Growth`, `.Looks`, `.Net`) | NetworkBehaviour | **The body.** The knot (a Rigidbody sphere) and its tentacles: choosing holds, rope physics, routing round static geometry, size, drawing, and its own network sync. |
 | `ClaimantMind` | MonoBehaviour, server only | **The brain.** Enabled on the server only. Owns the plain classes listed under "The mind". |
 | `ClaimantWounds` | MonoBehaviour | Turns damage into tentacle damage and losses (server). |
@@ -45,7 +45,7 @@ All tuning lives in one asset, `Data/Claimants/Claimant.asset` (`ClaimantProfile
 3. **`ClaimantMotor.Update`**: reads its situation from the physics (holding the truck, on the ground, in the air), turns the goal into a target for the body (`TellBody`), and publishes synced state (`NetTick`).
 4. **`LateUpdate`**: `ClaimantMass` resizes itself from biomass and draws its tentacles; `ClaimantMind` lets `Temper` see where everyone is on the truck.
 
-**On every other machine:** `ClaimantMotor` reads the synced state; `ClaimantMass.Net` places the knot from the pose stream (against its own copy of the truck) and applies holds as they arrive; `ClaimantMass.Looks` draws (the mood shows in its colours); `ClaimantBiomass` drags its own copy of a prop (not of a character: that's the server's). Nothing decides anything.
+**On every other machine:** `ClaimantMotor` reads the synced state; `ClaimantMass.Net` places the knot from the pose stream (against its own copy of the truck) and applies holds as they arrive; `ClaimantMass.Looks` draws (the mood shows in its colours); the food it drags moves through its own sync (a ragdoll's pose stream, `PropPoseSync`). Nothing decides anything.
 
 ## The mind (server only)
 
@@ -84,7 +84,7 @@ To read *why* it's doing something, look at the wants: the F3 overlay's claimant
 - **Jobs**: what the mind wants each tentacle for (`ClaimantJobs`, 4 bits each, synced): Hold, Slipped, Grab (a person), Eat (food), Severed (cut off, or never grown).
 - **Growth** (`.Growth`): every frame, every machine works out its size from biomass and scales the knot, tentacle length and thickness, hitboxes and (server) mass. It's built with all 16 tentacles; the ones it hasn't grown are Severed and hidden. A regrown one grows out of the knot over a few seconds.
 - **Hitboxes** (`ClaimantHitbox`): the knot plus three per tentacle, moved along it every frame. `ClaimantWounds` turns hits into tentacle damage; at zero a tentacle is cut off.
-- **Knocked about**: `ServerKnockDown` / `ServerShakeOff` throw it off its holds (explosions, the console's `knockdown`). A stopgap; a proper Down phase like the characters' ragdoll is planned.
+- **Pushed about**: `ServerPush` (`IWorldBody`, see `world-bodies.md`) shoves the knot, for its mass. Explosions, the console's `knockdown` and anything past Clinging > Shake Off Speed tear off its holds (`ServerShakeOff`). A stopgap; a proper Down phase like the characters' ragdoll is planned.
 
 ## Biomass and eating
 
@@ -114,7 +114,7 @@ The server writes everything; the others only read.
 | Each tentacle's hold | `ClaimantMass.Net` | Reliable RPC when it changes; a late joiner asks for them all once |
 | Health | `Health` | Current only; the maximum isn't synced (other machines keep the prefab's) |
 
-Everything else (size, tentacle lengths, looks, food drag) is worked out on each machine from those. Minds, feelings, traits and grudges exist only on the server, which is why the mind rows of the F3 sheet show on the host only.
+Everything else (size, tentacle lengths, looks) is worked out on each machine from those. Minds, feelings, traits and grudges exist only on the server, which is why the mind rows of the F3 sheet show on the host only.
 
 ## Debug tools
 

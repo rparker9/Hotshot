@@ -47,8 +47,9 @@ namespace Hotshot.Combat
         public AnimationCurve falloff = AnimationCurve.Constant(0f, 1f, 1f);
 
         [Header("Impact")]
-        [Tooltip("Shove on physics objects (pickups, vehicles) per pellet or projectile, in N·s. " +
-                 "Speed change = impulse / mass: 4 moves a 2 kg crate 2 m/s, a 450 kg wagon about 1 cm/s.")]
+        [Tooltip("Shove on whatever it hits, per pellet or projectile, in N·s. " +
+                 "Speed change = impulse / mass: 4 moves a 2 kg crate 2 m/s, a 450 kg wagon about 1 cm/s. " +
+                 "Explosions use the Blast speeds below instead.")]
         [Unit("N·s")][Min(0f)] public float impactImpulse = 4f;
 
         [Header("Projectile")]
@@ -60,12 +61,14 @@ namespace Hotshot.Combat
         [Unit("s")][Min(0.1f)] public float lifetime = 5f;
         [Tooltip("> 0 makes impacts explode, with damage falling off linearly to the edge")]
         [Unit("m")][Min(0f)] public float explosionRadius = 0f;
-        [Tooltip("Explosions: how fast characters and creatures are thrown away from the centre (m/s), falling to 0 " +
-                 "at the edge. Knocks characters down as ragdolls and tears claimants loose. 0 = nobody is thrown. " +
-                 "Physics props are shoved by Impact Impulse instead.")]
+        [Tooltip("Explosions: how fast a person (70 kg) is thrown away from the centre (m/s), falling to 0 at the edge. " +
+                 "Everything else gets the same push for its mass: lighter things fly faster, up to Max Blast Speed, the " +
+                 "vehicle barely moves. Knocks characters down and tears claimants loose. 0 = nothing is thrown.")]
         [Unit("m/s")][Min(0f)] public float blastLaunchSpeed = 0f;
-        [Tooltip("Explosions: extra upward speed at the centre (m/s), falling off the same way, so the thrown fly up and out.")]
+        [Tooltip("Explosions: extra upward speed for a person at the centre (m/s), falling off the same way, so the thrown fly up and out.")]
         [Unit("m/s")][Min(0f)] public float blastLift = 4f;
+        [Tooltip("Explosions: the fastest anything is thrown (m/s), however light. Lower = crates fly less far.")]
+        [Unit("m/s")][Min(0f)] public float maxBlastSpeed = 20f;
         public GameObject projectileVisual;
 
         [Header("View: Model")]
@@ -118,6 +121,13 @@ namespace Hotshot.Combat
         public SoundDef fireSound;
         [Tooltip("Played where each bullet or projectile hits a surface.")]
         public SoundDef impactSound;
+
+        /// <summary>Blast speeds are written for something this heavy (kg): a person.</summary>
+        private const float PersonMass = 70f;
+
+        /// <summary>The push (N·s) a blast gives something of this mass. Away: flat, length 1. Scale: 1 at the centre, 0 at the edge.</summary>
+        public Vector3 BlastImpulse(Vector3 away, float scale, float mass) =>
+            Vector3.ClampMagnitude((away * blastLaunchSpeed + Vector3.up * blastLift) * (scale * PersonMass), maxBlastSpeed * mass);
 
         public float DamageAt(float distance) => damage * falloff.Evaluate(Mathf.Clamp01(distance / range));
 

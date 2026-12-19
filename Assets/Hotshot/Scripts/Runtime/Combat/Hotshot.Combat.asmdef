@@ -5,6 +5,7 @@
         "Hotshot.Core",
         "Hotshot.Audio",
         "Hotshot.Interaction",
+        "Hotshot.World",
         "Unity.Netcode.Runtime"
     ],
     "includePlatforms": [],

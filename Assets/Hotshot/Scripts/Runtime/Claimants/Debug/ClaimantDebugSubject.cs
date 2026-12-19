@@ -147,7 +147,7 @@ namespace Hotshot.Claimants
         {
             Vector2 flat = Random.insideUnitCircle.normalized * 3f;
             Vector3 launch = new Vector3(flat.x, 6f, flat.y);
-            _body.ServerKnockDown(launch, _body.transform.position, Vector3.zero);
+            _body.ServerPush(launch, _body.Center, ForceMode.VelocityChange, knockDown: true);
             return TargetResult.Did("knocked down");
         }
 

@@ -10,13 +10,14 @@ The **server** (the host) decides when a character goes down and **simulates** e
 
 | File | What's in it |
 |---|---|
-| `CharacterRagdoll.cs` | Fall and get-up tunables, setup (Awake, spawn, despawn), the per-physics-step and per-frame drivers, `ServerKnockDown`, `ServerThrowIfDown`, `ServerGetUp`, `FollowBody`; for others: `Pelvis`, `ServerDownPelvis`, `PhysicsMass`, `ServerPinDown` |
+| `CharacterRagdoll.cs` | Fall and get-up tunables, setup (Awake, spawn, despawn), the per-physics-step and per-frame drivers, `ServerKnockDown`, `ServerGetUp`, `FollowBody`; for others: `Pelvis`, `ServerDownPelvis`, `PhysicsMass`, `ServerPinDown` |
 | `CharacterRagdoll.Triggers.cs` | What knocks you down (server checks; the owner reports hard landings with `RequestFallRpc`), and their tunables |
 | `CharacterRagdoll.Phases.cs` | `SetPhase` (the only place phases switch), Enter/Exit per phase, `ResetToUp`, the invariant checks |
 | `CharacterRagdoll.Skeleton.cs` | Building the physics skeleton, switching it on (with launch, tumble, flail) and off, copying it to the visible bones |
 | `CharacterRagdoll.Safety.cs` | Ground queries, room to stand, last safe place, out of the world (all on the server) |
 | `CharacterRagdoll.Net.cs` | The synced phase (`RagdollState`, server-written), `RemoteReconcile` on clients, `IsDownSynced`, the owner's root teleport |
 | `CharacterRagdoll.Pose.cs` | The pose stream: packing, the server sending once per tick, buffering and playback on clients |
+| `CharacterRagdoll.Body.cs` | Being pushed by shots, blasts and fields (`IWorldBody`, see `world-bodies.md`) |
 | `CharacterRagdoll.Debug.cs` | What the F3 overlay shows (`DebugPhase`, `DebugRows`), each machine's role, and `ServerDebugKnockDown` (the console's `knockdown`, the overlay's button) |
 | `CharacterFood.cs` | Makes a character edible (NPC_Dummy): connects claimants' eating to the ragdoll (see below) |
 | `Characters/Debug/CharacterDebugSubject.cs` | The character's F3 sheet and console target |
@@ -50,11 +51,12 @@ Rules:
 | Thrown from a deck | The truck they ride loses `Throw Speed Drop` within `Throw Window` | The speed it had + `Throw Lift` | At their feet, backwards (they pitch forward) |
 | Hard landing | Landing faster than `Fall Speed`. Only the owner's controller knows: a client owner sends `RequestFallRpc(launch)`; a server-owned character (the host's player, NPCs) queues it to the next step (unsafe inside KCC's update) | Their landing velocity | None |
 | Grabbed by a claimant | `CharacterFood.ServerHeld`: a claimant's tentacles have hold of it | `Pull Over` toward the claimant + lift | At the shins, toward the claimant (legs swept toward it) |
-| Explosion | `CharacterHitReaction.ServerKnockDown`, from `ProjectileSystem`: a blast reaches a hitbox | Away from the blast + lift, less with distance (the weapon's Blast Launch Speed and Blast Lift) | At the blast, along the launch |
+| Explosion | `ServerPush` with `knockDown`, from `ProjectileSystem`: a blast reaches them, however weakly | Away from the blast + lift, less with distance (the weapon's Blast Launch Speed and Blast Lift) | At their nearest point to the blast, along the launch |
+| Pushed hard | `ServerPush`: pushes adding up to `Knock Over Speed` within about half a second | What they add up to | Where the last one landed, along the launch |
 | Thrown by a claimant | `Fight`: it has held someone long enough. Someone seated is pulled out first (`CharacterRiding.ServerPullOut`) | What they were carried at + the throw | 1.1 m up, along the throw |
 | Debug | `ServerDebugKnockDown`: the console's `knockdown`, the overlay's Knock down button | Along the view + lift (`Debug Launch Speed`, `Debug Lift`) | At their feet, along the launch (lands on its back) |
 
-The server uses the real vehicle: `GetPointVelocity` at the capsule's mid-height for hits, `linearVelocity` for deck throws. For client-owned characters it uses the character as it shows them (root position, velocity estimated from root movement, deck from `CharacterMovement.SyncedDeck`); for server-owned ones, the controller's own values. Anything else on the server can call `ServerKnockDown(launch, impactPoint, push)`; it does nothing unless the character is spawned and up. `ServerThrowIfDown(launch)` throws a body that's already down again (explosions use it).
+The server uses the real vehicle: `GetPointVelocity` at the capsule's mid-height for hits, `linearVelocity` for deck throws. For client-owned characters it uses the character as it shows them (root position, velocity estimated from root movement, deck from `CharacterMovement.SyncedDeck`); for server-owned ones, the controller's own values. Anything else on the server can call `ServerKnockDown(launch, impactPoint, push)`; it does nothing unless the character is spawned and up. `ServerPush` also works on a body that's already down.
 
 **Cost of server authority**: a client who lands hard sees their own crumple start about a round trip plus `Pose Delay` late (roughly 150–250 ms). Vehicle hits look right everywhere, because the truck is delayed by the same amount.
 
@@ -144,6 +146,7 @@ What runs: the values on the `Character` prefab, which `Player` and `NPC_Dummy` 
 | Thrown from a deck | Throw Speed Drop / Throw Window / Throw Lift | 2 m/s (script: 6) / 0.3 s / 1.5 m/s |
 | Falls | Fall Speed | 14 m/s (about a 10 m fall) |
 | How the body flies | Tumble Per Speed / Max Tumble / Flail Per Speed / Flail Spin | 0.35 / 12 rad/s / 0.2 / 6 rad/s |
+| Pushes | Knock Over Speed | 4 m/s |
 | Getting up | Min / Max Down Time / Settle Speed / Settle Time / Blend Time | 2 s (script: 1) / 5 s (script: 4) / 0.4 m/s / 0.5 s / 0.3 s |
 | Camera while down | Orbit Distance / Orbit Height | 4 m / 0.6 m |
 | Safety | Kill Height / Stand Search Radius | -100 m / 1.5 m |

@@ -1,0 +1,68 @@
+# World bodies: pushing things
+
+One way to push anything: a crate, the vehicle, a claimant, a character. The mod gun's forms build on it (`mod-gun.md`). Code: `Assets/Hotshot/Scripts/Runtime/World/Bodies` (assembly `Hotshot.World`).
+
+## The contract
+
+`IWorldBody`: `Mass` (kg) and `Center` (world) on every machine, and on the server `ServerPush(push, point, mode, knockDown)`.
+
+The mode is Unity's `ForceMode`:
+
+| Mode | Unit | Mass matters | Use |
+|---|---|---|---|
+| `Impulse` | N·s | Yes | One hit: a shot, a blast |
+| `Force` | N | Yes | Every physics step |
+| `VelocityChange` | m/s | No | One hit that moves everything alike |
+| `Acceleration` | m/s² | No | Every physics step: a gravity field |
+
+`knockDown` means "however weak, they go down": blasts pass it. Props and vehicles ignore it.
+
+Find a body with `WorldBodies.Of(collider)`. The ground and walls give null. Something loose with no body logs an error once, naming the object and the fix.
+
+## Who implements it
+
+| Body | Where | What a push does |
+|---|---|---|
+| Prop | `PropBody`, beside the NetworkObject | One Rigidbody: pushed at the point, so it turns too. Several: shared over all of them (`JointedPush`) |
+| Vehicle | `Vehicle` | Pushed at the point; its tyres resist as usual |
+| Claimant | `ClaimantMass` | The knot takes it and the ropes pull back. A blast, or `Shake Off Speed` (6 m/s) within about half a second, tears off every hold |
+| Character, standing | `CharacterRagdoll.Body.cs` | Weak pushes do nothing. A blast, or `Knock Over Speed` (4 m/s) within about half a second, knocks them down at that speed |
+| Character, down | same | The physics skeleton takes it, shared over its bones |
+| Character, seated or getting up | same | Nothing. The vehicle takes the push |
+
+- **Shared pushes**: every part changes speed alike. A single hit first jerks the part it lands on, up to 2 m/s.
+- **`PushMeter`** adds up recent pushes, fading over about half a second, for bodies that resist.
+- **`BodyLink`** points from a ragdoll's physics skeleton, which isn't under its character, back to the character.
+
+## Blasts
+
+`ProjectileSystem.Explode`. Each body is pushed once and each `Health` hurt once, by whichever part is closest to the centre.
+
+`Blast Launch Speed` and `Blast Lift` are written for a 70 kg person. Everything else gets the same push for its own mass (`WeaponDefinition.BlastImpulse`), up to `Max Blast Speed` (20 m/s). So at the centre of a 10 m/s blast the truck gets about 0.5 m/s, the biggest claimant about 1 m/s, and a crate hits the cap.
+
+## Networking
+
+Pushes run on the server only. Other machines see the result through whatever already syncs that body:
+
+- One Rigidbody: `NetworkTransform` + `NetworkRigidbody`.
+- A jointed prop (`FoodBody`): `PropPoseSync`, about 70 bytes a tick while it moves, nothing at rest.
+- Vehicles, claimants and ragdolls: their own sync.
+
+## Not through here
+
+- A claimant's ropes pulling what they hold (`ClaimantMass.Ropes.cs`) and dragging food in (`ClaimantBiomass`): they push one particular Rigidbody.
+- `Pickup` carrying and throwing: Interaction doesn't use World.
+- Vehicles hitting characters: the ragdoll's own triggers.
+
+## Not built yet
+
+- **World properties** (conductive, flammable, slick, temperature, wet): one server-written, synced component per body, reached through `IWorldBody`. Each property arrives with the first form that uses it. Ground and walls have no body, so patches on them need their own system.
+- **Scent**: its own component with a registry like `Organic.All`, since barbs and decoys smell but aren't food. `ClaimantSenses` reads it, and following a scent that isn't food needs a new urge.
+- **Stun**: for Zero-G Shell and Arc Chainer.
+- **Nudging a standing character** without knocking them down.
+
+## Adding a loose prop
+
+1. `NetworkObject` and `PropBody` on the root.
+2. One Rigidbody: `NetworkTransform` + `NetworkRigidbody`. Several, jointed: `PropPoseSync`.
+3. Register it in `DefaultNetworkPrefabs`.

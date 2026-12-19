@@ -60,13 +60,13 @@ namespace Hotshot.Characters
             _lastSentTick = tick;
 
             _sendBones ??= new uint[_bones.Length];
-            for (int i = 1; i < _bones.Length; i++) _sendBones[i] = PackRotation(_bones[i].localRotation);
+            for (int i = 1; i < _bones.Length; i++) _sendBones[i] = PackedRotation.Pack(_bones[i].localRotation);
             PoseRpc(new PoseSnapshot
             {
                 Time = NetworkManager.LocalTime.Time,
                 Knockdowns = _knockdowns,
                 PelvisPos = pelvis.position,
-                PelvisRot = PackRotation(pelvis.rotation),
+                PelvisRot = PackedRotation.Pack(pelvis.rotation),
                 Bones = _sendBones,
             });
         }
@@ -159,62 +159,14 @@ namespace Hotshot.Characters
         private void ShowPose(in PoseSnapshot from, in PoseSnapshot to, float t)
         {
             for (int i = 1; i < _bones.Length; i++)   // 0 is the pelvis, placed below
-                _bones[i].localRotation = Quaternion.Slerp(UnpackRotation(from.Bones[i]), UnpackRotation(to.Bones[i]), t);
+                _bones[i].localRotation = Quaternion.Slerp(PackedRotation.Unpack(from.Bones[i]), PackedRotation.Unpack(to.Bones[i]), t);
             // Set in the world every frame: the root (and so the bone's parent) moves under it with the network.
             pelvis.SetPositionAndRotation(Vector3.Lerp(from.PelvisPos, to.PelvisPos, t),
-                                          Quaternion.Slerp(UnpackRotation(from.PelvisRot), UnpackRotation(to.PelvisRot), t));
+                                          Quaternion.Slerp(PackedRotation.Unpack(from.PelvisRot), PackedRotation.Unpack(to.PelvisRot), t));
         }
 
         /// <summary>For the readout: snapshots waiting, and how far behind the newest we're showing (s).</summary>
         private (int count, float behind) PoseBuffer() =>
             (_poses.Count, _poses.Count > 0 && _playing ? (float)(_poses[^1].Time - _playTime) : 0f);
-
-        // ============================================================
-        // ROTATIONS IN 4 BYTES ("smallest three")
-        // ============================================================
-        // A unit quaternion's largest component can be rebuilt from the other three, which all lie within
-        // ±1/√2. So: 2 bits for which one was dropped, 10 bits for each of the others. About 0.1° of error.
-
-        private const float QMin = -0.70710678f, QRange = 1.41421356f, QSteps = 1023f;
-
-        private static uint PackRotation(Quaternion q)
-        {
-            q.Normalize();
-            float ax = Mathf.Abs(q.x), ay = Mathf.Abs(q.y), az = Mathf.Abs(q.z), aw = Mathf.Abs(q.w);
-            uint index = 0; float largest = ax, sign = q.x;
-            if (ay > largest) { index = 1; largest = ay; sign = q.y; }
-            if (az > largest) { index = 2; largest = az; sign = q.z; }
-            if (aw > largest) { index = 3; sign = q.w; }
-            if (sign < 0f) { q.x = -q.x; q.y = -q.y; q.z = -q.z; q.w = -q.w; }   // q and -q are the same turn
-
-            float a, b, c;
-            switch (index)
-            {
-                case 0: a = q.y; b = q.z; c = q.w; break;
-                case 1: a = q.x; b = q.z; c = q.w; break;
-                case 2: a = q.x; b = q.y; c = q.w; break;
-                default: a = q.x; b = q.y; c = q.z; break;
-            }
-            return (index << 30) | (Quantize(a) << 20) | (Quantize(b) << 10) | Quantize(c);
-        }
-
-        private static Quaternion UnpackRotation(uint packed)
-        {
-            uint index = packed >> 30;
-            float a = Dequantize((packed >> 20) & 1023u);
-            float b = Dequantize((packed >> 10) & 1023u);
-            float c = Dequantize(packed & 1023u);
-            float d = Mathf.Sqrt(Mathf.Max(0f, 1f - a * a - b * b - c * c));
-            return index switch
-            {
-                0 => new Quaternion(d, a, b, c),
-                1 => new Quaternion(a, d, b, c),
-                2 => new Quaternion(a, b, d, c),
-                _ => new Quaternion(a, b, c, d),
-            };
-        }
-
-        private static uint Quantize(float v) => (uint)Mathf.Clamp(Mathf.RoundToInt((v - QMin) / QRange * QSteps), 0, 1023);
-        private static float Dequantize(uint v) => v / QSteps * QRange + QMin;
     }
 }

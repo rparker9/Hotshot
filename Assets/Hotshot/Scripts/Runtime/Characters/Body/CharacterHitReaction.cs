@@ -10,7 +10,7 @@ namespace Hotshot.Characters
     ///    twists it. After the upper body is posed and before the eyes (CharacterRoot's frame order), so the gun and
     ///    hands follow; your own flinch is gentler (Local Player Scale), since your view rides on your head.
     ///  - Its impact (Hit Fx): blood instead of the weapon's world impact.
-    ///  - Knockdown (server): the ragdoll; already down, thrown again.
+    /// Being pushed and knocked down is the ragdoll's (CharacterRagdoll.Body.cs).
     /// No animation clips: it works on any humanoid rig (bones found through the Animator).
     /// </summary>
     [DisallowMultipleComponent]
@@ -36,7 +36,6 @@ namespace Hotshot.Characters
         [SerializeField, Range(0f, 1f)] private float localPlayerScale = 0.3f;
 
         private CharacterRoot _character;
-        private CharacterRagdoll _ragdoll;
         private Transform[] _spine = new Transform[0];
         private Vector3 _angle, _speed;   // world-space rotation vectors: axis × degrees, axis × degrees/s
 
@@ -45,7 +44,6 @@ namespace Hotshot.Characters
         private void Awake()
         {
             _character = GetComponent<CharacterRoot>();
-            _ragdoll = GetComponent<CharacterRagdoll>();
             if (hitFx == null) Debug.LogWarning($"[CharacterHitReaction] {name}: no Hit Fx, so hits show the weapon's world impact.", this);
 
             Animator animator = GetComponentInChildren<Animator>();
@@ -78,12 +76,6 @@ namespace Hotshot.Characters
             Vector3 bend = Vector3.Cross(Vector3.up, d);
             Vector3 turn = Vector3.Project(Vector3.Cross(point - _spine[0].position, d), Vector3.up) * twist;
             _speed += (bend + turn) * (kick * s);
-        }
-
-        public void ServerKnockDown(Vector3 launch, Vector3 point, Vector3 push)
-        {
-            if (_ragdoll == null) return;   // no ragdoll: it can't go down
-            if (!_ragdoll.ServerThrowIfDown(launch)) _ragdoll.ServerKnockDown(launch, point, push);
         }
 
         // ============================================================

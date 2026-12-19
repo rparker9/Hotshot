@@ -1661,6 +1661,8 @@ GameObject:
   - component: {fileID: 7206691023771068763}
   - component: {fileID: 6388785267467987584}
   - component: {fileID: 3821057107739392532}
+  - component: {fileID: 2245434615204536713}
+  - component: {fileID: 1418697879005168425}
   m_Layer: 7
   m_Name: FoodBody
   m_TagString: Untagged
@@ -1698,7 +1700,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 2443624156
+  GlobalObjectIdHash: 953763044
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -1744,13 +1746,37 @@ MonoBehaviour:
   verb: Grab
   priority: 0
   promptAnchor: {fileID: 0}
-  promptAngle: 10
+  promptRadius: 0.35
   interactRange: 2.5
-  carryFollowSpeed: 20
-  maxCarryAccel: 60
-  maxCarryAngularAccel: 200
-  carryRotation: {x: 0, y: 0, z: 0}
-  alignWhileCarried: 1
+  grabTolerance: 0.75
+  spinDamping: 4
+--- !u!114 &2245434615204536713
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5001055542469590568}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 11d4ef7e8970d724eb105301abf9032d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.World::Hotshot.World.PropBody
+  ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &1418697879005168425
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5001055542469590568}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9a044de1fd69a694189eb096c5812a77, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.World::Hotshot.World.PropPoseSync
+  ShowTopMostFoldoutHeaderGroup: 1
+  followRate: 15
 --- !u!1 &5379695334851699557
 GameObject:
   m_ObjectHideFlags: 0

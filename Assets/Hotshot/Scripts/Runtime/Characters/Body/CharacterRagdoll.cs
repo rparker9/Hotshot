@@ -23,6 +23,7 @@ namespace Hotshot.Characters
     ///   CharacterRagdoll.Safety.cs    ground queries, room to stand, last safe place, out of the world
     ///   CharacterRagdoll.Net.cs       the synced phase (server-written), catching up to it, what the server checks
     ///   CharacterRagdoll.Pose.cs      the pose stream while down, and its playback on other machines
+    ///   CharacterRagdoll.Body.cs      being pushed: shots, blasts, fields (IWorldBody)
     ///   CharacterRagdoll.Debug.cs     the F3 readout line
     ///
     /// While down, the owner moves the character's root along the ground under the body it's shown (the server's
@@ -227,15 +228,6 @@ namespace Hotshot.Characters
             _push = push;
             _knockdowns++;                 // a new knockdown: other machines can tell it from the last one
             SetPhase(Phase.Down);
-        }
-
-        /// <summary>SERVER: already down? Then the whole body is thrown again (velocity added). False if it isn't down.</summary>
-        public bool ServerThrowIfDown(Vector3 launch)
-        {
-            if (!_ready || !IsServer || !IsSpawned || _phase != Phase.Down) return false;
-            foreach (Rigidbody body in _phys) body.linearVelocity += launch;
-            _stillTime = 0f;
-            return true;
         }
 
         /// <summary>

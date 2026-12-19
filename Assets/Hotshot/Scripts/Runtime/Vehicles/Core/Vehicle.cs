@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
 using Hotshot.Core;
+using Hotshot.World;
 
 namespace Hotshot.Vehicles
 {
@@ -21,7 +22,7 @@ namespace Hotshot.Vehicles
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(Rigidbody))]
-    public sealed partial class Vehicle : NetBehaviour
+    public sealed partial class Vehicle : NetBehaviour, IWorldBody
     {
         [Header("Body")]
         [Tooltip("Center of mass relative to the vehicle root in meters. Lower = harder to tip.")]
@@ -63,6 +64,8 @@ namespace Hotshot.Vehicles
 
         // ---- Read-only state ----
         public Rigidbody Body => _rb;
+        public float Mass => _rb.mass;
+        public Vector3 Center => _rb.worldCenterOfMass;
         public IReadOnlyList<VehicleWheel> Wheels => _wheels;
 
         /// <summary>
@@ -219,12 +222,12 @@ namespace Hotshot.Vehicles
         }
 
         /// <summary>
-        /// Push or pull the vehicle at a world point (players, creatures, explosions).
+        /// Push or pull the vehicle at a world point: shots, blasts, fields (IWorldBody). Its tyres resist as usual.
         /// </summary>
-        public void ServerApplyForce(Vector3 force, Vector3 worldPoint)
+        public void ServerPush(Vector3 push, Vector3 point, ForceMode mode, bool knockDown = false)
         {
             if (!RequireServer()) return;
-            _rb.AddForceAtPosition(force, worldPoint);
+            _rb.AddForceAtPosition(WorldBodies.VelocityChange(push, mode, Mass) * Mass, point, ForceMode.Impulse);
         }
 
         /// <summary>
