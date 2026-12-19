@@ -256,7 +256,7 @@ namespace Hotshot.Core
 
         private static void DrawHint()
         {
-            const string Hint = "F3 level · P pin · ` console (frees the cursor to click)";
+            const string Hint = "F3 · Toggle\nP  · Pin\n`  · Console";
             Vector2 size = DebugStyle.Key.CalcSize(new GUIContent(Hint));
             var rect = new Rect(10f, Screen.height - size.y - 18f, size.x + 16f, size.y + 8f);
             DebugStyle.Fill(rect, DebugStyle.CardBack);
