@@ -31,7 +31,8 @@ namespace Hotshot.Vehicles
         [Unit("Rad/s")][SerializeField] private float maxAngularVelocity = 5f;
 
         [Header("Events")]
-        [Tooltip("Collisions at least this fast (m/s) raise Impacted")]
+        [Tooltip("Collisions at least this fast (m/s) raise Impacted: sounds, damage and dents. " +
+                 "Lower = softer knocks count, such as each landing of a roll.")]
         [Unit("m/s")][SerializeField] private float impactSpeedThreshold = 3f;
 
         [Tooltip("Tilt (degrees) that counts as tipped over")]
@@ -156,6 +157,7 @@ namespace Hotshot.Vehicles
                 _netState.Value = _working;
 
             UpdateTelemetry();
+            RememberMotion();
         }
 
         private void LateUpdate()
@@ -169,34 +171,6 @@ namespace Hotshot.Vehicles
             foreach (var module in _modules)
                 module.Present(in state, dt);
         }
-
-        private void OnCollisionEnter(Collision collision)
-        {
-            if (!IsSpawned || !IsServer) return;
-
-            float speed = collision.relativeVelocity.magnitude;
-            if (speed < impactSpeedThreshold) return;
-
-            ContactPoint contact = collision.GetContact(0);
-            var impact = new VehicleImpact
-            {
-                Point = contact.point,
-                Normal = contact.normal,
-                Speed = speed,
-                Impulse = collision.impulse.magnitude,
-                ClosingSpeed = Mathf.Abs(Vector3.Dot(collision.relativeVelocity, contact.normal)),
-                Other = collision.collider,
-                OtherBody = collision.rigidbody
-            };
-
-            RecordImpactForDebug(impact);
-            Impacted?.Invoke(impact);
-            ImpactSeenClientsRpc(impact.Point, impact.Speed);
-        }
-
-        /// <summary>Everyone hears and sees the hit. Unreliable: a lost one is just a missed sound.</summary>
-        [Rpc(SendTo.Everyone, Delivery = RpcDelivery.Unreliable)]
-        private void ImpactSeenClientsRpc(NetPosition point, float speed) => ImpactSeen?.Invoke(point, speed);
 
         // ============================================================
         // SERVER API

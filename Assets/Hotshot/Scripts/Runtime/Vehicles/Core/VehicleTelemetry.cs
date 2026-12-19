@@ -26,7 +26,13 @@ namespace Hotshot.Vehicles
     /// <summary>A collision hard enough to report (see Vehicle.Impacted).</summary>
     public struct VehicleImpact
     {
+        /// <summary>The middle of what touched (world).</summary>
         public Vector3 Point;
+
+        /// <summary>Half the size of what touched, on the root's axes (m): a wall is the whole bumper, a pole almost zero.</summary>
+        public Vector3 HalfSize;
+
+        /// <summary>The surface's normal, pointing into the body.</summary>
         public Vector3 Normal;
 
         /// <summary>Relative speed at the moment of impact (m/s).</summary>
@@ -42,5 +48,23 @@ namespace Hotshot.Vehicles
 
         /// <summary>The other object's Rigidbody, or null for static scenery.</summary>
         public Rigidbody OtherBody;
+    }
+
+    /// <summary>One physics step of touching the scenery (see Vehicle.Scraped).</summary>
+    public struct VehicleScrapeContact
+    {
+        /// <summary>The middle of what touched (world).</summary>
+        public Vector3 Point;
+
+        /// <summary>Half the size of what touched, on the root's axes (m).</summary>
+        public Vector3 HalfSize;
+
+        /// <summary>The surface's normal, pointing into the body.</summary>
+        public Vector3 Normal;
+
+        /// <summary>How fast the body slides along the surface there (world, m/s).</summary>
+        public Vector3 Slide;
+
+        public Collider Other;
     }
 }

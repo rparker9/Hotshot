@@ -9,7 +9,7 @@ namespace Hotshot.Vehicles
     /// Each rebuild starts from the original mesh and applies every dent, so the result depends only on the dent
     /// list: every machine, and a player who joins late, sees the same shape. For each vertex and each dent:
     ///   push = dent.Direction × dent.Depth × falloff × crumple
-    ///   falloff = smoothstep from 1 at the dent's centre to 0 at its radius
+    ///   falloff = 1 across the dent's flat middle (its length and width: what hit), then smoothstep to 0 over its radius
     ///   crumple = noise from the vertex's position, so dents look creased rather than perfectly round
     /// Vertices at the same position (split for flat shading or UVs) always move together, so the mesh never tears.
     ///
@@ -155,7 +155,7 @@ namespace Hotshot.Vehicles
                     for (int d = 0; d < count; d++)
                     {
                         VehicleDent dent = list[d];
-                        float distance = Vector3.Distance(p, dent.Point);
+                        float distance = Mathf.Max(0f, (p - dent.Point - NearestOnLength(p - dent.Point, dent.HalfLength)).magnitude - dent.HalfWidth);
                         if (distance >= dent.Radius) continue;
 
                         float t = 1f - distance / dent.Radius;
@@ -184,6 +184,13 @@ namespace Hotshot.Vehicles
                 else part.Mesh.RecalculateNormals();
                 part.Mesh.RecalculateBounds();
             }
+        }
+
+        /// <summary>The point nearest to offset on the line from -halfLength to +halfLength.</summary>
+        public static Vector3 NearestOnLength(Vector3 offset, Vector3 halfLength)
+        {
+            float square = halfLength.sqrMagnitude;
+            return square < 1e-6f ? Vector3.zero : halfLength * Mathf.Clamp(Vector3.Dot(offset, halfLength) / square, -1f, 1f);
         }
 
         /// <summary>-1..1 noise from a root-local position: the same on every machine.</summary>

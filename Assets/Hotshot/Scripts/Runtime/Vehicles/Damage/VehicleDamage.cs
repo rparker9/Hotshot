@@ -17,10 +17,12 @@ namespace Hotshot.Vehicles
     ///   - Dents: a capped list of dents, turned into a crumpled body on every machine (VehicleDamage.Dents.cs).
     ///   - Holes: a capped list of bullet hits, handed to the shaders (VehicleDamage.Holes.cs): holes on the body,
     ///     cracks on the glass.
+    ///   - Scrapes: a capped list of scratched patches, also for the shaders (VehicleDamage.Scrapes.cs).
     ///
     /// Sources of damage:
-    ///   - Crashes (Vehicle.Impacted): damage and a dent, both from how fast the surfaces met and how heavy the
-    ///     other thing is.
+    ///   - Crashes (Vehicle.Impacted): damage and a dent the size of what hit, both from how fast the surfaces met and
+    ///     how heavy the other thing is.
+    ///   - Sliding along the scenery (Vehicle.Scraped): scratches, no damage.
     ///   - Gunfire: damage through Health, and a hole where it hit (no dent).
     ///   - Anything else (claimants...): ServerHit.
     ///
@@ -57,8 +59,8 @@ namespace Hotshot.Vehicles
         [Tooltip("Anything at least this heavy (kg) hits at full strength. Lighter objects scale down by their mass: " +
                  "a 40 kg crate at 400 counts 10%. Static scenery and kinematic objects (a carried pickup) are infinitely heavy.")]
         [Unit("kg")][SerializeField, Min(0.01f)] private float fullDamageMass = 400f;
-        [Tooltip("Hits closer together than this (s) count as one crash: only the hardest one does damage. " +
-                 "One crash usually touches several colliders.")]
+        [Tooltip("Hits within this long (s) of a crash's first one are part of it: only the hardest one does damage. " +
+                 "One crash usually touches several colliders. Lower = a roll hurts more, as each landing counts.")]
         [Unit("s")][SerializeField, Min(0f)] private float crashWindow = 0.2f;
 
         [Header("Dents")]
@@ -108,6 +110,7 @@ namespace Hotshot.Vehicles
         // Server: the crash being resolved (see crashWindow)
         private float _crashWindowEnd;
         private float _crashDamageDealt;
+        private Vector3 _hitHalfLength;              // root-local: see HitHalfLength
 
         // ============================================================
         // READ (every machine)
@@ -126,6 +129,12 @@ namespace Hotshot.Vehicles
         public event Action HolesChanged;
 
         public Health Health => _health;
+
+        /// <summary>
+        /// SERVER, while Health.Damaged is raised: how far the hit reaches either side of its point (root-local, m), when
+        /// something wide hit. Zero for a bullet.
+        /// </summary>
+        public Vector3 HitHalfLength => _hitHalfLength;
 
         /// <summary>Total health is gone: the engine is dead.</summary>
         public bool IsWrecked => _health != null && _health.IsDead;
@@ -156,6 +165,7 @@ namespace Hotshot.Vehicles
             _zones = new NetworkList<float>();
             _dents = new NetworkList<VehicleDent>();
             _holes = new NetworkList<VehicleHole>();
+            _scrapes = new NetworkList<VehicleScrape>();
             _vehicle = GetComponent<Vehicle>();
             _health = GetComponent<Health>();
 
@@ -169,11 +179,12 @@ namespace Hotshot.Vehicles
             InitHoles();
         }
 
-        /// <summary>Every machine, every frame: show what changed (dents bend the body, holes go to the shaders).</summary>
+        /// <summary>Every machine, every frame: show what changed (dents bend the body, holes and scrapes go to the shaders).</summary>
         private void LateUpdate()
         {
             PresentDents();
             PresentHoles();
+            PresentScrapes();
         }
 
         public override void OnDestroy()
@@ -191,24 +202,30 @@ namespace Hotshot.Vehicles
                 _dents.Clear();
                 _holes.Clear();
                 _nextHoleSerial = 0;
+                ServerClearScrapes();
 
                 _vehicle.Impacted += OnImpacted;
+                _vehicle.Scraped += OnScraped;
                 _health.Damaged += OnDamaged;
             }
 
             _dents.OnListChanged += OnDentsListChanged;
             _holes.OnListChanged += OnHolesListChanged;
+            _scrapes.OnListChanged += OnScrapesListChanged;
             DentsChanged?.Invoke();   // clients: the lists arrived with the spawn
             HolesChanged?.Invoke();
+            _scrapesDirty = true;
         }
 
         public override void OnNetworkDespawn()
         {
             _dents.OnListChanged -= OnDentsListChanged;
             _holes.OnListChanged -= OnHolesListChanged;
+            _scrapes.OnListChanged -= OnScrapesListChanged;
             if (IsServer)
             {
                 _vehicle.Impacted -= OnImpacted;
+                _vehicle.Scraped -= OnScraped;
                 _health.Damaged -= OnDamaged;
             }
         }
@@ -233,7 +250,7 @@ namespace Hotshot.Vehicles
             if (!RequireServer()) return;
 
             if (dentStrength > 0f)
-                ServerAddDent(damage.Point, damage.Direction, Mathf.Clamp01(dentStrength));
+                ServerAddDent(damage.Point, damage.Direction, Mathf.Clamp01(dentStrength), Vector3.zero, sameCrash: false);
 
             if (damage.Amount > 0f)
                 _health.ServerApplyDamage(damage);   // raises Damaged -> OnDamaged -> zone wear
@@ -252,28 +269,32 @@ namespace Hotshot.Vehicles
             // hurts it as much as the van hitting that thing.
             float crashSpeed = impact.ClosingSpeed * MassFactor(impact.OtherBody);
 
-            // One crash = several contacts in a few steps. Only the hardest of them counts, once.
-            if (Time.time > _crashWindowEnd)
+            // One crash = several contacts in a few steps. Only the hardest of them counts, once. The window runs from the
+            // first, so each landing of a long roll is a crash of its own.
+            bool sameCrash = Time.time <= _crashWindowEnd;
+            if (!sameCrash)
+            {
                 _crashDamageDealt = 0f;
-            _crashWindowEnd = Time.time + crashWindow;
+                _crashWindowEnd = Time.time + crashWindow;
+            }
 
             float total = Mathf.Max(0f, crashSpeed - damageStartSpeed) * damagePerSpeed;
             float amount = Mathf.Max(0f, total - _crashDamageDealt);
             _crashDamageDealt = Mathf.Max(_crashDamageDealt, total);
 
-            // Pushed into the body: flip the contact normal if it points out.
-            Vector3 inward = impact.Normal;
-            if (Vector3.Dot(inward, _vehicle.Body.worldCenterOfMass - impact.Point) < 0f) inward = -inward;
-
             float dent = Mathf.InverseLerp(dentStartSpeed, dentFullSpeed, crashSpeed);
 
+            if (dent > 0f) ServerAddDent(impact.Point, impact.Normal, dent, impact.HalfSize, sameCrash);
+
+            SplitSize(impact.HalfSize, out _hitHalfLength, out _);
             ServerHit(new DamageInfo
             {
                 Amount = amount,
                 Point = impact.Point,
-                Direction = inward,
+                Direction = impact.Normal,
                 AttackerClientId = NoAttacker,
-            }, dent);
+            }, 0f);
+            _hitHalfLength = Vector3.zero;
         }
 
         /// <summary>0..1: how hard the other object can hit. Scenery and kinematic bodies count as infinitely heavy.</summary>
@@ -345,8 +366,21 @@ namespace Hotshot.Vehicles
             return side >= 0f ? VehicleZone.Right : VehicleZone.Left;
         }
 
-        private void ServerAddDent(Vector3 worldPoint, Vector3 worldDirection, float strength)
+        /// <summary>A box's half size as a line along its longest side, and half its width across that.</summary>
+        private static void SplitSize(Vector3 halfSize, out Vector3 halfLength, out float halfWidth)
         {
+            int longest = halfSize.x >= halfSize.y ? (halfSize.x >= halfSize.z ? 0 : 2) : (halfSize.y >= halfSize.z ? 1 : 2);
+            halfLength = Vector3.zero;
+            halfLength[longest] = halfSize[longest];
+            halfWidth = Mathf.Max(halfSize[(longest + 1) % 3], halfSize[(longest + 2) % 3]);
+        }
+
+        /// <param name="halfSize">Half the size of what hit, on the root's axes (m). Zero = a point.</param>
+        /// <param name="sameCrash">Another contact of the crash that's already denting it: a dent right there is made at
+        /// least this deep, rather than deepened again.</param>
+        private void ServerAddDent(Vector3 worldPoint, Vector3 worldDirection, float strength, Vector3 halfSize, bool sameCrash)
+        {
+            SplitSize(halfSize, out Vector3 halfLength, out float halfWidth);
             Vector3 point = transform.InverseTransformPoint(worldPoint);
             Vector3 direction = transform.InverseTransformDirection(worldDirection);
             if (direction.sqrMagnitude < 1e-6f) direction = zoneCenter - point;   // documented default: toward the middle
@@ -356,13 +390,16 @@ namespace Hotshot.Vehicles
             var dent = new VehicleDent
             {
                 Point = point,
+                HalfLength = halfLength,
+                HalfWidth = halfWidth,
                 Direction = direction,
                 Radius = Mathf.Lerp(dentRadius.x, dentRadius.y, strength),
                 Depth = strength * maxDentDepth,
             };
             if (dent.Depth <= 0f) return;
 
-            // Deepen a dent that's close enough, or (with the list full) the nearest one.
+            // Deepen a dent that's close enough and about as long (a pole doesn't push in the whole bumper), or (with the
+            // list full) the nearest one.
             int nearest = -1;
             float nearestDistance = float.MaxValue;
             for (int i = 0; i < _dents.Count; i++)
@@ -375,7 +412,9 @@ namespace Hotshot.Vehicles
                 }
             }
 
-            bool closeEnough = nearest >= 0 && nearestDistance <= _dents[nearest].Radius * mergeRadius;
+            bool closeEnough = nearest >= 0
+                && nearestDistance <= _dents[nearest].Radius * (sameCrash ? 1f : mergeRadius)
+                && Mathf.Abs(_dents[nearest].HalfLength.magnitude - halfLength.magnitude) <= dent.Radius;
             if (!closeEnough && _dents.Count < maxDents)
             {
                 _dents.Add(dent);
@@ -386,9 +425,13 @@ namespace Hotshot.Vehicles
             _dents[nearest] = new VehicleDent
             {
                 Point = old.Point,
+                HalfLength = old.HalfLength.sqrMagnitude >= halfLength.sqrMagnitude ? old.HalfLength : halfLength,
+                HalfWidth = Mathf.Max(old.HalfWidth, halfWidth),
                 Direction = (old.Direction * old.Depth + dent.Direction * dent.Depth).normalized,
                 Radius = Mathf.Max(old.Radius, dent.Radius),
-                Depth = Mathf.Min(maxDentDepth, old.Depth + dent.Depth * 0.5f),
+                Depth = sameCrash && closeEnough
+                    ? Mathf.Max(old.Depth, dent.Depth)
+                    : Mathf.Min(maxDentDepth, old.Depth + dent.Depth * 0.5f),
             };
         }
 
@@ -412,6 +455,7 @@ namespace Hotshot.Vehicles
             foreach (VehicleDent dent in _dents)
             {
                 Gizmos.DrawWireSphere(dent.Point, dent.Radius);
+                Gizmos.DrawLine(dent.Point - dent.HalfLength, dent.Point + dent.HalfLength);
                 Gizmos.DrawLine(dent.Point, dent.Point + dent.Direction * dent.Depth * 4f);
             }
         }

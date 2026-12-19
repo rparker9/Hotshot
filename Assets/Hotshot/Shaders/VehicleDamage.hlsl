@@ -1,15 +1,16 @@
 // Assets/Hotshot/Shaders/VehicleDamage.hlsl
 //
 // Vehicle damage looks, for Shader Graph Custom Function nodes (Type: File).
-//   VehicleBodyDamage  - chipped paint around dents + bullet holes          (VehicleBody graph)
+//   VehicleBodyDamage  - chipped paint around dents, scrapes, bullet holes  (VehicleBody graph)
 //   VehicleGlassDamage - cracks around bullet hits                          (VehicleGlass graph)
 //
 // Where the data comes from:
-//   - Dent amount: UV3.x, written per vertex by VehicleDeformer (0 = untouched, 1 = pushed Max Push).
-//   - Bullet hits: _DamageHoles / _DamageHoleDirs / _DamageHoleCount, set per renderer by VehicleDamageMarks
+//   - Dent amount: UV3.x, written per vertex by VehicleDamage.Dents.cs (0 = untouched, 1 = pushed Max Push).
+//   - Bullet hits: _DamageHoles / _DamageHoleDirs / _DamageHoleCount, set per renderer by VehicleDamage.Holes.cs
 //     through a MaterialPropertyBlock. They are NOT graph properties.
+//   - Scrapes: _DamageScrape..., the same way, by VehicleDamage.Scrapes.cs.
 //
-// Units: the car's meshes are imported at scale 100, so object space isn't metres. VehicleDamageMarks sends hits on
+// Units: the car's meshes are imported at scale 100, so object space isn't metres. VehicleDamage sends hits on
 // the object's axes but in metres, plus _DamageMetresPerUnit; the shader turns PositionOS into metres the same way.
 // So every size in LOOK is in metres.
 //
@@ -29,6 +30,16 @@
 float4 _DamageHoles[VEHICLE_HOLE_SLOTS];      // xyz = hit point (object axes, metres), w = mark size (m)
 float4 _DamageHoleDirs[VEHICLE_HOLE_SLOTS];   // xyz = shot direction (object axes, unit length)
 float  _DamageHoleCount;                      // how many entries are in use
+
+// Must match VehicleDamage.ScrapeSlots in C#.
+#define VEHICLE_SCRAPE_SLOTS 16
+
+float4 _DamageScrapes[VEHICLE_SCRAPE_SLOTS];        // xyz = middle (object axes, metres), w = radius (m)
+float4 _DamageScrapeLengths[VEHICLE_SCRAPE_SLOTS];  // xyz = middle to either end (metres), w = amount 0..1
+float4 _DamageScrapeNormals[VEHICLE_SCRAPE_SLOTS];  // xyz = into the body (unit length)
+float4 _DamageScrapeSlides[VEHICLE_SCRAPE_SLOTS];   // xyz = which way it slid (unit length)
+float  _DamageScrapeCount;                          // how many entries are in use
+
 float  _DamageMetresPerUnit;                  // object-space units -> metres (0 = not set yet: treat as 1)
 
 // ============================================================
@@ -43,6 +54,14 @@ static const float3 RIM_COLOR       = float3(0.12, 0.11, 0.10);
 static const float3 BARE_COLOR      = float3(0.1, 0.1, 0.1); // bare metal
 static const float  BARE_METALLIC   = 0.8;
 static const float  BARE_SMOOTHNESS = 0.45;
+
+// Scrapes (body)
+static const float  SCRAPE_FINE     = 45.0;                     // scratches per metre, across the slide: higher = thinner
+static const float  SCRAPE_LONG     = 1.5;                      // breaks per metre, along the slide: higher = shorter scratches
+static const float  SCRAPE_COVER    = 0.65;                     // how much paint a full scrape takes off
+static const float  SCRAPE_OUTSIDE  = 0.15;                     // m the paint may sit outside where it touched
+static const float  SCRAPE_INSIDE   = 0.15;                     // m it may sit inside...
+static const float  SCRAPE_DENTED   = 0.5;                      // ...and this much more where it's dented in
 
 // Bullet holes (body)
 static const float  HOLE_REACH      = 0.25;                     // m along the shot either side of the hit point
@@ -108,8 +127,39 @@ bool DF_NearShot(float3 p, int i, out float3 perp, out float3 dir)
 // BODY
 // ============================================================
 
-/// Paint: the paint colour (Base Map). Damage: UV3.x. PositionOS: Position node, Object space.
+/// 1 where a scrape took the paint off, else 0. Long thin scratches along the slide, on the side that touched.
+float DF_Scratched(float3 p, float damage)
+{
+    float scratched = 0.0;
+    int count = (int)clamp(_DamageScrapeCount, 0.0, (float)VEHICLE_SCRAPE_SLOTS);
+    [loop]
+    for (int i = 0; i < count; i++)
+    {
+        float3 normal = _DamageScrapeNormals[i].xyz;
+        float3 v = p - _DamageScrapes[i].xyz;
+        float depth = dot(v, normal);
+        if (depth < -SCRAPE_OUTSIDE || depth > SCRAPE_INSIDE + damage * SCRAPE_DENTED) continue;
+
+        // Distance from the patch's middle line, measured on the surface.
+        float3 halfLength = _DamageScrapeLengths[i].xyz;
+        float3 side = v - halfLength * clamp(dot(v, halfLength) / max(dot(halfLength, halfLength), 1e-6), -1.0, 1.0);
+        side -= dot(side, normal) * normal;
+        float r = length(side) / max(_DamageScrapes[i].w, 1e-4);
+        if (r >= 1.0) continue;
+
+        float amount = _DamageScrapeLengths[i].w * (1.0 - smoothstep(0.5, 1.0, r));
+        float3 slide = _DamageScrapeSlides[i].xyz;
+        float along = dot(p, slide);
+        float n = DF_Noise((p - along * slide) * SCRAPE_FINE + slide * (along * SCRAPE_LONG) + i * 5.17);
+        scratched = max(scratched, step(1.0 - amount * SCRAPE_COVER, n));
+    }
+    return scratched;
+}
+
+/// Paint: the paint texture (Base Map). Damage: UV3.x. PositionOS: Position node, Object space.
+/// PaintColor, PaintMetallic, PaintSmoothness: the undamaged paint (material properties).
 void VehicleBodyDamage_float(float3 Paint, float Damage, float3 PositionOS,
+                             float4 PaintColor, float PaintMetallic, float PaintSmoothness,
                              out float3 Color, out float Metallic, out float Smoothness)
 {
     float3 p = DF_ToMetres(PositionOS);
@@ -118,7 +168,9 @@ void VehicleBodyDamage_float(float3 Paint, float Damage, float3 PositionOS,
     float n = DF_Noise(p * CHIP_SCALE);
     float edge = 1.0 - Damage * CHIP_AMOUNT;
     float chip = step(edge, n);
-    float rim = saturate(step(edge - RIM_WIDTH, n) - chip);
+    float rimWidth = RIM_WIDTH * saturate(Damage * 10.0);   // none on undamaged paint
+    float rim = saturate(step(edge - rimWidth, n) - chip);
+    chip = max(chip, DF_Scratched(p, Damage));
 
     // Holes: a dark core inside a ring of bare metal.
     float hole = 0.0;
@@ -139,13 +191,13 @@ void VehicleBodyDamage_float(float3 Paint, float Damage, float3 PositionOS,
     }
     chip = max(chip, ring);
 
-    Color = lerp(Paint, RIM_COLOR, rim);
+    Color = lerp(Paint * PaintColor.rgb, RIM_COLOR, rim);
     Color = lerp(Color, BARE_COLOR, chip);
     Color = lerp(Color, HOLE_COLOR, hole);
 
-    float bare = chip * (1.0 - hole);
-    Metallic = bare * BARE_METALLIC;
-    Smoothness = bare * BARE_SMOOTHNESS;
+    float painted = (1.0 - rim) * (1.0 - hole);
+    Metallic = lerp(PaintMetallic * painted, BARE_METALLIC * (1.0 - hole), chip);
+    Smoothness = lerp(PaintSmoothness * painted, BARE_SMOOTHNESS * (1.0 - hole), chip);
 }
 
 // ============================================================

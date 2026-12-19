@@ -3509,14 +3509,6 @@ PrefabInstance:
       propertyPath: m_Intensity
       value: 10
       objectReference: {fileID: 0}
-    - target: {fileID: 8386646784144045731, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
-      propertyPath: levelling
-      value: 0.8
-      objectReference: {fileID: 0}
-    - target: {fileID: 8386646784144045731, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
-      propertyPath: airTurnRate
-      value: 60
-      objectReference: {fileID: 0}
     - target: {fileID: 8621051122680501763, guid: 96f619e0fe3be4a4586a9fecfdc046fa, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0

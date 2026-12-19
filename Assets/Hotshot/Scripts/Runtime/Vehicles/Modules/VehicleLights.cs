@@ -196,6 +196,7 @@ namespace Hotshot.Vehicles
                 if ((_broken & bit) != 0 || _all[i] == null) continue;
 
                 Vector3 offset = root.InverseTransformPoint(_all[i].transform.position) - hit;
+                if (crash) offset -= VehicleDamage.NearestOnLength(offset, _damage.HitHalfLength);   // a wall hits both corners
                 if (crash) offset.y = 0f;   // flat: contact heights are unreliable
                 float distance = offset.magnitude;
                 if (distance >= radius) continue;
