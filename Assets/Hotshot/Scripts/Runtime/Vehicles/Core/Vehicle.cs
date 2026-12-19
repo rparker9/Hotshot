@@ -157,6 +157,7 @@ namespace Hotshot.Vehicles
                 _netState.Value = _working;
 
             UpdateTelemetry();
+            if (Damage != null) Damage.ServerCrumple(dt);
             RememberMotion();
         }
 

@@ -78,12 +78,13 @@ namespace Hotshot.Vehicles
             bool hit = firstTouch
                 ? velocity.magnitude >= impactSpeedThreshold
                 : closing >= impactSpeedThreshold && collision.impulse.magnitude >= RealHitShare * _rb.mass * closing;
+            if (hit && Damage != null && Damage.ServerAbsorbed(closing)) hit = false;   // the nose is already taking this crash
             if (hit)
             {
                 // Nothing closing (a pure graze): everything that touched.
                 float sameHit = closing > 0f ? closing * SameHitShare : float.MinValue;
                 Spread(count, sameHit, float.MaxValue, out Vector3 point, out Vector3 halfSize);
-                var impact = new VehicleImpact
+                ServerRaiseImpact(new VehicleImpact
                 {
                     Point = point,
                     HalfSize = halfSize,
@@ -93,11 +94,7 @@ namespace Hotshot.Vehicles
                     ClosingSpeed = closing,
                     Other = collision.collider,
                     OtherBody = collision.rigidbody
-                };
-
-                RecordImpactForDebug(impact);
-                Impacted?.Invoke(impact);
-                ImpactSeenClientsRpc(impact.Point, impact.Speed);
+                });
             }
 
             if (scenery && Scraped != null && Spread(count, float.MinValue, TouchingDistance, out Vector3 at, out Vector3 size))
@@ -109,6 +106,14 @@ namespace Hotshot.Vehicles
                     Slide = Vector3.ProjectOnPlane(VelocityBefore(at, center), normal),
                     Other = collision.collider,
                 });
+        }
+
+        /// <summary>SERVER: a hit, from a contact or from the crumple zone (VehicleDamage.Crumple.cs).</summary>
+        internal void ServerRaiseImpact(in VehicleImpact impact)
+        {
+            RecordImpactForDebug(impact);
+            Impacted?.Invoke(impact);
+            ImpactSeenClientsRpc(impact.Point, impact.Speed);
         }
 
         /// <summary>How fast a point of the body was moving just before the physics step (world, m/s).</summary>

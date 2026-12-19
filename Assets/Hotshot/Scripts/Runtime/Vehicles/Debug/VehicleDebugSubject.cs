@@ -106,7 +106,7 @@ namespace Hotshot.Vehicles
                           Zone(damage, VehicleZone.Left), Zone(damage, VehicleZone.Right));
             sheet.Row("Engine", $"{damage.EnginePower:0.00} power, {damage.SteerPull:0.00} pull");
             VehicleLights lights = damage.GetComponent<Vehicle>() is Vehicle v ? v.GetModule<VehicleLights>() : null;
-            sheet.Row("Marks", $"{damage.Dents.Count} dents, {damage.Holes.Count} holes, {damage.Scrapes.Count} scrapes" +
+            sheet.Row("Marks", $"{damage.Dents.Count} dents, {damage.Holes.Count} holes, {damage.Scrapes.Count} scrapes, nose {damage.NoseCrush:0.00} m in" +
                                (lights != null ? $", lights {lights.BrokenCount}/{lights.LightCount} out" : ""));
         }
 

@@ -244,7 +244,10 @@ namespace Hotshot.Vehicles
 
             if (visual == null) return;
 
-            visual.position = pos - Vehicle.transform.up * _wheelDrop;
+            // A folded nose shoves the front tyres back. Looks only: the wheel still drives from its mount.
+            Transform root = Vehicle.transform;
+            float shove = Vehicle.Damage != null ? Vehicle.Damage.TyreShove(root.InverseTransformPoint(pos), profile.radius) : 0f;
+            visual.position = pos - root.up * _wheelDrop - root.forward * shove;
             visual.localRotation = Quaternion.Euler(_spinDegrees, 0f, 0f);
         }
 

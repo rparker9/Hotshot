@@ -10,7 +10,7 @@ namespace Hotshot.Vehicles
     /// </summary>
     public struct VehicleDent : INetworkSerializable, IEquatable<VehicleDent>
     {
-        /// <summary>Centre of the dent (root-local, m).</summary>
+        /// <summary>Centre of the dent (root-local, m, on the body before the nose folded).</summary>
         public Vector3 Point;
 
         /// <summary>From the centre to either end (root-local, m): a wall dents the whole bumper. Zero = a round dent.</summary>

@@ -11,7 +11,7 @@ namespace Hotshot.Vehicles
     /// </summary>
     public struct VehicleScrape : INetworkSerializable, IEquatable<VehicleScrape>
     {
-        /// <summary>Middle of the patch (root-local, m).</summary>
+        /// <summary>Middle of the patch (root-local, m, on the body before the nose folded).</summary>
         public Vector3 Point;
 
         /// <summary>From the middle to either end (root-local, m). Zero = a round patch.</summary>

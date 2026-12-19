@@ -17,6 +17,7 @@ namespace Hotshot.Vehicles
     ///   - Dents: a capped list of dents, turned into a crumpled body on every machine (VehicleDamage.Dents.cs).
     ///   - Holes: a capped list of bullet hits, handed to the shaders (VehicleDamage.Holes.cs): holes on the body,
     ///     cracks on the glass.
+    ///   - The crumple zone: how far the nose is folded (VehicleDamage.Crumple.cs). It softens hard head-on crashes.
     ///   - Scrapes: a capped list of scratched patches, also for the shaders (VehicleDamage.Scrapes.cs).
     ///
     /// Sources of damage:
@@ -166,6 +167,7 @@ namespace Hotshot.Vehicles
             _dents = new NetworkList<VehicleDent>();
             _holes = new NetworkList<VehicleHole>();
             _scrapes = new NetworkList<VehicleScrape>();
+            _nose = new NetworkList<float>();
             _vehicle = GetComponent<Vehicle>();
             _health = GetComponent<Health>();
 
@@ -177,6 +179,7 @@ namespace Hotshot.Vehicles
 
             InitDents();
             InitHoles();
+            InitNose();
         }
 
         /// <summary>Every machine, every frame: show what changed (dents bend the body, holes and scrapes go to the shaders).</summary>
@@ -203,6 +206,7 @@ namespace Hotshot.Vehicles
                 _holes.Clear();
                 _nextHoleSerial = 0;
                 ServerClearScrapes();
+                ServerResetNose();
 
                 _vehicle.Impacted += OnImpacted;
                 _vehicle.Scraped += OnScraped;
@@ -212,9 +216,11 @@ namespace Hotshot.Vehicles
             _dents.OnListChanged += OnDentsListChanged;
             _holes.OnListChanged += OnHolesListChanged;
             _scrapes.OnListChanged += OnScrapesListChanged;
+            _nose.OnListChanged += OnNoseListChanged;
             DentsChanged?.Invoke();   // clients: the lists arrived with the spawn
             HolesChanged?.Invoke();
             _scrapesDirty = true;
+            ReadNose();
         }
 
         public override void OnNetworkDespawn()
@@ -222,6 +228,7 @@ namespace Hotshot.Vehicles
             _dents.OnListChanged -= OnDentsListChanged;
             _holes.OnListChanged -= OnHolesListChanged;
             _scrapes.OnListChanged -= OnScrapesListChanged;
+            _nose.OnListChanged -= OnNoseListChanged;
             if (IsServer)
             {
                 _vehicle.Impacted -= OnImpacted;
@@ -278,13 +285,13 @@ namespace Hotshot.Vehicles
                 _crashWindowEnd = Time.time + crashWindow;
             }
 
-            float total = Mathf.Max(0f, crashSpeed - damageStartSpeed) * damagePerSpeed;
+            float total = Mathf.Max(0f, crashSpeed - damageStartSpeed) * damagePerSpeed * NoseDamageScale(impact);
             float amount = Mathf.Max(0f, total - _crashDamageDealt);
             _crashDamageDealt = Mathf.Max(_crashDamageDealt, total);
 
             float dent = Mathf.InverseLerp(dentStartSpeed, dentFullSpeed, crashSpeed);
 
-            if (dent > 0f) ServerAddDent(impact.Point, impact.Normal, dent, impact.HalfSize, sameCrash);
+            if (dent > 0f && !impact.Crumpled) ServerAddDent(impact.Point, impact.Normal, dent, impact.HalfSize, sameCrash);
 
             SplitSize(impact.HalfSize, out _hitHalfLength, out _);
             ServerHit(new DamageInfo
@@ -326,7 +333,7 @@ namespace Hotshot.Vehicles
             float size = holeSize * Mathf.Sqrt(damage.Amount / holeReferenceDamage);
             var hole = new VehicleHole
             {
-                Point = transform.InverseTransformPoint(damage.Point),
+                Point = Unfold(transform.InverseTransformPoint(damage.Point)),
                 Direction = transform.InverseTransformDirection(damage.Direction).normalized,
                 Size = Mathf.Clamp(size, holeSizeLimits.x, holeSizeLimits.y),
                 Serial = _nextHoleSerial++,
@@ -381,7 +388,7 @@ namespace Hotshot.Vehicles
         private void ServerAddDent(Vector3 worldPoint, Vector3 worldDirection, float strength, Vector3 halfSize, bool sameCrash)
         {
             SplitSize(halfSize, out Vector3 halfLength, out float halfWidth);
-            Vector3 point = transform.InverseTransformPoint(worldPoint);
+            Vector3 point = Unfold(transform.InverseTransformPoint(worldPoint));
             Vector3 direction = transform.InverseTransformDirection(worldDirection);
             if (direction.sqrMagnitude < 1e-6f) direction = zoneCenter - point;   // documented default: toward the middle
             if (direction.sqrMagnitude < 1e-6f) return;                           // hit dead centre: no way to push

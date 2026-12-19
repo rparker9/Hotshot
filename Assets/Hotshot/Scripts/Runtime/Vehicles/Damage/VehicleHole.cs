@@ -10,7 +10,7 @@ namespace Hotshot.Vehicles
     /// </summary>
     public struct VehicleHole : INetworkSerializable, IEquatable<VehicleHole>
     {
-        /// <summary>Where the shot hit (root-local, m).</summary>
+        /// <summary>Where the shot hit (root-local, m, on the body before the nose folded).</summary>
         public Vector3 Point;
 
         /// <summary>Which way the shot was travelling (root-local, unit length). Shaders mark along it.</summary>

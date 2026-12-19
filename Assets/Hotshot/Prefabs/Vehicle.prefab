@@ -2323,7 +2323,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Hotshot.Combat::Hotshot.Combat.Health
   ShowTopMostFoldoutHeaderGroup: 1
-  maxHealth: 500
+  maxHealth: 1000
   damagedByPlayers: 1
 --- !u!114 &8915519870896995753
 MonoBehaviour:
@@ -2338,6 +2338,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Hotshot.Vehicles::Hotshot.Vehicles.VehicleDamage
   ShowTopMostFoldoutHeaderGroup: 1
+  noseStart: 0.7
+  crushStartSpeed: 8
+  crushFullSpeed: 30
+  maxCrush: 0.6
+  hoodBuckle: 0.25
+  crushedDamage: 1.5
   bodyMeshes:
   - {fileID: 4376274885175468538}
   - {fileID: 3790912822604111726}

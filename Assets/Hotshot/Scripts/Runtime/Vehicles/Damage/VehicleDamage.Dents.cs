@@ -11,6 +11,7 @@ namespace Hotshot.Vehicles
     ///   push = dent.Direction × dent.Depth × falloff × crumple
     ///   falloff = 1 across the dent's flat middle (its length and width: what hit), then smoothstep to 0 over its radius
     ///   crumple = noise from the vertex's position, so dents look creased rather than perfectly round
+    /// Then the crumple zone folds the nose (VehicleDamage.Crumple.cs).
     /// Vertices at the same position (split for flat shading or UVs) always move together, so the mesh never tears.
     ///
     /// It also writes how far each vertex was pushed (0..1 of Max Push) into the mesh's UV3 channel (x). The body
@@ -163,12 +164,14 @@ namespace Hotshot.Vehicles
                         push += dent.Direction * (dent.Depth * falloff);
                     }
 
-                    if (push != Vector3.zero)
+                    Vector3 fold = FoldOffset(p);
+                    if (push != Vector3.zero || fold != Vector3.zero)
                     {
                         push *= 1f + crumple * Crease(p);
                         if (push.sqrMagnitude > maxPushSqr) push = push.normalized * maxPush;
-                        part.Deformed[v] = part.Original[v] + part.RootToMesh.MultiplyVector(push);
-                        part.Damage[v] = new Vector2(Mathf.Clamp01(push.magnitude * toDamage), 0f);
+                        part.Deformed[v] = part.Original[v] + part.RootToMesh.MultiplyVector(push + fold);
+                        float folded = maxCrush > 0f ? -fold.z / maxCrush * CrushedPaint : 0f;
+                        part.Damage[v] = new Vector2(Mathf.Clamp01(Mathf.Max(push.magnitude * toDamage, folded)), 0f);
                     }
                     else
                     {
@@ -180,7 +183,7 @@ namespace Hotshot.Vehicles
                 part.Mesh.vertices = part.Deformed;
                 part.Mesh.SetUVs(3, part.Damage);
                 // No dents: the model's own normals, exactly as imported. Dented: shading follows the new shape.
-                if (count == 0) part.Mesh.normals = part.OriginalNormals;
+                if (count == 0 && NoseCrush <= 0f) part.Mesh.normals = part.OriginalNormals;
                 else part.Mesh.RecalculateNormals();
                 part.Mesh.RecalculateBounds();
             }

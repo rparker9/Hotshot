@@ -48,6 +48,9 @@ namespace Hotshot.Vehicles
 
         /// <summary>The other object's Rigidbody, or null for static scenery.</summary>
         public Rigidbody OtherBody;
+
+        /// <summary>The crumple zone takes it: the nose folds instead of denting.</summary>
+        public bool Crumpled;
     }
 
     /// <summary>One physics step of touching the scenery (see Vehicle.Scraped).</summary>

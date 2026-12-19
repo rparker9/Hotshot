@@ -75,7 +75,7 @@ namespace Hotshot.Vehicles
             SplitSize(contact.HalfSize, out Vector3 halfLength, out float halfWidth);
             var scrape = new VehicleScrape
             {
-                Point = transform.InverseTransformPoint(contact.Point),
+                Point = Unfold(transform.InverseTransformPoint(contact.Point)),
                 HalfLength = halfLength,
                 Normal = transform.InverseTransformDirection(contact.Normal),
                 Slide = transform.InverseTransformDirection(contact.Slide / speed),
@@ -132,7 +132,7 @@ namespace Hotshot.Vehicles
                 for (int i = 0; i < ScrapeSlots; i++)
                 {
                     VehicleScrape scrape = i < count ? _scrapes[i] : default;
-                    Vector3 p = target.RootToObject.MultiplyPoint3x4(scrape.Point) * target.MetresPerUnit;
+                    Vector3 p = target.RootToObject.MultiplyPoint3x4(Fold(scrape.Point)) * target.MetresPerUnit;
                     Vector3 l = target.RootToObject.MultiplyVector(scrape.HalfLength) * target.MetresPerUnit;
                     Vector3 n = target.RootToObject.MultiplyVector(scrape.Normal).normalized;
                     Vector3 s = target.RootToObject.MultiplyVector(scrape.Slide).normalized;

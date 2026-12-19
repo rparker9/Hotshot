@@ -101,7 +101,7 @@ namespace Hotshot.Vehicles
                     if (i < count)
                     {
                         VehicleHole hole = holes[i];
-                        Vector3 p = target.RootToObject.MultiplyPoint3x4(hole.Point) * target.MetresPerUnit;
+                        Vector3 p = target.RootToObject.MultiplyPoint3x4(Fold(hole.Point)) * target.MetresPerUnit;
                         Vector3 d = target.RootToObject.MultiplyVector(hole.Direction).normalized;
                         _holeData[i] = new Vector4(p.x, p.y, p.z, hole.Size);
                         _holeDirs[i] = new Vector4(d.x, d.y, d.z, 0f);
