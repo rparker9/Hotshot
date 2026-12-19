@@ -2363,6 +2363,8 @@ MonoBehaviour:
   - {fileID: 3270981932641351152}
   - {fileID: 7945091536166865702}
   - {fileID: 8300795911335608159}
+  - {fileID: 6625812020578751211}
+  - {fileID: 2867361236872597373}
   scrapeStartSpeed: 1.5
   scrapeDistance: 6
   scrapeRadius: 0.35

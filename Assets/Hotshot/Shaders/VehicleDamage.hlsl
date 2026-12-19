@@ -2,13 +2,14 @@
 //
 // Vehicle damage looks, for Shader Graph Custom Function nodes (Type: File).
 //   VehicleBodyDamage  - chipped paint around dents, scrapes, bullet holes  (VehicleBody graph)
-//   VehicleGlassDamage - cracks around bullet hits                          (VehicleGlass graph)
+//   VehicleGlassDamage - cracks around bullet hits and from crashes         (VehicleGlass graph)
 //
 // Where the data comes from:
 //   - Dent amount: UV3.x, written per vertex by VehicleDamage.Dents.cs (0 = untouched, 1 = pushed Max Push).
 //   - Bullet hits: _DamageHoles / _DamageHoleDirs / _DamageHoleCount, set per renderer by VehicleDamage.Holes.cs
 //     through a MaterialPropertyBlock. They are NOT graph properties.
 //   - Scrapes: _DamageScrape..., the same way, by VehicleDamage.Scrapes.cs.
+//   - Cracks from crashes: _DamageGlass..., the same way, by VehicleDamage.Glass.cs.
 //
 // Units: the car's meshes are imported at scale 100, so object space isn't metres. VehicleDamage sends hits on
 // the object's axes but in metres, plus _DamageMetresPerUnit; the shader turns PositionOS into metres the same way.
@@ -39,6 +40,9 @@ float4 _DamageScrapeLengths[VEHICLE_SCRAPE_SLOTS];  // xyz = middle to either en
 float4 _DamageScrapeNormals[VEHICLE_SCRAPE_SLOTS];  // xyz = into the body (unit length)
 float4 _DamageScrapeSlides[VEHICLE_SCRAPE_SLOTS];   // xyz = which way it slid (unit length)
 float  _DamageScrapeCount;                          // how many entries are in use
+
+float4 _DamageGlass;                          // cracks 0..1: x = windows ahead of the split, y = behind it
+float4 _DamageGlassSplit;                     // xyz = the vehicle's forward (object axes), w = where the split is (m)
 
 float  _DamageMetresPerUnit;                  // object-space units -> metres (0 = not set yet: treat as 1)
 
@@ -72,11 +76,15 @@ static const float3 HOLE_COLOR      = float3(0.02, 0.02, 0.02);
 // Cracks (glass)
 static const float  CRACK_SCALE      = 4.0;                     // crack radius = mark size x this
 static const float  CRACK_RAYS       = 9.0;
-static const float  CRACK_LINE       = 0.06;                    // ray width, as a share of the gap between rays
+static const float  CRACK_LINE       = 0.10;                    // ray width, as a share of the gap between rays
 static const float  CRACK_RING       = 0.05;                    // ring width, as a share of the gap between rings
 static const float3 CRACK_COLOR      = float3(0.9, 0.92, 0.95);
 static const float  CRACK_ALPHA      = 0.85;
 static const float  CRACK_SMOOTHNESS = 0.1;
+static const float  GLASS_REACH      = 0.6;                     // m along the shot: slanted windows sit well inside the box colliders
+static const float  WEB_SCALE        = 7.0;                     // crash cracks: pieces per metre: higher = smaller pieces
+static const float  WEB_LINE         = 0.07;                    // crack width, as a share of a piece
+static const float  WEB_FROST        = 0.35;                    // how white a fully cracked window turns
 
 // ============================================================
 // NOISE (value noise, 0..1, the same on every machine)
@@ -113,14 +121,14 @@ int DF_HoleCount()
 
 /// Where p sits relative to hit i's path. False if it's too far along the path to be marked.
 /// perp = offset from the path (perpendicular to it).
-bool DF_NearShot(float3 p, int i, out float3 perp, out float3 dir)
+bool DF_NearShot(float3 p, int i, float reach, out float3 perp, out float3 dir)
 {
     float4 hole = _DamageHoles[i];
     dir = _DamageHoleDirs[i].xyz;
     float3 v = p - hole.xyz;
     float t = dot(v, dir);
     perp = v - t * dir;
-    return abs(t) <= HOLE_REACH;
+    return abs(t) <= reach;
 }
 
 // ============================================================
@@ -180,7 +188,7 @@ void VehicleBodyDamage_float(float3 Paint, float Damage, float3 PositionOS,
     for (int i = 0; i < count; i++)
     {
         float3 perp, dir;
-        if (!DF_NearShot(p, i, perp, dir)) continue;
+        if (!DF_NearShot(p, i, HOLE_REACH, perp, dir)) continue;
 
         float radius = max(_DamageHoles[i].w * 0.5, 1e-4);
         float r = length(perp) / radius;                                        // 0 centre, 1 edge of the mark
@@ -204,6 +212,23 @@ void VehicleBodyDamage_float(float3 Paint, float Damage, float3 PositionOS,
 // GLASS
 // ============================================================
 
+/// 0 inside a piece of broken glass, 1 on the crack between two pieces.
+float DF_CrackWeb(float3 x)
+{
+    float3 cell = floor(x);
+    float nearest = 8.0, second = 8.0;
+    [loop]
+    for (uint i = 0; i < 27; i++)
+    {
+        float3 c = cell + float3(i % 3u, (i / 3u) % 3u, i / 9u) - 1.0;
+        float3 middle = c + float3(DF_Hash(c), DF_Hash(c + 31.7), DF_Hash(c + 71.3));
+        float d = distance(x, middle);
+        if (d < nearest) { second = nearest; nearest = d; }
+        else second = min(second, d);
+    }
+    return step(second - nearest, WEB_LINE);
+}
+
 /// BaseColor: the glass colour (alpha = see-through amount). Smoothness: the glass smoothness.
 /// PositionOS: Position node, Object space.
 void VehicleGlassDamage_float(float4 BaseColor, float Smoothness, float3 PositionOS,
@@ -211,12 +236,21 @@ void VehicleGlassDamage_float(float4 BaseColor, float Smoothness, float3 Positio
 {
     float3 p = DF_ToMetres(PositionOS);
     float mask = 0.0;
+
+    // Crashes: a web of cracks that spreads over the window, then frosts it.
+    float crash = dot(p, _DamageGlassSplit.xyz) > _DamageGlassSplit.w ? _DamageGlass.x : _DamageGlass.y;
+    if (crash > 0.0)
+    {
+        float spread = step(DF_Noise(p * 3.0 + 11.0), 0.15 + crash * 0.85);
+        mask = max(DF_CrackWeb(p * WEB_SCALE) * spread, crash * spread * WEB_FROST);
+    }
+
     int count = DF_HoleCount();
     [loop]
     for (int i = 0; i < count; i++)
     {
         float3 perp, dir;
-        if (!DF_NearShot(p, i, perp, dir)) continue;
+        if (!DF_NearShot(p, i, GLASS_REACH, perp, dir)) continue;
 
         float radius = max(_DamageHoles[i].w * CRACK_SCALE, 1e-4);
         float dist = length(perp);

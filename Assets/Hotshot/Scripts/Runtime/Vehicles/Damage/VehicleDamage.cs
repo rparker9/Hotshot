@@ -18,6 +18,7 @@ namespace Hotshot.Vehicles
     ///   - Holes: a capped list of bullet hits, handed to the shaders (VehicleDamage.Holes.cs): holes on the body,
     ///     cracks on the glass.
     ///   - The crumple zone: how far the nose is folded (VehicleDamage.Crumple.cs). It softens hard head-on crashes.
+    ///   - Glass: how cracked each window is from crashes (VehicleDamage.Glass.cs).
     ///   - Scrapes: a capped list of scratched patches, also for the shaders (VehicleDamage.Scrapes.cs).
     ///
     /// Sources of damage:
@@ -168,6 +169,7 @@ namespace Hotshot.Vehicles
             _holes = new NetworkList<VehicleHole>();
             _scrapes = new NetworkList<VehicleScrape>();
             _nose = new NetworkList<float>();
+            _glass = new NetworkList<float>();
             _vehicle = GetComponent<Vehicle>();
             _health = GetComponent<Health>();
 
@@ -188,6 +190,7 @@ namespace Hotshot.Vehicles
             PresentDents();
             PresentHoles();
             PresentScrapes();
+            PresentGlass();
         }
 
         public override void OnDestroy()
@@ -207,6 +210,7 @@ namespace Hotshot.Vehicles
                 _nextHoleSerial = 0;
                 ServerClearScrapes();
                 ServerResetNose();
+                ServerResetGlass();
 
                 _vehicle.Impacted += OnImpacted;
                 _vehicle.Scraped += OnScraped;
@@ -217,9 +221,11 @@ namespace Hotshot.Vehicles
             _holes.OnListChanged += OnHolesListChanged;
             _scrapes.OnListChanged += OnScrapesListChanged;
             _nose.OnListChanged += OnNoseListChanged;
+            _glass.OnListChanged += OnGlassListChanged;
             DentsChanged?.Invoke();   // clients: the lists arrived with the spawn
             HolesChanged?.Invoke();
             _scrapesDirty = true;
+            _glassDirty = true;
             ReadNose();
         }
 
@@ -229,6 +235,7 @@ namespace Hotshot.Vehicles
             _holes.OnListChanged -= OnHolesListChanged;
             _scrapes.OnListChanged -= OnScrapesListChanged;
             _nose.OnListChanged -= OnNoseListChanged;
+            _glass.OnListChanged -= OnGlassListChanged;
             if (IsServer)
             {
                 _vehicle.Impacted -= OnImpacted;
@@ -282,12 +289,15 @@ namespace Hotshot.Vehicles
             if (!sameCrash)
             {
                 _crashDamageDealt = 0f;
+                _crashGlassDealt = 0f;
                 _crashWindowEnd = Time.time + crashWindow;
             }
 
             float total = Mathf.Max(0f, crashSpeed - damageStartSpeed) * damagePerSpeed * NoseDamageScale(impact);
             float amount = Mathf.Max(0f, total - _crashDamageDealt);
             _crashDamageDealt = Mathf.Max(_crashDamageDealt, total);
+
+            ServerCrackGlass(impact.Point, crashSpeed);
 
             float dent = Mathf.InverseLerp(dentStartSpeed, dentFullSpeed, crashSpeed);
 
