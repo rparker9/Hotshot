@@ -13,7 +13,8 @@ namespace Hotshot.Characters
     ///   - thrown from a deck: the truck they're riding loses Throw Speed Drop within Throw Window (a hard crash):
     ///     they keep the speed it had, feet held back;
     ///   - a landing faster than Fall Speed: only the owner's controller knows, so the owner reports it
-    ///     (RequestFallRpc) and the server knocks them down.
+    ///     (RequestLandingRpc) and the server knocks them down. Softer landings that still hurt are reported too.
+    /// Damage from all of these, and from limp impacts and crashes, is in CharacterRagdoll.Impacts.cs.
     /// The server checks against the real vehicle and the character as it shows them, so the hit happens where the
     /// host sees it. Each ends in ServerKnockDown(launch, impact point, push).
     /// </summary>
@@ -44,8 +45,9 @@ namespace Hotshot.Characters
         [Tooltip("Landing faster than this (m/s) knocks you down. 14 m/s is a fall of about 10 m.")]
         [Unit("m/s")][SerializeField, Min(0f)] private float fallSpeed = 14f;
 
-        private bool _pendingFall;         // owner, host only: a hard landing, knocked down on the next physics step
+        private bool _pendingLanding;      // owner, host only: a landing that hurts, handled on the next physics step
         private Vector3 _pendingLaunch;
+        private float _pendingLandingSpeed;
         private int _vehicleMask;          // the Vehicle layer (0 = missing: no vehicle hits, and an error)
 
         // Server: the character's velocity as we see it (the owner's controller isn't running here)
@@ -66,13 +68,18 @@ namespace Hotshot.Characters
         {
             TrackVelocity(dt);
 
-            if (_pendingFall)
+            if (_pendingLanding)
             {
-                _pendingFall = false;
-                ServerKnockDown(_pendingLaunch, transform.position, Vector3.zero);   // feet first, no push
+                _pendingLanding = false;
+                ServerLanded(_pendingLaunch, _pendingLandingSpeed);
+                if (_phase != Phase.Up) return;
+            }
+            if (_player.IsSeated)
+            {
+                ServerCheckSeatedCrash();   // CharacterRagdoll.Impacts.cs
                 return;
             }
-            if (_player.IsSeated) return;
+            _seatWatched = null;
             if (IsOwner && (_player.Movement == null || !_player.Movement.IsActive)) return;
             CheckVehicleHit();
             if (_phase == Phase.Up) CheckThrownFromDeck();
@@ -140,7 +147,9 @@ namespace Hotshot.Characters
 
                 Vector3 launch = vehicleVel * hitCarry + away * hitPushAway + up * (hitLift + speed * hitLiftPerSpeed);
                 // Pushed where the vehicle touches us, the way it's going.
-                ServerKnockDown(launch, Overlaps[i].ClosestPoint(pos + up * capsule.height * 0.5f), vehicleVel);
+                Vector3 point = Overlaps[i].ClosestPoint(pos + up * capsule.height * 0.5f);
+                ServerKnockDown(launch, point, vehicleVel);
+                ServerVehicleHitDamage(speed, point, vehicleVel);   // after: going down from it keeps the launch
                 return;
             }
         }
@@ -177,31 +186,40 @@ namespace Hotshot.Characters
 
         // ---- Hard landings (only the owner's controller knows) ----
 
-        /// <summary>OWNER, from CharacterMovement: we landed falling this fast (m/s).</summary>
+        /// <summary>OWNER, from CharacterMovement: we landed falling this fast (m/s). Reported if it hurts or knocks down.</summary>
         private void OnLanded(float speed)
         {
-            if (_phase != Phase.Up || speed < fallSpeed || _player.IsSeated) return;
+            if (_phase != Phase.Up || _player.IsSeated || speed < Mathf.Min(fallSpeed, impactDamageStart)) return;
             Vector3 launch = _player.Motor.BaseVelocity;
             if (IsServer)
             {
                 // Server-owned (the host's own player, an NPC). This arrives in the middle of the controller's own update: switching it
                 // off there isn't safe, so on the next physics step.
-                _pendingFall = true;
+                _pendingLanding = true;
                 _pendingLaunch = launch;
+                _pendingLandingSpeed = speed;
             }
             else
             {
-                RequestFallRpc(launch);
+                RequestLandingRpc(launch, speed);
             }
         }
 
         /// <summary>SERVER: the owner landed hard.</summary>
         [Rpc(SendTo.Server)]
-        private void RequestFallRpc(Vector3 launch, RpcParams rpcParams = default)
+        private void RequestLandingRpc(Vector3 launch, float speed, RpcParams rpcParams = default)
         {
             if (rpcParams.Receive.SenderClientId != OwnerClientId) return;
-            if (!(launch.sqrMagnitude < 10000f)) return;   // over 100 m/s, or NaN: not a real landing
-            ServerKnockDown(launch, transform.position, Vector3.zero);
+            if (!(launch.sqrMagnitude < 10000f) || !(speed >= 0f && speed < 100f)) return;   // over 100 m/s, or NaN: not a real landing
+            ServerLanded(launch, speed);
+        }
+
+        /// <summary>SERVER: a landing at this speed: knocked down if hard enough (feet first, no push), then the damage.</summary>
+        private void ServerLanded(Vector3 launch, float speed)
+        {
+            if (_phase != Phase.Up || _player.IsSeated) return;
+            if (speed >= fallSpeed) ServerKnockDown(launch, transform.position, Vector3.zero);
+            ServerLandingDamage(speed);   // CharacterRagdoll.Impacts.cs; after the knockdown, so going down keeps the launch
         }
     }
 }

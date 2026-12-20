@@ -120,7 +120,8 @@ Dead ──60 s (NPCs)──▶ despawned
 - **Dead**: the ragdoll's Dead phase. Players respawn after `Respawn Delay` (`ServerRespawn`: a teleport to free ground at the PlayerSpawn); NPC bodies go after `Corpse Time`, or at once if they fall out of the world. A downed player whose body falls out of the world dies.
 - **Regeneration**: alive and unhurt for `Regen Delay` (6 s), health comes back at `Regen Rate` (5/s; 0 turns it off). NPCs too.
 - The HUD shows all of it (`ui.md`): the clocks are synced in `LifeNet` (state, bleed-out end or paused time left, who's reviving and since when, respawn time), written whenever any of it changes.
-- Not yet: claimants eating the downed (players have no `CharacterFood`), damage from falls and crashes.
+- **Impacts hurt**: hard landings, hitting the ground or a wall while knocked down (thrown, dropped by a Zero-G field), vehicle hits, crashes while seated (`CharacterRagdoll.Impacts.cs`, see `ragdoll-system.md`).
+- Not yet: claimants eating the downed (players have no `CharacterFood`).
 - F3: the tag shows DOWNED (seconds left, on the host), REVIVING with progress, DEAD; the sheet's Life row says when healing starts, who is reviving, when they respawn. Console: `kill` (a player goes down; again to finish), `revive`.
 
 ## What a character needs

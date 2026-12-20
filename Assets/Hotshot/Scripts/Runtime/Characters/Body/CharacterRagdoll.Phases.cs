@@ -107,6 +107,7 @@ namespace Hotshot.Characters
                 if (!carryOn) PhysicsOnAt(_launch, _impactPoint, _push);
                 _downTime = _stillTime = 0f;
                 _restSent = false;
+                _limpWatchFresh = true;   // CharacterRagdoll.Impacts.cs: the launch isn't an impact
                 ServerSetDown();
                 if (_player.Interaction != null) _player.Interaction.ServerDrop();   // the load spills
             }

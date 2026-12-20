@@ -11,7 +11,8 @@ The **server** (the host) decides when a character goes down and **simulates** e
 | File | What's in it |
 |---|---|
 | `CharacterRagdoll.cs` | Fall and get-up tunables, setup (Awake, spawn, despawn), the per-physics-step and per-frame drivers, `ServerKnockDown`, `ServerGetUp`, `FollowBody`; for others: `Pelvis`, `ServerDownPelvis`, `PhysicsMass`, `ServerPinDown` |
-| `CharacterRagdoll.Triggers.cs` | What knocks you down (server checks; the owner reports hard landings with `RequestFallRpc`), and their tunables |
+| `CharacterRagdoll.Triggers.cs` | What knocks you down (server checks; the owner reports hard landings with `RequestLandingRpc`), and their tunables |
+| `CharacterRagdoll.Impacts.cs` | Damage from impacts: limp impacts, hard landings, vehicle hits, crashes while seated (see below) |
 | `CharacterRagdoll.Phases.cs` | `SetPhase` (the only place phases switch), Enter/Exit per phase, `ResetToUp`, the invariant checks |
 | `CharacterRagdoll.Skeleton.cs` | Building the physics skeleton, switching it on (with launch, tumble, flail) and off, copying it to the visible bones |
 | `CharacterRagdoll.Safety.cs` | Ground queries, room to stand, last safe place, out of the world (all on the server) |
@@ -54,7 +55,7 @@ Rules:
 |---|---|---|---|
 | Vehicle hit | A vehicle (not the deck they stand on) overlaps their capsule + `Hit Reach`, moving at least `Vehicle Hit Speed` in any direction, and closing on them at half that or more | `Hit Carry` × vehicle velocity + `Hit Push Away` + lift | At the contact point, the vehicle's velocity |
 | Thrown from a deck | The truck they ride loses `Throw Speed Drop` within `Throw Window` | The speed it had + `Throw Lift` | At their feet, backwards (they pitch forward) |
-| Hard landing | Landing faster than `Fall Speed`. Only the owner's controller knows: a client owner sends `RequestFallRpc(launch)`; a server-owned character (the host's player, NPCs) queues it to the next step (unsafe inside KCC's update) | Their landing velocity | None |
+| Hard landing | Landing faster than `Fall Speed`. Only the owner's controller knows: a client owner sends `RequestLandingRpc(launch, speed)` (also for softer landings that only hurt); a server-owned character (the host's player, NPCs) queues it to the next step (unsafe inside KCC's update) | Their landing velocity | None |
 | Grabbed by a claimant | `CharacterFood.ServerHeld`: a claimant's tentacles have hold of it | `Pull Over` toward the claimant + lift | At the shins, toward the claimant (legs swept toward it) |
 | Explosion | `ServerPush` with `knockDown`, from `ProjectileSystem`: a blast reaches them, however weakly | Away from the blast + lift, less with distance (the weapon's Blast Launch Speed and Blast Lift) | At their nearest point to the blast, along the launch |
 | Pushed hard | `ServerPush`: pushes adding up to `Knock Over Speed` within about half a second | What they add up to | Where the last one landed, along the launch |
@@ -64,6 +65,17 @@ Rules:
 The server uses the real vehicle: `GetPointVelocity` at the capsule's mid-height for hits, `linearVelocity` for deck throws. For client-owned characters it uses the character as it shows them (root position, velocity estimated from root movement, deck from `CharacterMovement.SyncedDeck`); for server-owned ones, the controller's own values. Anything else on the server can call `ServerKnockDown(launch, impactPoint, push)`; it does nothing unless the character is spawned and up. `ServerPush` also works on a body that's already down.
 
 **Cost of server authority**: a client who lands hard sees their own crumple start about a round trip plus `Pose Delay` late (roughly 150–250 ms). Vehicle hits look right everywhere, because the truck is delayed by the same amount.
+
+## Impact damage (server, `CharacterRagdoll.Impacts.cs`)
+
+| Impact | When | Damage |
+|---|---|---|
+| Limp impact | Knocked down (not downed or dead), the body's mass-weighted speed drops by more than `Impact Damage Start` (9 m/s) within `Impact Window` (0.15 s): it hit something rather than sliding. Covers the Zero-G drop, claimant and deck throws, the landing after a truck hit | 8 per m/s above the start |
+| Hard landing | Standing, the owner's landing speed is above `Impact Damage Start` (knocked down too from `Fall Speed`) | 8 per m/s above the start: 10 m about 40, 20 m about 85 |
+| Vehicle hit | The knockdown trigger above, from the vehicle's speed where it touched, above `Vehicle Damage Start` (6 m/s) | 3 per m/s: 50 km/h about 25, 90 km/h about 55, the landing on top |
+| Seated crash | The vehicle they sit in loses more than `Crash Damage Start` (10 m/s) within `Impact Window` | 2 per m/s: a 30 m/s head-on about 40. Downed by it: pulled out as usual |
+
+A loss of speed counts once: only the hardest part within the window does damage (`ImpactWatch`); the first step limp only sets the watch, so the launch isn't an impact. A knockdown happens before its damage, so going down from it keeps the launch. No attacker (`VehicleDamage.NoAttacker`). Downed and dead characters take none. Not counted: a vehicle hitting a body that's already limp (it speeds up, it doesn't stop).
 
 **How the body flies** (`PhysicsOnAt`): every bone gets the launch, plus a **tumble** (spin about the horizontal axis across the push, as if pushed at the impact point; sign by whether the impact is below the centre of mass) and **flail** (a small random velocity and spin per limb). Without these a limp body in free fall keeps the pose it was hit in. `maxAngularVelocity` is raised to 30 so Unity's 7 rad/s default doesn't cap it.
 
@@ -150,6 +162,8 @@ What runs: the values on the `Character` prefab, which `Player` and `NPC_Dummy` 
 | Vehicle hit | Vehicle Hit Speed / Hit Carry / Hit Push Away / Hit Lift / Hit Lift Per Speed / Hit Reach | 6 m/s / 0.9 / 3 m/s / 2 m/s / 0.15 / 0.3 m |
 | Thrown from a deck | Throw Speed Drop / Throw Window / Throw Lift | 2 m/s (script: 6) / 0.3 s / 1.5 m/s |
 | Falls | Fall Speed | 14 m/s (about a 10 m fall) |
+| Impact damage | Impact Damage Start / Per Speed / Impact Window | 9 m/s / 8 / 0.15 s |
+| Impact damage | Vehicle Damage Start / Per Speed; Crash Damage Start / Per Speed | 6 m/s / 3; 10 m/s / 2 |
 | How the body flies | Tumble Per Speed / Max Tumble / Flail Per Speed / Flail Spin | 0.35 / 12 rad/s / 0.2 / 6 rad/s |
 | Pushes | Knock Over Speed | 4 m/s |
 | Getting up | Min / Max Down Time / Settle Speed / Settle Time / Blend Time | 2 s (script: 1) / 5 s (script: 4) / 0.4 m/s / 0.5 s / 0.3 s |
@@ -161,7 +175,7 @@ What runs: the values on the `Character` prefab, which `Player` and `NPC_Dummy` 
 
 ## Debugging
 
-- **F3** (debug overlay, the character's sheet): phase and time in it, synced phase and knockdown counter (red if they disagree), missed knockdowns, this machine's role (server simulates; owner plays back and moves the root; client plays back), root-to-pelvis gap (red over 1.5 m), buffered poses and playback lag on clients, invariant error count. Button: Knock down.
+- **F3** (debug overlay, the character's sheet): phase and time in it, synced phase and knockdown counter (red if they disagree), missed knockdowns, this machine's role (server simulates; owner plays back and moves the root; client plays back), root-to-pelvis gap (red over 1.5 m), buffered poses and playback lag on clients, invariant error count, and (host) the last impact that hurt: its kind, speed lost and damage. Button: Knock down.
 - **Console** (` to open): `knockdown @s` (or `@l`, `@e[type=npc]`). Runs on the host; from a client it's sent there, so it exercises the real path, delay included. Seated or already-down characters are skipped.
 - **Errors to look for**: `[CharacterRagdoll] ... expected <rule>` (invariant), `refused to go from X to Y` (bad switch), `isn't supported` (authoring), `fell out of the world`. A warning to look for: `no room to stand up`. Log lines name the machine's role.
 - **Warnings that are normal**: `SERVER refused <request> ... knocked down` right at a knockdown (requests in flight).

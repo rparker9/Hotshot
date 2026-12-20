@@ -211,6 +211,8 @@ namespace Hotshot.Characters
                             break;
                         }
                         if (OutOfWorld()) break;  // CharacterRagdoll.Safety.cs
+                        ServerCheckLimpImpact();  // CharacterRagdoll.Impacts.cs
+                        if (_phase != Phase.Down || _keptDown) break;   // it downed or killed them
                         _downTime += dt;
                         _stillTime = PhysPelvis.linearVelocity.magnitude < settleSpeed ? _stillTime + dt : 0f;
                         StayDownWhileStunned();   // CharacterRagdoll.Body.cs
