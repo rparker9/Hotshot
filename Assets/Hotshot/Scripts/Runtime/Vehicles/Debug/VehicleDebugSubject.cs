@@ -29,6 +29,10 @@ namespace Hotshot.Vehicles
         public bool DebugAlive => _vehicle != null && _vehicle.IsSpawned;
         public Vector3 DebugAnchor => _vehicle.transform.position + Vector3.up * 2.6f;
 
+        /// <summary>This machine's player has a seat in it.</summary>
+        public bool DebugIsViewer =>
+            _vehicle.TryGetComponent(out VehicleSeating seating) && seating.IsAboard(_vehicle.NetworkManager.LocalClientId);
+
         // ============================================================
         // TAG
         // ============================================================

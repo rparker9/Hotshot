@@ -45,6 +45,9 @@ namespace Hotshot.Vehicles
         public bool IsFree(int seat) =>
             seat >= 0 && seat < seats.Length && seat < Occupants.Count && Occupants[seat] == Empty;
 
+        /// <summary>This client has a seat in it. Works on every machine (Occupants is synced).</summary>
+        public bool IsAboard(ulong clientId) => Occupants.Contains(clientId);
+
         // ============================================================
         // LIFECYCLE
         // ============================================================

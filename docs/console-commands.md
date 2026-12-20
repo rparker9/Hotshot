@@ -46,7 +46,7 @@ Commands that act on things take a **target**: a selector that picks zero or mor
 | --- | --- | --- |
 | `@s` | **You**: the player who ran the command | 1 |
 | `@p` | **The nearest other player** to you | 0 or 1 |
-| `@l` | **What you’re looking at**: the thing nearest the middle of the screen, within 80 m (never yourself; works with the overlay off, and ignores the kinds it hides, so it can differ from the overlay’s panel) | 0 or 1 |
+| `@l` | **What you’re looking at**: the thing your crosshair is on, or if it’s on nothing, the one whose tag is nearest the middle of the screen, within 80 m (never yourself; seated, the crosshair looks past your own vehicle; works with the overlay off, and ignores the kinds it hides, so it can differ from the overlay’s panel) | 0 or 1 |
 | `@e` | **Everything** | any |
 | `@e[type=…]` | **Everything of one type** | any |
 

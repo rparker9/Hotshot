@@ -41,6 +41,9 @@ namespace Hotshot.Characters
                 ? _ragdoll.Pelvis.position + Vector3.up * 0.9f
                 : _root.transform.position + Vector3.up * 2.2f;
 
+        public bool DebugIsPart(Transform part) => _ragdoll != null && _ragdoll.IsPhysicsBone(part);
+        public bool DebugIsViewer => _root.IsLocal;
+
         private string Who => _root.IsLocal ? "you" : !_root.IsPlayerControlled ? "NPC" : $"client {_root.OwnerClientId}";
 
         // ============================================================

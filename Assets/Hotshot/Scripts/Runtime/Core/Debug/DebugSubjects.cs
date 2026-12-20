@@ -23,6 +23,11 @@ namespace Hotshot.Core
         bool DebugAlive { get; }
         /// <summary>Where its tag sits (world), just above it.</summary>
         Vector3 DebugAnchor { get; }
+        /// <summary>This is part of it, though it isn't under its owner (a ragdoll's physics bones). What's under its owner
+        /// counts anyway.</summary>
+        bool DebugIsPart(Transform part) => false;
+        /// <summary>This machine's player is it, or sits in it: the crosshair looks past it.</summary>
+        bool DebugIsViewer => false;
 
         /// <summary>One short line, in a colour that says its state: Feed DRAGGING ×1.0.</summary>
         void DebugTag(DebugTag tag);
@@ -59,14 +64,56 @@ namespace Hotshot.Core
 
         /// <summary>How far (m) away a subject can be looked at (the overlay's tags and panel, the console's @l).</summary>
         public const float LookRange = 80f;
-        /// <summary>How far from the middle of the screen still counts as looking at it: a share of the screen's height.</summary>
+        /// <summary>With the crosshair on nothing, how far from the middle of the screen still counts as looking at it: a share
+        /// of the screen's height.</summary>
         public const float LookCone = 0.25f;
 
+        private static RaycastHit[] _hits = new RaycastHit[32];
+
         /// <summary>
-        /// What this camera is looking at: the subject within LookRange whose anchor is nearest the middle of the
-        /// screen (inside LookCone), among those Include accepts. Null if none. The overlay's panel and the console's @l.
+        /// What this camera is looking at, among those Include accepts: the subject the crosshair is on; if it's on none,
+        /// the one whose anchor is nearest the middle of the screen (inside LookCone). Within LookRange; null if none. The
+        /// overlay's panel and the console's @l.
         /// </summary>
-        public static IDebugSubject LookedAt(Camera cam, Func<IDebugSubject, bool> include)
+        public static IDebugSubject LookedAt(Camera cam, Func<IDebugSubject, bool> include) =>
+            UnderCrosshair(cam, include) ?? NearestMiddle(cam, include);
+
+        /// <summary>
+        /// The subject whose collider the crosshair is on, or null. It looks past the viewer (your body, the vehicle you sit
+        /// in) and what Include refuses, but not through the world.
+        /// </summary>
+        private static IDebugSubject UnderCrosshair(Camera cam, Func<IDebugSubject, bool> include)
+        {
+            Transform eye = cam.transform;
+            int count;
+            while ((count = Physics.RaycastNonAlloc(eye.position, eye.forward, _hits, LookRange, ~0, QueryTriggerInteraction.Ignore)) == _hits.Length)
+                _hits = new RaycastHit[_hits.Length * 2];   // full: there may be more
+
+            IDebugSubject nearest = null;
+            float best = float.MaxValue;
+            for (int i = 0; i < count; i++)
+            {
+                if (_hits[i].distance >= best) continue;
+                IDebugSubject subject = Of(_hits[i].collider.transform);
+                if (subject != null && (subject.DebugIsViewer || (include != null && !include(subject)))) continue;
+                best = _hits[i].distance;
+                nearest = subject;   // null: the world is in front
+            }
+            return nearest;
+        }
+
+        /// <summary>The subject this is part of: the closest owner above it (a passenger before their truck), or null.</summary>
+        private static IDebugSubject Of(Transform part)
+        {
+            for (Transform t = part; t != null; t = t.parent)
+                foreach (Entry e in _entries)
+                    if (e.Owner is Component owner && owner != null && owner.transform == t && e.Subject.DebugAlive) return e.Subject;
+            foreach (IDebugSubject subject in Live)
+                if (subject.DebugIsPart(part)) return subject;
+            return null;
+        }
+
+        private static IDebugSubject NearestMiddle(Camera cam, Func<IDebugSubject, bool> include)
         {
             Vector3 eye = cam.transform.position;
             Vector2 middle = new(Screen.width * 0.5f, Screen.height * 0.5f);

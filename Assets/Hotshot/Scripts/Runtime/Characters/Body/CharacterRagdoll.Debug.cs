@@ -27,6 +27,9 @@ namespace Hotshot.Characters
             ServerKnockDown(launch, transform.position, Vector3.ProjectOnPlane(launch, Vector3.up));
         }
 
+        /// <summary>For the debug overlay and @l: part of the physics skeleton, which isn't under the character.</summary>
+        internal bool IsPhysicsBone(Transform part) => _physRoot != null && part.IsChildOf(_physRoot);
+
         /// <summary>This machine's part in this character's ragdoll, for logs and the readout.</summary>
         private string Role => IsServer ? (_player.IsLocal ? "host, own player: simulates"
                                            : IsOwner ? "server, its NPC: simulates" : "server: simulates")
