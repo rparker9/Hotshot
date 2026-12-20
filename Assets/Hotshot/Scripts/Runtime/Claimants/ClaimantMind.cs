@@ -111,6 +111,11 @@ namespace Hotshot.Claimants
                 Die();
                 return;
             }
+            if (Body.IsStunned)
+            {
+                Stunned();
+                return;
+            }
             float dt = Time.deltaTime;
 
             // What has happened.
@@ -205,6 +210,20 @@ namespace Hotshot.Claimants
             // That didn't work: whatever it was after has to win it over again.
             Current?.End();
             Current = null;
+        }
+
+        /// <summary>
+        /// Stunned: it drops what it was doing and feels, wants and does nothing until it wears off (its body is limp:
+        /// ClaimantMass). Then it chooses afresh.
+        /// </summary>
+        private void Stunned()
+        {
+            _wasHolding = false;
+            if (Current == null) return;
+            Current.End();
+            Current = null;
+            Tentacles.DropWork();
+            Motor.ServerSetMood(new ClaimantMood(MoodKind, feelings.Hunger, feelings.Fear));   // calm: nothing on its mind
         }
 
         /// <summary>It drops everything, and there's nothing left to decide.</summary>

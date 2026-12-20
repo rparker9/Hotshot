@@ -4,7 +4,7 @@ One way to push anything: a crate, the vehicle, a claimant, a character. The mod
 
 ## The contract
 
-`IWorldBody`: `Mass` (kg) and `Center` (world) on every machine, and on the server `ServerPush(push, point, mode, knockDown)`.
+`IWorldBody`: `Mass` (kg) and `Center` (world) on every machine, and on the server `ServerPush(push, point, mode, knockDown)` and `ServerStun(seconds)`.
 
 The mode is Unity's `ForceMode`:
 
@@ -34,6 +34,22 @@ Find a body with `WorldBodies.Of(collider)`. The ground and walls give null. Som
 - **`PushMeter`** adds up recent pushes, fading over about half a second, for bodies that resist.
 - **`BodyLink`** points from a ragdoll's physics skeleton, which isn't under its character, back to the character.
 
+## Stun
+
+`ServerStun(seconds)` takes away a body's control of itself; it can still be pushed. Stuns don't add up: the one that ends last counts (`StunTimer`). A one-off (an arc) calls it once; a field keeps renewing a short one on whatever is inside.
+
+| Body | While stunned |
+|---|---|
+| Prop | Nothing: it has no control to lose |
+| Vehicle | Ignores the driver and rolls on: no gas, brake, steering, jump, boost, park or air control, and it doesn't right itself in the air. A jump being charged is lost. Parked or driverless, its brake stays on. Headlights still work |
+| Claimant | Lets go of everything and its tentacles hang limp (synced, so every machine draws it); its mind stands still, then chooses afresh |
+| Character, standing | Goes limp on the next physics step, at the speed they had |
+| Character, down | Stays down. `Max Down Time` waits, so afterwards they get up once they lie still, not in mid-air (at most Max minus Min Down Time later) |
+| Character, getting up | Goes down again once they're up |
+| Character, seated | Nothing. Stun the vehicle |
+
+The stun is only the loss of control. Floating, sparks and twitching belong to whatever caused it. Test it with the console's `stun`.
+
 ## Blasts
 
 `ProjectileSystem.Explode`. Each body is pushed once and each `Health` hurt once, by whichever part is closest to the centre.
@@ -58,7 +74,6 @@ Pushes run on the server only. Other machines see the result through whatever al
 
 - **World properties** (conductive, flammable, slick, temperature, wet): one server-written, synced component per body, reached through `IWorldBody`. Each property arrives with the first form that uses it. Ground and walls have no body, so patches on them need their own system.
 - **Scent**: its own component with a registry like `Organic.All`, since barbs and decoys smell but aren't food. `ClaimantSenses` reads it, and following a scent that isn't food needs a new urge.
-- **Stun**: for Zero-G Shell and Arc Chainer.
 - **Nudging a standing character** without knocking them down.
 
 ## Adding a loose prop

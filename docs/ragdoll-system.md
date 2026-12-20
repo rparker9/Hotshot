@@ -40,6 +40,7 @@ Up ──knockdown──▶ Down ──settled──▶ GettingUp ──blend do
 Rules:
 - Every switch goes through `SetPhase`: Exit (old) then Enter (new). Everything a phase toggles is in those, never elsewhere. Disallowed switches are refused with an error.
 - `ResetToUp` is the one exception: on despawn, straight to Up with no rules or sync.
+- **Stunned** (`ServerStun(seconds)`, see `world-bodies.md`): standing, they go limp at the speed they had; down, they don't get up and `Max Down Time` waits.
 - **Pinned down**: while something holds the character (`ServerPinDown(seconds)`, from `CharacterFood` when a claimant has it), Down doesn't move on to GettingUp.
 - **Invariants** (every frame): Animator on/off per phase, physics skeleton on only on the server while down, every physics bone simulated with its collider on, not seated while down, the owner's motor off while down and on while getting up, the owner's root within 1.5 m of the pelvis while down. Each broken rule logs one error per phase.
 

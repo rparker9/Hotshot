@@ -8,7 +8,7 @@ namespace Hotshot.Core
 {
     /// <summary>
     /// The console's own commands: spawn (the kinds come from their systems), the actions on targets (remove, kill,
-    /// knockdown, tp, flip, give: each target does its part, IConsoleTarget), timescale, binds, help and clear.
+    /// knockdown, stun, tp, flip, give: each target does its part, IConsoleTarget), timescale, binds, help and clear.
     /// Documented for players in the "Hotshot console commands" doc; keep the two in step.
     /// </summary>
     public static class ConsoleBuiltins
@@ -47,6 +47,21 @@ namespace Hotshot.Core
             AddAction("knockdown", "Knocks them off their feet", "Characters ragdoll; claimants are thrown off what they " +
                       "hold. Seated characters and anything already down are skipped.",
                       new[] { "knockdown @s", "knockdown @l", "knockdown @e[type=npc]" }, t => t.KnockDown());
+            ConsoleCommands.Add(new ConsoleCommand
+            {
+                Name = "stun", OnHost = true, Summary = "Takes away their control for a while",
+                Args = new[] { ConsoleArg.Targets(), ConsoleArg.Number("seconds", optional: true) },
+                Details = "0.1 to 60 seconds; 3 if left out. Characters go limp, claimants let go of everything, vehicles " +
+                          "ignore the driver. A longer stun replaces a shorter one. Seated characters are skipped.",
+                Examples = new[] { "stun @s", "stun @l 5", "stun @e[type=vehicle] 3", "stun @e 10" },
+                Run = call =>
+                {
+                    List<IConsoleTarget> targets = call.Targets();
+                    float seconds = call.OptionalNumber("seconds", 0.1f, 60f, 3f);
+                    call.End();
+                    Act(call, targets, t => t.Stun(seconds), $" for {ConsoleCall.Show(seconds)} s");
+                },
+            });
             AddAction("flip", "Rights vehicles", "Upright, lifted 1.5 m, facing the way they faced, stopped.",
                       new[] { "flip @l", "flip @e[type=vehicle]" }, t => t.Flip());
 

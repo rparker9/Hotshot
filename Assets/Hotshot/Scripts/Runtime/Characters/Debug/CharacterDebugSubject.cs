@@ -160,6 +160,14 @@ namespace Hotshot.Characters
             return TargetResult.Did("knocked down");
         }
 
+        public TargetResult Stun(float seconds)
+        {
+            if (_ragdoll == null) return TargetResult.Skip("no CharacterRagdoll");
+            if (_root.IsSeated) return TargetResult.Skip("seated; stun the vehicle");
+            _ragdoll.ServerStun(seconds);
+            return TargetResult.Did("stunned");
+        }
+
         public TargetResult Teleport(Vector3 to)
         {
             if (_ragdoll != null && _ragdoll.IsDown) return TargetResult.Skip("knocked down");

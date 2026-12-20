@@ -194,14 +194,16 @@ namespace Hotshot.Characters
                     case Phase.Up:
                         RememberSafePlace();      // CharacterRagdoll.Safety.cs
                         ServerCheckTriggers(dt);  // CharacterRagdoll.Triggers.cs
+                        if (_phase == Phase.Up) GoLimpIfStunned();   // CharacterRagdoll.Body.cs
                         break;
 
                     case Phase.Down:
                         if (OutOfWorld()) break;  // CharacterRagdoll.Safety.cs
                         _downTime += dt;
                         _stillTime = PhysPelvis.linearVelocity.magnitude < settleSpeed ? _stillTime + dt : 0f;
+                        StayDownWhileStunned();   // CharacterRagdoll.Body.cs
                         if (_downTime >= minDownTime && (_stillTime >= settleTime || _downTime >= maxDownTime)
-                            && Time.time >= _pinnedUntil)
+                            && Time.time >= _pinnedUntil && !_stun.IsOn)
                             ServerGetUp();
                         break;
                 }

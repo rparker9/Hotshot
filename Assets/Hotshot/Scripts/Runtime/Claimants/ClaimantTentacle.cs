@@ -169,7 +169,7 @@ namespace Hotshot.Claimants
         /// <param name="root">Where it grows from (world).</param>
         /// <param name="tip">Where its tip has to be, or null if it's free.</param>
         /// <param name="knotVelocity">How fast the knot is moving (world).</param>
-        /// <param name="limp">Dead: it hangs and lies on the ground (groundMask), no ripple, no floating out.</param>
+        /// <param name="limp">Dead or stunned: it hangs and lies on the ground (groundMask), no ripple, no floating out.</param>
         public void Draw(Vector3 root, Vector3? tip, Vector3 knotVelocity, float dt, bool limp = false, int groundMask = 0)
         {
             if (!_placed)

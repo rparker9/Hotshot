@@ -321,6 +321,21 @@ namespace Hotshot.Claimants
             else _rb.AddForce(speed, ForceMode.VelocityChange);
         }
 
+        private StunTimer _stun;
+
+        /// <summary>
+        /// Stunned: every tentacle hangs limp, holding and pulling nothing, and its mind stands still (ClaimantMind). Every
+        /// machine.
+        /// </summary>
+        public bool IsStunned => IsServer ? _stun.IsOn && !_dead : _netStunned.Value;
+
+        /// <summary>SERVER: stunned for this long: it lets go of everything on the next physics step (Think).</summary>
+        public void ServerStun(float seconds)
+        {
+            if (!_built || !RequireServer() || _dead) return;
+            _stun.Stun(seconds);
+        }
+
         private void FixedUpdate()
         {
             // SERVER: the server simulates it; the others play it back (ClaimantMass.Net.cs)
@@ -330,9 +345,10 @@ namespace Hotshot.Claimants
             float dt = Time.fixedDeltaTime;
             FindWay();
             Think(dt);
-            if (!_dead) 
+            if (!_dead && !IsStunned) 
                 Pull(dt);
             SendHolds();
+            if (_netStunned.Value != IsStunned) _netStunned.Value = IsStunned;
         }
 
         /// <summary>Where a tentacle grows from on the knot (world, physics position).</summary>

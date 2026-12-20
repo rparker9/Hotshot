@@ -188,6 +188,8 @@ namespace Hotshot.Vehicles
             if (!RequireServer()) return;
             if (!IsDriver(clientId)) return;
 
+            if (_vehicle.IsStunned) return;   // it ignores the driver
+
             var brakes = _vehicle.GetModule<VehicleHandling>();
             if (brakes == null)
             {

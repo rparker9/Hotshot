@@ -106,6 +106,7 @@ namespace Hotshot.Vehicles
         private VehicleControls _lastControls = VehicleControls.Parked;
         private VehicleNetState _working;
         private bool _tipped;
+        private StunTimer _stun;
 
         // ============================================================
         // LIFECYCLE
@@ -144,7 +145,9 @@ namespace Hotshot.Vehicles
             if (!IsSpawned || !IsServer) return;
 
             float dt = Time.fixedDeltaTime;
-            _lastControls = _controlSource != null ? _controlSource.GetControls() : VehicleControls.Parked;
+            _lastControls = _controlSource == null ? VehicleControls.Parked
+                          : IsStunned ? default   // no gas, no brake, wheels straight: it rolls on
+                          : _controlSource.GetControls();
 
             foreach (var module in _modules)
                 module.Simulate(in _lastControls, ref _working, dt);
@@ -204,6 +207,19 @@ namespace Hotshot.Vehicles
             if (!RequireServer()) return;
             _rb.AddForceAtPosition(WorldBodies.VelocityChange(push, mode, Mass) * Mass, point, ForceMode.Impulse);
         }
+
+        /// <summary>
+        /// SERVER: it ignores whoever is driving for this long and rolls on: no gas, brake, steering, jump, boost or air
+        /// control, and it doesn't right itself in the air. Parked, or with nobody driving, its brake stays on.
+        /// </summary>
+        public void ServerStun(float seconds)
+        {
+            if (!RequireServer()) return;
+            _stun.Stun(seconds);
+        }
+
+        /// <summary>SERVER: stunned right now. Always false elsewhere.</summary>
+        public bool IsStunned => _stun.IsOn;
 
         /// <summary>
         /// First module of a type, e.g. GetModule&lt;VehicleHandling&gt;(). Null if absent.

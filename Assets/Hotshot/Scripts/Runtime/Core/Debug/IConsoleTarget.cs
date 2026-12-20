@@ -25,6 +25,8 @@ namespace Hotshot.Core
         TargetResult Remove();
         TargetResult Kill();
         TargetResult KnockDown();
+        /// <summary>No control of itself for this long (s).</summary>
+        TargetResult Stun(float seconds);
         /// <summary>To this spot (its feet or body there), upright, stopped.</summary>
         TargetResult Teleport(Vector3 to);
         TargetResult Flip();

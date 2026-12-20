@@ -122,6 +122,8 @@ namespace Hotshot.Claimants
             // Dead bodies roll along the way they were going, and can be picked up; live ones can't (the Pickup only lists itself while enabled).
             bool dead = _dead || (_motor != null && _motor.Situation == ClaimantSituation.Dead);
 
+            bool limp = dead || IsStunned;   // its tentacles hang; only a dead one rolls and can be picked up
+
             // The Pickup is enabled only when the body is dead, so the player can pick it up.
             if (_pickup != null && _pickup.enabled != dead) 
                 _pickup.enabled = dead;
@@ -174,7 +176,7 @@ namespace Hotshot.Claimants
 
                 Vector3 root = RootOf(tentacle, knot);
                 Vector3? tip = null;
-                if (dead) { }   // limp: everything free
+                if (limp) { }   // everything free
                 else if (job == JobKind.Hold)
                     tip = tentacle.Now switch
                     {
@@ -184,8 +186,8 @@ namespace Hotshot.Claimants
                     };
                 else if (_motor != null && _motor.WorkTarget(i, root, out Vector3 work))
                     tip = tentacle.WorkToward(root, work, dt);   // the person it's after
-                if (dead || job == JobKind.Hold || tip == null) tentacle.StopWork();
-                tentacle.Draw(root, tip, velocity, dt, dead, dead ? GroundMask : 0);
+                if (limp || job == JobKind.Hold || tip == null) tentacle.StopWork();
+                tentacle.Draw(root, tip, velocity, dt, limp, limp ? GroundMask : 0);
                 SpanParts(i, tentacle);
             }
 

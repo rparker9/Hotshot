@@ -45,6 +45,11 @@ namespace Hotshot.Claimants
             Arrived = goalDistance <= Arriving;
             Grounded = Physics.Raycast(knot, Vector3.down, Radius + 0.3f, GroundMask, QueryTriggerInteraction.Ignore);
             if (_dead) return;
+            if (IsStunned)
+            {
+                HangLimp();
+                return;
+            }
 
             // Tentacles land; count what's holding. Tentacles given other work (or slipped) let go of what they held.
             Holding = HoldingVehicle = Moving = 0;
@@ -76,6 +81,19 @@ namespace Hotshot.Claimants
             LetGoOfWhatsNoUse(knot, velocity, goalWay, helps, goalDistance);
             Climb(knot, goal, goalWay, goalDistance, dt);
             Reach(knot, velocity, goalWay, goalDistance, now);
+        }
+
+        /// <summary>Stunned: nothing holds, reaches or works, and it isn't stuck, it's out.</summary>
+        private void HangLimp()
+        {
+            Holding = HoldingVehicle = Moving = 0;
+            Stuck = 0f;
+            _hadGoal = false;   // its goal has moved on by the time it wakes: not a burst of speed (TrackGoal)
+            for (int i = 0; i < _tentacles.Length; i++)
+            {
+                _touching[i] = false;
+                if (_tentacles[i].Now != ClaimantTentacle.State.Free) _tentacles[i].LetGo(0f);
+            }
         }
 
         private void LetGoOfWhatsNoUse(Vector3 knot, Vector3 velocity, Vector3 goalWay, Vector3 helps, float goalDistance)

@@ -41,5 +41,8 @@ namespace Hotshot.World
             if (!RequireServer()) return;
             JointedPush.Push(_bodies, push, point, mode);
         }
+
+        /// <summary>Nothing: a prop has no control to lose.</summary>
+        public void ServerStun(float seconds) { }
     }
 }

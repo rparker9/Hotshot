@@ -23,5 +23,12 @@ namespace Hotshot.World
         /// <param name="knockDown">However weak the push: a character goes down, a claimant loses its holds (a blast).
         /// Without it they only do when pushed hard enough (PushMeter). Props and vehicles ignore it.</param>
         void ServerPush(Vector3 push, Vector3 point, ForceMode mode, bool knockDown = false);
+
+        /// <summary>
+        /// SERVER: it loses control of itself for this long (StunTimer: a longer stun replaces a shorter one, they don't
+        /// add up). It can still be pushed. A character goes limp, a claimant lets go of everything, a vehicle ignores its
+        /// driver; a prop has no control to lose.
+        /// </summary>
+        void ServerStun(float seconds);
     }
 }

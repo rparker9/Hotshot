@@ -44,7 +44,7 @@ namespace Hotshot.Characters
             if (_phase == Phase.Down)
             {
                 colour = DebugStyle.Warn;
-                return $"DOWN {time:0.0}s";
+                return $"DOWN {time:0.0}s" + (_stun.IsOn ? $" STUNNED {_stun.Left:0.0}s" : "");   // stun: host only
             }
             colour = DebugStyle.Vehicle;
             return $"GETTING UP {_blend:0.00}";
@@ -68,6 +68,7 @@ namespace Hotshot.Characters
                       agrees ? (Color?)null : DebugStyle.Bad);
             if (_missedKnockdowns > 0) sheet.Row("Missed", $"{_missedKnockdowns} knockdowns", DebugStyle.Warn);
             sheet.Row("Here", Role);
+            if (IsServer && _stun.IsOn) sheet.Row("Stunned", $"{_stun.Left:0.0}s left", DebugStyle.Warn);
 
             float gap = RootGap();
             sheet.Row("Root gap", $"{gap:0.00} m{(PhysicsOn ? ", simulating" : "")}", gap > MaxRootGap ? DebugStyle.Bad : (Color?)null);

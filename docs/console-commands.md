@@ -74,6 +74,7 @@ Examples: `knockdown @l`, `remove @e[type=claimant]`, `tp @p @s`, `give @e[type=
 | `remove` | `remove <targets>` | Despawns them |
 | `kill` | `kill <targets>` | Kills them |
 | `knockdown` | `knockdown <targets>` | Knocks them off their feet |
+| `stun` | `stun <targets> [seconds]` | Takes away their control for a while |
 | `tp` | `tp <targets> <x y z \| target>` | Moves them |
 | `flip` | `flip <targets>` | Rights vehicles |
 | `give` | `give <targets> <ammo \| forms>` | Refills ammo, or unlocks every gun form |
@@ -139,6 +140,18 @@ Knocks characters into a ragdoll and throws claimants off what they hold. Seated
 knockdown @s
 knockdown @l
 knockdown @e[type=npc]
+```
+
+### stun
+
+`stun <targets> [seconds]`
+
+Takes away their control for 0.1 to 60 seconds (3 if left out). Characters go limp, claimants let go of everything, and vehicles ignore the driver and roll on. A longer stun replaces a shorter one. Seated characters are skipped (stun the vehicle instead), and so are dead claimants. Host only.
+
+```
+stun @s
+stun @l 5
+stun @e[type=vehicle] 3
 ```
 
 ### tp

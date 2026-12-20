@@ -92,7 +92,8 @@ namespace Hotshot.Vehicles
                 IsStuck = t.IsStuck,
                 WheelsGrounded = t.WheelsGrounded,
 
-                ControlSource = Fs64(_controlSource != null ? _controlSource.GetType().Name : "none (parked)"),
+                ControlSource = Fs64((_controlSource != null ? _controlSource.GetType().Name : "none (parked)")
+                                     + (IsStunned ? $", STUNNED {_stun.Left:0.0}s" : "")),
                 Controls = _lastControls,
                 State = _working,
 

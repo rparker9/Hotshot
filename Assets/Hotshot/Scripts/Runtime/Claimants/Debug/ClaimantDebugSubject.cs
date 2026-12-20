@@ -50,6 +50,11 @@ namespace Hotshot.Claimants
                 tag.Set($"DEAD  ×{_body.Scale:0.0}", DebugStyle.Neutral);
                 return;
             }
+            if (_body.IsStunned)
+            {
+                tag.Set($"STUNNED  ×{_body.Scale:0.0}", DebugStyle.Warn);
+                return;
+            }
             if (!HasMind)
             {
                 tag.Set($"{_motor.Situation}  ×{_body.Scale:0.0}", DebugStyle.Neutral);
@@ -149,6 +154,13 @@ namespace Hotshot.Claimants
             Vector3 launch = new Vector3(flat.x, 6f, flat.y);
             _body.ServerPush(launch, _body.Center, ForceMode.VelocityChange, knockDown: true);
             return TargetResult.Did("knocked down");
+        }
+
+        public TargetResult Stun(float seconds)
+        {
+            if (Dead) return TargetResult.Skip("dead");
+            _body.ServerStun(seconds);
+            return TargetResult.Did("stunned");
         }
 
         // ============================================================

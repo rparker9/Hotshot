@@ -84,6 +84,7 @@ To read *why* it's doing something, look at the wants: the F3 overlay's claimant
 - **Jobs**: what the mind wants each tentacle for (`ClaimantJobs`, 4 bits each, synced): Hold, Slipped, Grab (a person), Eat (food), Severed (cut off, or never grown).
 - **Growth** (`.Growth`): every frame, every machine works out its size from biomass and scales the knot, tentacle length and thickness, hitboxes and (server) mass. It's built with all 16 tentacles; the ones it hasn't grown are Severed and hidden. A regrown one grows out of the knot over a few seconds.
 - **Hitboxes** (`ClaimantHitbox`): the knot plus three per tentacle, moved along it every frame. `ClaimantWounds` turns hits into tentacle damage; at zero a tentacle is cut off.
+- **Stunned**: `ServerStun` (`IWorldBody`) lets go of every hold, hangs every tentacle limp and stops the mind (`ClaimantMind.Stunned`) until it wears off. Synced as one bool, for the looks.
 - **Pushed about**: `ServerPush` (`IWorldBody`, see `world-bodies.md`) shoves the knot, for its mass. Explosions, the console's `knockdown` and anything past Clinging > Shake Off Speed tear off its holds (`ServerShakeOff`). A stopgap; a proper Down phase like the characters' ragdoll is planned.
 
 ## Biomass and eating
@@ -119,7 +120,7 @@ Everything else (size, tentacle lengths, looks) is worked out on each machine fr
 ## Debug tools
 
 - **F3 overlay** (`Debug/ClaimantDebugSubject`): a tag over each claimant (urge, state, size), its sheet (body, mood, fear against its flee line, every urge's want, its target; mind rows host only), lines to what it's after and its route ahead, and buttons: Kill, Knock down, Feed +20, Starve.
-- **Console** (` to open; `console-commands.md`): `spawn claimant [x y z] [biomass]` (hunts the nearest vehicle; there must be one), `spawn food`, `kill`, `knockdown`, `remove @e[type=claimant]`, `tp`. Spawn kinds are registered in `Debug/ClaimantConsole`.
+- **Console** (` to open; `console-commands.md`): `spawn claimant [x y z] [biomass]` (hunts the nearest vehicle; there must be one), `spawn food`, `kill`, `knockdown`, `stun`, `remove @e[type=claimant]`, `tp`. Spawn kinds are registered in `Debug/ClaimantConsole`.
 
 ## How to add things
 

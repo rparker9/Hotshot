@@ -39,7 +39,7 @@ namespace Hotshot.Vehicles
         {
             _airTime = GroundedWheels() > 0 ? 0f : _airTime + dt;
             state.Airborne = IsAirborne;   // the driver's machine stops reversing camera steer (CharacterRiding)
-            if (!IsAirborne) return;
+            if (!IsAirborne || Vehicle.IsStunned) return;   // stunned: it tumbles on, with nothing righting it
 
             Rigidbody body = Vehicle.Body;
             Transform frame = Vehicle.transform;

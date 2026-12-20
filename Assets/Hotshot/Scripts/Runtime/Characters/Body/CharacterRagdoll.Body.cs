@@ -11,6 +11,7 @@ namespace Hotshot.Characters
     ///  - Down: the physics skeleton takes it.
     ///  - Seated: nothing. The vehicle takes the push.
     ///  - Getting up: nothing, like every other knockdown.
+    /// Stunned: limp, with the speed they had, until it wears off. Seated: nothing, the vehicle is what's stunned.
     /// </summary>
     public sealed partial class CharacterRagdoll : IWorldBody
     {
@@ -20,6 +21,7 @@ namespace Hotshot.Characters
         [Unit("m/s")][SerializeField, Min(0.1f)] private float knockOverSpeed = 4f;
 
         private PushMeter _pushed;
+        private StunTimer _stun;
 
         public float Mass => PhysicsMass;
 
@@ -45,6 +47,37 @@ namespace Hotshot.Characters
                     ServerKnockDown(launch, point, launch);
                     break;
             }
+        }
+
+        /// <summary>
+        /// SERVER: limp for this long. Standing, they go down on the next physics step (GoLimpIfStunned); getting up, once
+        /// they're up; already down, they stay down.
+        /// </summary>
+        public void ServerStun(float seconds)
+        {
+            if (!_ready || !RequireServer() || _player.IsSeated) return;
+            _stun.Stun(seconds);
+        }
+
+        /// <summary>SERVER, every physics step while up: stunned, they drop where they are, carrying on at the speed they had.</summary>
+        private void GoLimpIfStunned()
+        {
+            if (!_stun.IsOn || _player.IsSeated) return;
+            Vector3 velocity = _rootVelocity;   // a client's character: how its root moves, the deck it's on included
+            Rigidbody deck = IsOwner ? StandingOn : null;
+            if (deck != null) velocity += deck.GetPointVelocity(FeetPosition);   // ours: the controller leaves the deck out
+            ServerKnockDown(velocity, Center, Vector3.zero);
+        }
+
+        /// <summary>
+        /// SERVER, every physics step while down: stunned, they don't settle, and Max Down Time waits. When it wears off
+        /// they get up once they lie still, not in the middle of a fall.
+        /// </summary>
+        private void StayDownWhileStunned()
+        {
+            if (!_stun.IsOn) return;
+            _stillTime = 0f;
+            _downTime = Mathf.Min(_downTime, minDownTime);
         }
     }
 }

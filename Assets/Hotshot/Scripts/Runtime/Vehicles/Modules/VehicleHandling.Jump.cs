@@ -37,7 +37,7 @@ namespace Hotshot.Vehicles
             }
             else if (_jumpWasHeld)   // just let go
             {
-                if (grounded) Launch(_charge);
+                if (grounded && !Vehicle.IsStunned) Launch(_charge);   // stunned: nobody let go, the charge is lost
                 _charge = 0f;
             }
             _jumpWasHeld = controls.Jump;

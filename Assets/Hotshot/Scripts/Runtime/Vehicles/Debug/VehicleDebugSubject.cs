@@ -42,6 +42,7 @@ namespace Hotshot.Vehicles
             MeasureSpeed();
             VehicleDamage damage = _vehicle.Damage;
             if (damage != null && damage.IsWrecked) tag.Set($"WRECKED  {_speed:0} m/s", DebugStyle.Bad);
+            else if (_vehicle.IsStunned) tag.Set($"STUNNED  {_speed:0} m/s", DebugStyle.Warn);   // host only
             else if (Vector3.Angle(_vehicle.transform.up, Vector3.up) > TippedAngle) tag.Set($"TIPPED  {_speed:0} m/s", DebugStyle.Warn);
             else tag.Set($"{_speed:0} m/s", DebugStyle.Vehicle);
         }
@@ -214,6 +215,12 @@ namespace Hotshot.Vehicles
         }
 
         public TargetResult KnockDown() => TargetResult.Skip("vehicles can't be knocked down");
+
+        public TargetResult Stun(float seconds)
+        {
+            _vehicle.ServerStun(seconds);
+            return TargetResult.Did("stunned");
+        }
 
         /// <summary>Upright, lifted 1.5 m above the spot, facing the way it faced, stopped; clients snap there.</summary>
         public TargetResult Teleport(Vector3 to)

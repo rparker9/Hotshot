@@ -163,6 +163,7 @@ namespace Hotshot.Characters
             if (_phase == Phase.Down && _player.IsLocal && _player.View != null) _player.View.ClearThirdPerson(cut: true);
             _phase = Phase.Up;
             _getUpTeleported = false;
+            _stun.Clear();
             _poses.Clear();
         }
 
