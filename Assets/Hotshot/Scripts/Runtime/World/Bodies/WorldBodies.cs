@@ -47,6 +47,22 @@ namespace Hotshot.World
             return mass;
         }
 
+        /// <summary>The middle of all of them (world), by mass.</summary>
+        public static Vector3 CenterOf(IReadOnlyList<Rigidbody> bodies)
+        {
+            Vector3 sum = Vector3.zero;
+            for (int i = 0; i < bodies.Count; i++) sum += bodies[i].worldCenterOfMass * bodies[i].mass;
+            return sum / Mathf.Max(MassOf(bodies), 1e-3f);
+        }
+
+        /// <summary>How fast they move as one (m/s), by mass.</summary>
+        public static Vector3 VelocityOf(IReadOnlyList<Rigidbody> bodies)
+        {
+            Vector3 sum = Vector3.zero;
+            for (int i = 0; i < bodies.Count; i++) sum += bodies[i].linearVelocity * bodies[i].mass;
+            return sum / Mathf.Max(MassOf(bodies), 1e-3f);
+        }
+
         // With domain reload off, statics survive between plays.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics() => Reported.Clear();

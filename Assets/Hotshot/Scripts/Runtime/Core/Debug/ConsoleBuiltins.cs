@@ -29,7 +29,7 @@ namespace Hotshot.Core
                 Name = "spawn", OnHost = true, Summary = "Spawns something",
                 Args = new[]
                 {
-                    ConsoleArg.Choice("claimant | npc | food", () => ConsoleCommands.SpawnNames),
+                    ConsoleArg.Choice("claimant | npc | food | zerog", () => ConsoleCommands.SpawnNames),
                     ConsoleArg.Position(optional: true), ConsoleArg.Number("biomass", optional: true),
                 },
                 Details = "Left out, the position is the point under your crosshair. Biomass (claimants only) comes after " +

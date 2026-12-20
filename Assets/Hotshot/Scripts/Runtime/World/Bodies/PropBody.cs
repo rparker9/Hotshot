@@ -14,20 +14,9 @@ namespace Hotshot.World
 
         public float Mass => WorldBodies.MassOf(_bodies);
 
-        public Vector3 Center
-        {
-            get
-            {
-                Vector3 sum = Vector3.zero;
-                float mass = 0f;
-                foreach (Rigidbody body in _bodies)
-                {
-                    sum += body.worldCenterOfMass * body.mass;
-                    mass += body.mass;
-                }
-                return mass > 0f ? sum / mass : transform.position;
-            }
-        }
+        public Vector3 Center => _bodies.Length > 0 ? WorldBodies.CenterOf(_bodies) : transform.position;
+
+        public Vector3 Velocity => WorldBodies.VelocityOf(_bodies);
 
         private void Awake()
         {
@@ -40,6 +29,12 @@ namespace Hotshot.World
         {
             if (!RequireServer()) return;
             JointedPush.Push(_bodies, push, point, mode);
+        }
+
+        public void ServerSpin(Vector3 change)
+        {
+            if (!RequireServer()) return;
+            JointedPush.Spin(_bodies, change);
         }
 
         /// <summary>Nothing: a prop has no control to lose.</summary>

@@ -27,6 +27,13 @@ namespace Hotshot.Characters
 
         public Vector3 Center => pelvis != null ? pelvis.position : transform.position;
 
+        public Vector3 Velocity => _phase switch
+        {
+            Phase.Down => WorldBodies.VelocityOf(_phys),
+            Phase.Up => _rootVelocity,
+            _ => Vector3.zero,   // getting up, on the spot
+        };
+
         public void ServerPush(Vector3 push, Vector3 point, ForceMode mode, bool knockDown = false)
         {
             if (!_ready || !RequireServer()) return;
@@ -47,6 +54,13 @@ namespace Hotshot.Characters
                     ServerKnockDown(launch, point, launch);
                     break;
             }
+        }
+
+        /// <summary>SERVER: down, the whole body turns; standing or seated, nothing.</summary>
+        public void ServerSpin(Vector3 change)
+        {
+            if (!_ready || !RequireServer() || _phase != Phase.Down) return;
+            JointedPush.Spin(_phys, change);
         }
 
         /// <summary>

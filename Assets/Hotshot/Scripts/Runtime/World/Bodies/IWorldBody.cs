@@ -15,6 +15,9 @@ namespace Hotshot.World
         /// <summary>Its middle (world): what a field pulls it by. Every machine.</summary>
         Vector3 Center { get; }
 
+        /// <summary>SERVER: how fast it's moving (world, m/s), all of it together.</summary>
+        Vector3 Velocity { get; }
+
         /// <summary>
         /// SERVER: push it at a point (world). The mode says what the push is measured in:
         ///  - Impulse (N·s) and Force (N): heavier things move less. Force is for every physics step.
@@ -23,6 +26,12 @@ namespace Hotshot.World
         /// <param name="knockDown">However weak the push: a character goes down, a claimant loses its holds (a blast).
         /// Without it they only do when pushed hard enough (PushMeter). Props and vehicles ignore it.</param>
         void ServerPush(Vector3 push, Vector3 point, ForceMode mode, bool knockDown = false);
+
+        /// <summary>
+        /// SERVER: turn faster by this (world, rad/s) about its middle, whatever it weighs. Only what's loose turns: a
+        /// character that's down, not one standing; a claimant's knot never does.
+        /// </summary>
+        void ServerSpin(Vector3 change);
 
         /// <summary>
         /// SERVER: it loses control of itself for this long (StunTimer: a longer stun replaces a shorter one, they don't

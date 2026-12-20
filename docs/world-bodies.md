@@ -4,7 +4,7 @@ One way to push anything: a crate, the vehicle, a claimant, a character. The mod
 
 ## The contract
 
-`IWorldBody`: `Mass` (kg) and `Center` (world) on every machine, and on the server `ServerPush(push, point, mode, knockDown)` and `ServerStun(seconds)`.
+`IWorldBody`: `Mass` (kg) and `Center` (world) on every machine, and on the server `Velocity`, `ServerPush(push, point, mode, knockDown)`, `ServerSpin(change)` (rad/s about its middle; only loose bodies turn) and `ServerStun(seconds)`.
 
 The mode is Unity's `ForceMode`:
 
@@ -55,6 +55,21 @@ The stun is only the loss of control. Floating, sparks and twitching belong to w
 `ProjectileSystem.Explode`. Each body is pushed once and each `Health` hurt once, by whichever part is closest to the centre.
 
 `Blast Launch Speed` and `Blast Lift` are written for a 70 kg person. Everything else gets the same push for its own mass (`WeaponDefinition.BlastImpulse`), up to `Max Blast Speed` (20 m/s). So at the centre of a 10 m/s blast the truck gets about 0.5 m/s, the biggest claimant about 1 m/s, and a crate hits the cap.
+
+## The zero-g field
+
+`World/Fields/ZeroGField.cs`, for the Zero-G Shell (the shell itself isn't built yet). A tall column: for `Duration` (5 s), every body whose `Center` is inside rises at `Rise Speed` (1.5 m/s), whatever it weighs. Then it all drops.
+
+- **Catching**: each physics step the server eases its velocity to straight up at `Rise Speed`, at `Catch Rate`, with gravity cancelled. So late or fast arrivals are slowed and caught too; very fast ones can coast out the far side.
+- **Stunned** throughout, and for `Stun After` (1 s) once out or when the field ends, so nothing saves itself on the way down.
+- **Tumble**: a slow random spin after 0.7 s inside, once it's off the ground.
+- **Overlapping fields** don't add up: one of them moves each body.
+- **Seated people** stay in their seats and float with the vehicle.
+- **Networking**: the field is a NetworkObject with one synced bool (fading out). What floats uses its own sync.
+- **Looks**: a tube the exact size of the column, drawn by the `Hotshot/Zero-G Field` shader on the prefab's Material.
+- **Testing**: `spawn zerog` in the console; F3 shows its time left and how many bodies it holds.
+
+Still to do: the shell, landing damage for characters and claimants, sound, and a stress test with many bodies.
 
 ## Networking
 

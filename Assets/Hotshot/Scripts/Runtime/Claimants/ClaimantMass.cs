@@ -304,6 +304,11 @@ namespace Hotshot.Claimants
 
         public Vector3 Center => transform.position;
 
+        public Vector3 Velocity => _built ? _rb.linearVelocity : Vector3.zero;
+
+        /// <summary>Nothing: the knot doesn't turn.</summary>
+        public void ServerSpin(Vector3 change) { }
+
         /// <summary>
         /// SERVER: the knot takes the push (it doesn't turn, so where it lands doesn't matter), and its ropes pull back. A
         /// blast, or enough push at once (Clinging, Shake Off Speed), tears off every hold, so it has to come back. To

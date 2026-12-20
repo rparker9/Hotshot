@@ -67,6 +67,7 @@ namespace Hotshot.Vehicles
         public Rigidbody Body => _rb;
         public float Mass => _rb.mass;
         public Vector3 Center => _rb.worldCenterOfMass;
+        public Vector3 Velocity => _rb.linearVelocity;
         public IReadOnlyList<VehicleWheel> Wheels => _wheels;
 
         /// <summary>
@@ -206,6 +207,13 @@ namespace Hotshot.Vehicles
         {
             if (!RequireServer()) return;
             _rb.AddForceAtPosition(WorldBodies.VelocityChange(push, mode, Mass) * Mass, point, ForceMode.Impulse);
+        }
+
+        /// <summary>SERVER: turn faster by this (IWorldBody), up to Max Angular Velocity.</summary>
+        public void ServerSpin(Vector3 change)
+        {
+            if (!RequireServer()) return;
+            _rb.AddTorque(change, ForceMode.VelocityChange);
         }
 
         /// <summary>

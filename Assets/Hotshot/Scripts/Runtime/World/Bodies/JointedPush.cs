@@ -38,6 +38,19 @@ namespace Hotshot.World
                 if (!bodies[i].isKinematic) bodies[i].AddForce(shared, ForceMode.VelocityChange);
         }
 
+        /// <summary>Turn them all faster by this (world, rad/s), as one stiff thing, about their shared middle.</summary>
+        public static void Spin(IReadOnlyList<Rigidbody> bodies, Vector3 change)
+        {
+            if (bodies.Count == 0) return;
+            Vector3 middle = WorldBodies.CenterOf(bodies);
+            for (int i = 0; i < bodies.Count; i++)
+            {
+                if (bodies[i].isKinematic) continue;
+                bodies[i].AddForce(Vector3.Cross(change, bodies[i].worldCenterOfMass - middle), ForceMode.VelocityChange);
+                bodies[i].AddTorque(change, ForceMode.VelocityChange);
+            }
+        }
+
         private static Rigidbody Nearest(IReadOnlyList<Rigidbody> bodies, Vector3 point)
         {
             Rigidbody nearest = bodies[0];
