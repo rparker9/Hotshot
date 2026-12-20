@@ -14,7 +14,9 @@ using Hotshot.Characters;
 namespace Hotshot.UI
 {
     /// <summary>
-    /// Displays prompts and ammo for the local player. Reads state directly from the local CharacterInteraction /
+    /// Displays prompts, ammo, health, the downed screen and teammates for the local player (the life parts are in
+    /// HudController.Life.cs, the teammate list in HudController.Team.cs; the layout is built by Tools > Hotshot >
+    /// Rebuild UI from the UI Theme). Reads state directly from the local CharacterInteraction /
     /// CharacterShooting each frame. Finds them through LocalPlayer when the local player spawns.
     ///
     /// Two kinds of prompt, shown separately:
@@ -30,7 +32,7 @@ namespace Hotshot.UI
     /// doesn't trail a frame behind when you turn.
     /// </summary>
     [DefaultExecutionOrder(100)]
-    public sealed class HUDController : MonoBehaviour
+    public sealed partial class HudController : MonoBehaviour
     {
         /// <summary>One prompt line: key icon + label, under a root that's hidden when unused.</summary>
         [Serializable]
@@ -77,7 +79,7 @@ namespace Hotshot.UI
         [SerializeField, Min(0.01f)] private float hintFadeTime = 0.5f;
 
         [Header("Other")]
-        [Tooltip("Optional. Shown separately from the prompts.")]
+        [Tooltip("The round count, in the ammo panel.")]
         [SerializeField] private TMP_Text ammoText;
         [SerializeField] private KeyIconSet keyIcons;
 
@@ -107,6 +109,8 @@ namespace Hotshot.UI
             SetActive(targetPanel, false);
             SetActive(hintPanel, false);
             HideLeader();
+            CheckLifeSetup();
+            MakeGreyVolume();
 
             LocalPlayer.Spawned += OnLocalPlayerSpawned;
             LocalPlayer.Despawned += OnLocalPlayerDespawned;
@@ -117,6 +121,7 @@ namespace Hotshot.UI
         {
             LocalPlayer.Spawned -= OnLocalPlayerSpawned;
             LocalPlayer.Despawned -= OnLocalPlayerDespawned;
+            DestroyGreyVolume();
         }
 
         private void OnLocalPlayerSpawned(NetworkObject player)
@@ -127,6 +132,7 @@ namespace Hotshot.UI
             _camera = player.TryGetComponent(out PlayerCamera cam) ? cam.Camera : null;
             _keysResolved = false;
             _hintContext = ModeContext.None;
+            BindLife(player);
         }
 
         private void OnLocalPlayerDespawned()
@@ -136,11 +142,14 @@ namespace Hotshot.UI
             _input = null;
             _camera = null;
             _keysResolved = false;
+            BindLife(null);
         }
 
         private void Update()
         {
-            UpdateAmmo();
+            UpdateAmmoPanel();
+            UpdateLife(Time.deltaTime);
+            UpdateTeammates();
 
             if (_interactor == null)
             {
@@ -156,17 +165,6 @@ namespace Hotshot.UI
 
         /// <summary>After the camera has been placed this frame (execution order 100).</summary>
         private void LateUpdate() => UpdateLeaderLine();
-
-        private void UpdateAmmo()
-        {
-            if (ammoText == null) return;
-
-            bool show = _weapon != null && _weapon.Weapon != null;
-            ammoText.gameObject.SetActive(show);
-            if (!show) return;
-
-            ammoText.text = $"{_weapon.Weapon.name}   {_weapon.Ammo}";
-        }
 
         // ============================================================
         // TARGET PROMPT

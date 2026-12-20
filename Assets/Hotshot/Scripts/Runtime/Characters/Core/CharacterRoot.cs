@@ -152,6 +152,9 @@ namespace Hotshot.Characters
         /// <summary>A person plays this character (its brain says so); false for an NPC, or with no brain.</summary>
         public bool IsPlayerControlled => Brain != null && Brain.IsPlayerControlled;
 
+        /// <summary>What the HUD calls them: "Player 1" (the host), "Player 2"..., or an NPC's object name.</summary>
+        public string DisplayName => IsPlayerControlled ? $"Player {OwnerClientId + 1}" : name.Replace("(Clone)", "");
+
         // ============================================================
         // FRAME ORDER
         // ============================================================

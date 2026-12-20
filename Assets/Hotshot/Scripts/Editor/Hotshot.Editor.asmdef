@@ -9,7 +9,11 @@
         "Hotshot.Player",
         "Unity.Netcode.Runtime",
         "KinematicCharacterController",
-        "Hotshot.Vehicles"
+        "Hotshot.Vehicles",
+        "Hotshot.UI",
+        "Hotshot.App",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI"
     ],
     "includePlatforms": [
         "Editor"

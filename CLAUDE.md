@@ -58,3 +58,4 @@ disagree, the code is right; fix the doc and say so.
 - `docs/console-commands.md`: the debug console's commands, selectors and positions
 - `docs/mod-gun.md`: the mod gun's forms and the world systems they play with (design)
 - `docs/world-bodies.md`: pushing anything (shots, blasts, fields), mass, how props are synced
+- `docs/ui.md`: the HUD and menus, the UI Theme, rebuilding the layout

@@ -11,6 +11,35 @@ namespace Hotshot.Characters
     public enum LifeState : byte { Alive, Downed, Dead }
 
     /// <summary>
+    /// The synced life: the state, and the clocks the HUD needs (server time). Every field is written every time:
+    /// Netcode reads into the copy a client already has, so a field left out would keep its old value.
+    /// </summary>
+    public struct LifeNet : INetworkSerializable, IEquatable<LifeNet>
+    {
+        public LifeState State;
+        public double Until;          // downed, nobody reviving: bleeds out then. Dead (a player): respawns then
+        public float BleedLeft;       // downed, being revived: what's left of the bleed-out, paused
+        public bool Reviving;
+        public ulong ReviverId;       // its NetworkObjectId
+        public double ReviveStart;    // server time the revive began
+
+        public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
+        {
+            serializer.SerializeValue(ref State);
+            serializer.SerializeValue(ref Until);
+            serializer.SerializeValue(ref BleedLeft);
+            serializer.SerializeValue(ref Reviving);
+            serializer.SerializeValue(ref ReviverId);
+            serializer.SerializeValue(ref ReviveStart);
+        }
+
+        public bool Equals(LifeNet o) => State == o.State && Until == o.Until && BleedLeft == o.BleedLeft &&
+                                         Reviving == o.Reviving && ReviverId == o.ReviverId && ReviveStart == o.ReviveStart;
+        public override bool Equals(object obj) => obj is LifeNet o && Equals(o);
+        public override int GetHashCode() => HashCode.Combine(State, Until, Reviving, ReviverId);
+    }
+
+    /// <summary>
     /// Living, going down and dying: what happens when the character's Health runs out. The SERVER decides.
     ///
     ///   Alive ──out of health──▶ Downed ──revived──▶ Alive (with Revive Health)
@@ -54,7 +83,7 @@ namespace Hotshot.Characters
         /// <summary>How far past the revive prompt's range (m) a reviver can drift before the revive stops.</summary>
         private const float ReviveSlack = 1f;
 
-        private readonly NetworkVariable<LifeState> _state = new(writePerm: NetworkVariableWritePermission.Server);
+        private readonly NetworkVariable<LifeNet> _net = new(writePerm: NetworkVariableWritePermission.Server);
 
         private static readonly List<CharacterLife> s_spawned = new();
 
@@ -62,6 +91,7 @@ namespace Hotshot.Characters
         private Health _health;
 
         // ---- Server ----
+        private LifeState _state;   // what _net says, kept here while it's being changed
         private float _stateSince;
         private float _bleedLeft;
         private float _lastHurt;
@@ -70,10 +100,43 @@ namespace Hotshot.Characters
         private float _reviveDone;
 
         /// <summary>Every machine.</summary>
-        public LifeState State => _state.Value;
-        public bool IsAlive => _state.Value == LifeState.Alive;
-        public bool IsDowned => _state.Value == LifeState.Downed;
-        public bool IsDead => _state.Value == LifeState.Dead;
+        public LifeState State => _net.Value.State;
+        public bool IsAlive => State == LifeState.Alive;
+        public bool IsDowned => State == LifeState.Downed;
+        public bool IsDead => State == LifeState.Dead;
+
+        /// <summary>Every spawned character that can die, players and NPCs (the HUD's teammate list).</summary>
+        public static IReadOnlyList<CharacterLife> All => s_spawned;
+
+        // ---- For the HUD, every machine (from the synced clocks) ----
+
+        private double Now => NetworkManager != null ? NetworkManager.ServerTime.Time : 0d;
+
+        public float BleedOutTime => bleedOutTime;
+        public float ReviveTime => reviveTime;
+
+        /// <summary>Downed: seconds before they bleed out (paused while being revived).</summary>
+        public float BleedOutLeft => !IsDowned ? 0f
+            : _net.Value.Reviving ? _net.Value.BleedLeft
+            : Mathf.Max(0f, (float)(_net.Value.Until - Now));
+
+        /// <summary>Downed: someone is reviving them.</summary>
+        public bool BeingRevived => IsDowned && _net.Value.Reviving;
+
+        /// <summary>Who's reviving them, or null.</summary>
+        public CharacterRoot Reviver =>
+            BeingRevived && NetworkManager != null &&
+            NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(_net.Value.ReviverId, out NetworkObject who)
+                ? who.GetComponent<CharacterRoot>() : null;
+
+        /// <summary>0 to 1: how far the revive has got.</summary>
+        public float ReviveProgress => BeingRevived ? Mathf.Clamp01((float)(Now - _net.Value.ReviveStart) / reviveTime) : 0f;
+
+        /// <summary>Dead, a player: seconds before they come back.</summary>
+        public float RespawnIn => IsDead && GoesDown ? Mathf.Max(0f, (float)(_net.Value.Until - Now)) : 0f;
+
+        /// <summary>The character this is the life of.</summary>
+        public CharacterRoot Root => _root;
 
         /// <summary>Players go down first; NPCs die outright.</summary>
         public bool GoesDown => _root.IsPlayerControlled;
@@ -125,7 +188,7 @@ namespace Hotshot.Characters
         {
             if (!IsSpawned || !IsServer) return;
             float dt = Time.deltaTime;
-            switch (_state.Value)
+            switch (_state)
             {
                 case LifeState.Alive:
                     if (regenRate > 0f && Time.time - _lastHurt >= regenDelay && _health.Current < _health.Max)
@@ -173,17 +236,35 @@ namespace Hotshot.Characters
 
         private void SetState(LifeState state)
         {
-            _state.Value = state;
+            _state = state;
             _stateSince = Time.time;
+            Publish();
+        }
+
+        /// <summary>SERVER: the state and its clocks, for every machine.</summary>
+        private void Publish()
+        {
+            double now = Now;
+            _net.Value = new LifeNet
+            {
+                State = _state,
+                Until = _state == LifeState.Downed ? now + _bleedLeft
+                      : _state == LifeState.Dead && GoesDown ? now + respawnDelay
+                      : 0d,
+                BleedLeft = _bleedLeft,
+                Reviving = _reviver != null,
+                ReviverId = _reviver != null ? _reviver.NetworkObjectId : 0,
+                ReviveStart = _reviver != null ? now - _reviveDone : 0d,
+            };
         }
 
         /// <summary>SERVER: out of health, a player: down, waiting for a teammate.</summary>
         private void ServerGoDown()
         {
             ServerOutOfSeat();
-            SetState(LifeState.Downed);
             _bleedLeft = bleedOutTime;
             _reviver = null;
+            SetState(LifeState.Downed);
             if (_root.Ragdoll != null) _root.Ragdoll.ServerKeepDown();
         }
 
@@ -192,8 +273,8 @@ namespace Hotshot.Characters
         {
             if (IsDead) return;
             ServerOutOfSeat();
-            SetState(LifeState.Dead);
             _reviver = null;
+            SetState(LifeState.Dead);
             if (_root.Ragdoll != null) _root.Ragdoll.ServerDie();
             Died?.Invoke();
         }
@@ -241,6 +322,7 @@ namespace Hotshot.Characters
             _reviver = reviver;
             _reviveRange = range;
             _reviveDone = 0f;
+            Publish();
         }
 
         /// <summary>SERVER: they let go (or looked away, or left).</summary>
@@ -249,6 +331,7 @@ namespace Hotshot.Characters
             if (!RequireServer() || _reviver != reviver) return;
             _reviver = null;
             _reviveDone = 0f;
+            Publish();   // the bleed-out carries on from where it paused
         }
 
         private bool ReviverStillThere()
@@ -292,8 +375,8 @@ namespace Hotshot.Characters
         /// <summary>The tag's word, or empty when alive.</summary>
         internal string DebugTag(out Color colour)
         {
-            colour = _state.Value == LifeState.Dead ? DebugStyle.Bad : DebugStyle.Warn;
-            return _state.Value switch
+            colour = State == LifeState.Dead ? DebugStyle.Bad : DebugStyle.Warn;
+            return State switch
             {
                 LifeState.Downed => IsServer ? (_reviver != null ? $"REVIVING {_reviveDone / reviveTime:0%}" : $"DOWNED {_bleedLeft:0}s") : "DOWNED",
                 LifeState.Dead => "DEAD",
@@ -303,7 +386,7 @@ namespace Hotshot.Characters
 
         internal void DebugRows(DebugSheet sheet)
         {
-            switch (_state.Value)
+            switch (State)
             {
                 case LifeState.Alive:
                     float calm = Time.time - _lastHurt;
