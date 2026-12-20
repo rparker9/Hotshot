@@ -1,5 +1,6 @@
 using UnityEngine;
 using Hotshot.Audio;
+using Hotshot.Core;
 
 namespace Hotshot.Combat
 {
@@ -12,6 +13,9 @@ namespace Hotshot.Combat
     {
         /// <summary>Damage that makes a flinch of strength 1.</summary>
         public const float DamagePerStrength = 30f;
+
+        /// <summary>Longest an impact effect plays (s); one made of particles goes back to the pool as soon as they finish.</summary>
+        private const float ImpactLife = 3f;
 
         /// <summary>How hard a hit of this much damage flinches a body.</summary>
         public static float Strength(float damage) => damage / DamagePerStrength;
@@ -32,7 +36,7 @@ namespace Hotshot.Combat
             SoundDef sound = fx != null ? fx.impactSound : worldSound;
 
             if (prefab != null)
-                Object.Destroy(Object.Instantiate(prefab, point, Quaternion.LookRotation(normal)), 3f);
+                FxPool.Play(prefab, point, Quaternion.LookRotation(normal), life: ImpactLife);
             if (!withSound || sound == null) return false;
             AudioService.PlayAt(sound, point);
             return true;

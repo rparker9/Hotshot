@@ -1,6 +1,7 @@
 using UnityEngine;
 using Hotshot.Audio;
 using Hotshot.Combat;
+using Hotshot.Core;
 
 namespace Hotshot.Characters
 {
@@ -75,7 +76,7 @@ namespace Hotshot.Characters
             for (int i = 0; i < hits.Length; i++)
             {
                 if (def.tracerPrefab != null)
-                    Instantiate(def.tracerPrefab).Init(from, hits[i].Point);
+                    FxPool.Play(def.tracerPrefab, from, Quaternion.identity).Init(from, hits[i].Point);
 
                 if (!hits[i].HitSurface)
                     continue;
@@ -117,17 +118,16 @@ namespace Hotshot.Characters
 
         /// <summary>
         /// One flash per shot (not per pellet), parented to the muzzle so it points down the barrel
-        /// and stays on the gun while it plays. Make the flash prefab face +Z.
+        /// and stays on the gun while it plays. Make the flash prefab face +Z. Pooled: it goes back when its
+        /// particles finish, so none of its systems should loop.
         /// </summary>
         private void PlayMuzzleFlash()
         {
             GameObject prefab = _weapon.Weapon != null ? _weapon.Weapon.muzzleFlashPrefab : null;
             if (prefab == null) return;
 
-            GameObject flash = _muzzle != null
-                ? Instantiate(prefab, _muzzle.position, _muzzle.rotation, _muzzle)
-                : Instantiate(prefab, MuzzlePosition, Quaternion.LookRotation(transform.forward));
-            Destroy(flash, 3f);
+            if (_muzzle != null) FxPool.Play(prefab, _muzzle.position, _muzzle.rotation, _muzzle);
+            else FxPool.Play(prefab, MuzzlePosition, Quaternion.LookRotation(transform.forward));
         }
     }
 }

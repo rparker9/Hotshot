@@ -81,6 +81,7 @@ Examples: `knockdown @l`, `remove @e[type=claimant]`, `tp @p @s`, `give @e[type=
 | `give` | `give <targets> <ammo \| forms>` | Refills ammo, or unlocks every gun form |
 | `timescale` | `timescale [speed]` | Shows or sets game speed |
 | `bind` | `bind <key> <"command">` | Runs a command on a key |
+| `fx` | `fx` | Lists the effect pools |
 | `unbind` | `unbind <key \| all>` | Removes binds |
 | `binds` | `binds` | Lists binds |
 | `help` | `help [command]` | Lists commands, or shows one in full |
@@ -201,6 +202,16 @@ flip @e[type=vehicle]
 give @s ammo
 give @s forms
 give @e[type=player] ammo
+```
+
+### fx
+
+`fx`
+
+Lists the effect pools on this machine (any machine, not only the host): for each pooled effect, how many are playing and waiting, how many copies were made and reused, and how many were cut short because more than 64 played at once. Made should stop growing once the game has warmed up.
+
+```
+fx
 ```
 
 ### help and clear

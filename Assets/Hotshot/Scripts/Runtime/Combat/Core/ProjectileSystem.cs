@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using Hotshot.Audio;
+using Hotshot.Core;
 using Hotshot.World;
 
 namespace Hotshot.Combat
@@ -80,7 +81,8 @@ namespace Hotshot.Combat
             };
 
             if (!authoritative && def.projectileVisual != null)
-                p.Visual = Instantiate(def.projectileVisual, visualStart, Quaternion.LookRotation(p.Velocity)).transform;
+                p.Visual = FxPool.Play(def.projectileVisual, visualStart, Quaternion.LookRotation(p.Velocity),
+                                       life: def.lifetime + 1f, waitsForRelease: true).transform;   // released when it lands; the life is a backstop
 
             // Fast-forward to make up for network delay, so this copy lines up with the shooter's.
             if (catchUp > 0f && Step(p, catchUp))
@@ -247,7 +249,7 @@ namespace Hotshot.Combat
 
         private static void Kill(Projectile p)
         {
-            if (p.Visual != null) Destroy(p.Visual.gameObject);
+            if (p.Visual != null) FxPool.Release(p.Visual.gameObject);
         }
     }
 }
