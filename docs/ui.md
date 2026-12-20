@@ -7,14 +7,16 @@ The game's screens: main menu, HUD, pause menu, connecting screen. Not the debug
 | What | Where |
 |---|---|
 | The four canvases | `AppRoot.prefab`: `MainMenuCanvas` (`MainMenuScreen`), `HUDCanvas` (`HudController`), `PauseCanvas` (`PauseMenuScreen`), `ConnectingOverlay`. `UIRoot` switches them |
-| The look | `Data/UI/UI Theme.asset` (`UiTheme`): font, colours, sizes, sprites |
-| The layout | `Scripts/Editor/UI/UiBuilder.cs`, run from **Tools > Hotshot > Rebuild UI** |
-| Font | `UI/Fonts/BarlowCondensed-Regular.ttf`, its TMP asset beside it (made by the rebuild) |
-| Sprites | `UI/Sprites/` (Box, White, Ring, Dot, Vignette), made by the rebuild once; edit freely |
+| Layout and look | The objects under the canvases: edit them in the prefab |
+| Live colours | `Data/UI/UI Theme.asset` (`UiTheme`): text, dim text, danger, box. What the HUD switches to while playing (hurt, low health, downed, teammates) |
+| Font | `UI/Fonts/BarlowCondensed-Regular.ttf` and its TMP asset, `BarlowCondensed-Regular SDF` |
+| Sprites | `UI/Sprites/`: Box (rounded, sliced: every panel), White (lines, bars), Ring (revive), Dot (leader line's end), Vignette (hurt flash) |
 
 ## Changing it
 
-Change the theme (or the builder for layout), then **Tools > Hotshot > Rebuild UI**. The rebuild keeps the four canvases and their scripts (and their settings, e.g. the HUD's Key Icon Set), throws away everything under them, builds it again and rewires every reference and button. **Hand edits under the canvases are lost on the next rebuild.** It's all laid out for 1920 x 1080, scaled by screen height, anchored to the corners.
+Edit the objects in `AppRoot.prefab` (open the prefab; the scenes' AppRoot instances should carry no UI overrides). It's laid out for 1920 x 1080, scaled by screen height, anchored to the corners. Keep to the style: dark see-through Box panels, amber text (Barlow Condensed, caps, a little letter spacing), the big numbers bold. The colours the HUD sets while playing come from the UI Theme, so a colour changed on an object can be overridden there; change both. The layout was first made by a one-off builder (removed; it's in the git history, commit fd73d2a).
+
+While paused, the HUD's Canvas is switched off (`UIRoot`), not the object: it keeps updating underneath (timers, the downed grey).
 
 ## The HUD
 
@@ -25,7 +27,7 @@ Change the theme (or the builder for layout), then **Tools > Hotshot > Rebuild U
 | Ammo | bottom right | The form's name, the round count. Hidden while holstered |
 | Crosshair | middle | Four lines and a dot. Hidden while down or dead |
 | Revive ring | round the crosshair | Fills while you revive someone; REVIVING PLAYER 2 under it |
-| Prompt | below right of the crosshair | Key icon and verb; a leader line to the part it's for |
+| Prompt | below right of the crosshair | Key icon and verb; a leader line to the part it's for. Hidden while you hold Interact on something that takes a while (a revive; any `IsHeldUse` interactable) |
 | Hints | bottom middle | Get out / Drop / Throw, when what you're doing changes, then fade |
 | Hurt | screen edges | A red flash per hit (stronger for bigger hits); a slow pulse when low |
 | Downed | middle, lower | BLEEDING OUT (seconds, a red bar emptying), BEING REVIVED BY … (a bar filling), DEAD / RESPAWNING IN 5. The world turns grey (a global URP volume the HUD makes; needs Post Processing on the player's camera, warns if off) |

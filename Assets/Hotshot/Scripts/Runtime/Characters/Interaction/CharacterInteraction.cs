@@ -90,6 +90,9 @@ namespace Hotshot.Characters
 
         public bool CanThrow => _held != null;
 
+        /// <summary>Owner: holding Interact on something that takes a while (a revive). The HUD hides the prompt meanwhile.</summary>
+        public bool IsHoldingUse => _holding != null;
+
         /// <summary>IInteractor: where we stand.</summary>
         public Vector3 Position => transform.position;
 

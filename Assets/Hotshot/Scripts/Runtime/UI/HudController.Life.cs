@@ -19,7 +19,7 @@ namespace Hotshot.UI
     public sealed partial class HudController
     {
         [Header("Look")]
-        [Tooltip("The theme the UI was built from: the hurt flash, low health and downed colours come from it.")]
+        [Tooltip("The HUD's live colours: the hurt flash, low health, downed, teammates.")]
         [SerializeField] private UiTheme theme;
 
         [Header("Health")]
@@ -110,9 +110,9 @@ namespace Hotshot.UI
 
         private void CheckLifeSetup()
         {
-            if (theme == null) Debug.LogError("[HUD] No UI Theme assigned; run Tools > Hotshot > Rebuild UI.", this);
+            if (theme == null) Debug.LogError("[HUD] No UI Theme assigned (Data/UI/UI Theme): no health, hurt or downed display.", this);
             if (healthNumber == null || downedPanel == null || hurtVignette == null)
-                Debug.LogError("[HUD] Health, hurt or downed parts aren't assigned; run Tools > Hotshot > Rebuild UI.", this);
+                Debug.LogError("[HUD] Health, hurt or downed parts aren't assigned on the HUD Controller (HUDCanvas in AppRoot).", this);
         }
 
         /// <summary>A global volume that turns the world grey while you're down, its weight following the downed screen.</summary>

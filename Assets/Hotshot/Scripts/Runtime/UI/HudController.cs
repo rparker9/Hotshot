@@ -15,8 +15,7 @@ namespace Hotshot.UI
 {
     /// <summary>
     /// Displays prompts, ammo, health, the downed screen and teammates for the local player (the life parts are in
-    /// HudController.Life.cs, the teammate list in HudController.Team.cs; the layout is built by Tools > Hotshot >
-    /// Rebuild UI from the UI Theme). Reads state directly from the local CharacterInteraction /
+    /// HudController.Life.cs, the teammate list in HudController.Team.cs; the layout is AppRoot.prefab's HUDCanvas). Reads state directly from the local CharacterInteraction /
     /// CharacterShooting each frame. Finds them through LocalPlayer when the local player spawns.
     ///
     /// Two kinds of prompt, shown separately:
@@ -170,11 +169,14 @@ namespace Hotshot.UI
         // TARGET PROMPT
         // ============================================================
 
-        /// <summary>What you're looking at. The line to it is drawn in LateUpdate.</summary>
+        /// <summary>
+        /// What you're looking at. The line to it is drawn in LateUpdate. Hidden while you hold Interact on something that
+        /// takes a while (a revive): the prompt has done its job, and what's happening shows instead (the revive ring).
+        /// </summary>
         private void UpdateTargetPrompt()
         {
             Interactable target = _interactor.LookTarget;
-            bool show = target != null;
+            bool show = target != null && !_interactor.IsHoldingUse;
             SetActive(targetPanel, show);
             if (show) ShowRow(targetRow, _interactKey, target.Verb);
         }

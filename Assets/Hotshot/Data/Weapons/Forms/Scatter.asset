@@ -16,7 +16,7 @@ MonoBehaviour:
   automatic: 0
   fireInterval: 0.7
   pelletsPerShot: 8
-  spreadDegrees: 6
+  spreadDegrees: 2
   hipSpreadMultiplier: 2.5
   recoilPitch: 8
   recoilYaw: 2
