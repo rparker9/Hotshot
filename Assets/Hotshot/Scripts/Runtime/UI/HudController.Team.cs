@@ -67,18 +67,27 @@ namespace Hotshot.UI
                 float share = health != null && health.Max > 0f ? health.Current / health.Max : 0f;
                 value = share <= 0f ? 0 : Mathf.Max(1, Mathf.RoundToInt(share * 100f));
             }
-            if (value == row.ShownValue || row.valueText == null) return;
-            row.ShownValue = value;
-
-            switch (value)
+            if (row.valueText != null)
             {
-                case ValueDead: row.valueText.text = "DEAD"; row.valueText.color = theme.textDim; break;
-                case ValueReviving: row.valueText.text = "REVIVING"; row.valueText.color = theme.text; break;
-                case ValueDowned: row.valueText.text = "DOWNED"; row.valueText.color = theme.danger; break;
-                default:
-                    row.valueText.SetText("{0}", value);
-                    row.valueText.color = value < lowHealth * 100f ? theme.danger : theme.text;
-                    break;
+                if (value != row.ShownValue)   // the text only when it changes
+                {
+                    row.ShownValue = value;
+                    switch (value)
+                    {
+                        case ValueDead: row.valueText.text = "DEAD"; break;
+                        case ValueReviving: row.valueText.text = "REVIVING"; break;
+                        case ValueDowned: row.valueText.text = "DOWNED"; break;
+                        default: row.valueText.SetText("{0}", value); break;
+                    }
+                }
+                // The colour every frame (free if unchanged), so theme edits show at once.
+                row.valueText.color = value switch
+                {
+                    ValueDead => theme.textDim,
+                    ValueReviving => theme.text,
+                    ValueDowned => theme.danger,
+                    _ => value < lowHealth * 100f ? theme.danger : theme.text,
+                };
             }
             if (row.box != null)
                 row.box.color = value == ValueDowned ? new Color(theme.danger.r, theme.danger.g, theme.danger.b, 0.35f) : theme.box;

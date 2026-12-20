@@ -75,7 +75,6 @@ namespace Hotshot.UI
         private float _lastHealth = -1f;
         private float _hurt;               // 0..1: the flash now
         private int _shownHealth = int.MinValue;
-        private bool _shownLow;
 
         private enum DownedShows { None, Bleeding, Revived, Dead }
         private DownedShows _shownDowned;
@@ -165,11 +164,13 @@ namespace Hotshot.UI
             float share = _health.Max > 0f ? current / _health.Max : 0f;
             int shown = current <= 0f ? 0 : Mathf.Max(1, Mathf.RoundToInt(share * 100f));
             bool low = share < lowHealth;
-            if (healthNumber != null && (shown != _shownHealth || low != _shownLow))
+            if (healthNumber != null)
             {
-                _shownHealth = shown;
-                _shownLow = low;
-                healthNumber.SetText("{0}", shown);
+                if (shown != _shownHealth)   // the text only when it changes; the colour every frame (free if unchanged)
+                {
+                    _shownHealth = shown;
+                    healthNumber.SetText("{0}", shown);
+                }
                 healthNumber.color = low ? theme.danger : theme.text;
             }
 
@@ -231,11 +232,12 @@ namespace Hotshot.UI
                         DownedShows.Revived => "BEING REVIVED",
                         _ => "BLEEDING OUT",
                     };
-                    downedTitle.color = what == DownedShows.Revived ? theme.text : theme.danger;
                 }
                 SetActive(downedBar, what != DownedShows.Dead);
-                if (downedBarFill != null) downedBarFill.color = barColour;
             }
+            // Colours every frame (free if unchanged), so theme edits show at once.
+            if (downedTitle != null) downedTitle.color = what == DownedShows.Revived ? theme.text : theme.danger;
+            if (downedBarFill != null) downedBarFill.color = barColour;
 
             if (downedSub != null)
             {

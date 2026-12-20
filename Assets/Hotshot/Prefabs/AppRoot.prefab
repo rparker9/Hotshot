@@ -12,6 +12,7 @@ GameObject:
   - component: {fileID: 4235774762140777808}
   - component: {fileID: 46343175601477944}
   - component: {fileID: 2214001615132689799}
+  - component: {fileID: 1443269203537526387}
   m_Layer: 5
   m_Name: Connecting
   m_TagString: Untagged
@@ -163,6 +164,7 @@ GameObject:
   - component: {fileID: 5840669602752807133}
   - component: {fileID: 5436672516691794955}
   - component: {fileID: 5041081585333383861}
+  - component: {fileID: 6072088915902123555}
   m_Layer: 5
   m_Name: Background
   m_TagString: Untagged
@@ -238,6 +240,7 @@ GameObject:
   - component: {fileID: 727019186402478777}
   - component: {fileID: 1437626947072188311}
   - component: {fileID: 6219269713812483240}
+  - component: {fileID: 4393593837820125627}
   m_Layer: 5
   m_Name: Ring
   m_TagString: Untagged
@@ -363,6 +366,7 @@ GameObject:
   - component: {fileID: 6834531176448191793}
   - component: {fileID: 6623516617875445889}
   - component: {fileID: 8294790414358517720}
+  - component: {fileID: 7190626589649223677}
   m_Layer: 5
   m_Name: Bar
   m_TagString: Untagged
@@ -439,6 +443,7 @@ GameObject:
   - component: {fileID: 2408434281172444526}
   - component: {fileID: 2690507911835215158}
   - component: {fileID: 2030983835835946167}
+  - component: {fileID: 8626172512468491735}
   m_Layer: 5
   m_Name: LeaderLine
   m_TagString: Untagged
@@ -514,6 +519,7 @@ GameObject:
   - component: {fileID: 7772327463266794842}
   - component: {fileID: 4334736039706158824}
   - component: {fileID: 4341500309422902328}
+  - component: {fileID: 1918608197197910628}
   m_Layer: 5
   m_Name: Label
   m_TagString: Untagged
@@ -651,6 +657,7 @@ GameObject:
   - component: {fileID: 7345157939328150786}
   - component: {fileID: 9115915210047490754}
   - component: {fileID: 5040901517306771449}
+  - component: {fileID: 7425718231468747171}
   m_Layer: 5
   m_Name: Label
   m_TagString: Untagged
@@ -788,6 +795,7 @@ GameObject:
   - component: {fileID: 2182986273660363344}
   - component: {fileID: 4425428802419308207}
   - component: {fileID: 4667489108150238263}
+  - component: {fileID: 4864973468053338092}
   m_Layer: 5
   m_Name: Title
   m_TagString: Untagged
@@ -925,6 +933,7 @@ GameObject:
   - component: {fileID: 1770420154420876882}
   - component: {fileID: 6549151835908762700}
   - component: {fileID: 4695392565580070040}
+  - component: {fileID: 323398334728142929}
   m_Layer: 5
   m_Name: Background
   m_TagString: Untagged
@@ -1000,6 +1009,7 @@ GameObject:
   - component: {fileID: 2276769530811247911}
   - component: {fileID: 2164014018697774543}
   - component: {fileID: 224693033867183758}
+  - component: {fileID: 5205118473109757990}
   m_Layer: 5
   m_Name: Sub
   m_TagString: Untagged
@@ -1189,6 +1199,7 @@ GameObject:
   - component: {fileID: 2113879956376073577}
   - component: {fileID: 449828068106556648}
   - component: {fileID: 905910355812956717}
+  - component: {fileID: 660397460094685685}
   m_Layer: 5
   m_Name: Name
   m_TagString: Untagged
@@ -1449,6 +1460,7 @@ GameObject:
   - component: {fileID: 920830579456390713}
   - component: {fileID: 4308392487488329485}
   - component: {fileID: 5643126337095237388}
+  - component: {fileID: 7751317094929994532}
   m_Layer: 5
   m_Name: Right
   m_TagString: Untagged
@@ -1618,6 +1630,7 @@ GameObject:
   - component: {fileID: 5184520292509717173}
   - component: {fileID: 140462953534927666}
   - component: {fileID: 4525216312795376660}
+  - component: {fileID: 1162743698231839023}
   m_Layer: 5
   m_Name: Dot
   m_TagString: Untagged
@@ -1709,6 +1722,7 @@ GameObject:
   - component: {fileID: 7833435336657499216}
   - component: {fileID: 6742470643487046487}
   - component: {fileID: 9107067357837255402}
+  - component: {fileID: 774885667863273043}
   m_Layer: 5
   m_Name: Label
   m_TagString: Untagged
@@ -2071,6 +2085,7 @@ GameObject:
   - component: {fileID: 4568249273189562337}
   - component: {fileID: 4029264774763687833}
   - component: {fileID: 7443075918819767403}
+  - component: {fileID: 2441683262003099649}
   m_Layer: 5
   m_Name: Fill
   m_TagString: Untagged
@@ -2148,6 +2163,7 @@ GameObject:
   - component: {fileID: 66534118649950935}
   - component: {fileID: 1226299140985879556}
   - component: {fileID: 3267522861805394317}
+  - component: {fileID: 6138396436139597409}
   m_Layer: 5
   m_Name: Join
   m_TagString: Untagged
@@ -2364,6 +2380,7 @@ GameObject:
   - component: {fileID: 4542007098393155756}
   - component: {fileID: 1212310351889872225}
   - component: {fileID: 8431693342131421663}
+  - component: {fileID: 5350429799739869474}
   m_Layer: 5
   m_Name: Down
   m_TagString: Untagged
@@ -2456,6 +2473,7 @@ GameObject:
   - component: {fileID: 220927982353103928}
   - component: {fileID: 2259824171560047648}
   - component: {fileID: 7827233775405720178}
+  - component: {fileID: 2542695106147319647}
   m_Layer: 5
   m_Name: Quit
   m_TagString: Untagged
@@ -2672,6 +2690,7 @@ GameObject:
   - component: {fileID: 6737151336309694182}
   - component: {fileID: 2759643051834094533}
   - component: {fileID: 2842523853560101060}
+  - component: {fileID: 3686771056015348250}
   m_Layer: 5
   m_Name: Up
   m_TagString: Untagged
@@ -2762,6 +2781,7 @@ GameObject:
   - component: {fileID: 2116613789391331426}
   - component: {fileID: 3319422972874266873}
   - component: {fileID: 3820755458663281706}
+  - component: {fileID: 940177843012882062}
   m_Layer: 5
   m_Name: Title
   m_TagString: Untagged
@@ -2899,6 +2919,7 @@ GameObject:
   - component: {fileID: 2322672738560969579}
   - component: {fileID: 8146304403323662725}
   - component: {fileID: 6800260246176668249}
+  - component: {fileID: 2329521484871980596}
   m_Layer: 5
   m_Name: Label
   m_TagString: Untagged
@@ -3036,6 +3057,7 @@ GameObject:
   - component: {fileID: 1691826699254220639}
   - component: {fileID: 1305829878249298775}
   - component: {fileID: 5586205385917050339}
+  - component: {fileID: 3023552788380332000}
   m_Layer: 5
   m_Name: LeaderDot
   m_TagString: Untagged
@@ -3218,6 +3240,7 @@ GameObject:
   - component: {fileID: 5059477448688821251}
   - component: {fileID: 1682446665487629649}
   - component: {fileID: 8743556350953929592}
+  - component: {fileID: 1451560522435690353}
   m_Layer: 5
   m_Name: HintPanel
   m_TagString: Untagged
@@ -3349,6 +3372,7 @@ GameObject:
   - component: {fileID: 4189866336921325754}
   - component: {fileID: 5402335486046370714}
   - component: {fileID: 7123142424054183274}
+  - component: {fileID: 615209515560037182}
   m_Layer: 5
   m_Name: Resume
   m_TagString: Untagged
@@ -3564,6 +3588,7 @@ GameObject:
   - component: {fileID: 8565182095834996800}
   - component: {fileID: 5082392292037116306}
   - component: {fileID: 3699099529670161574}
+  - component: {fileID: 8907041405034325950}
   m_Layer: 5
   m_Name: Ammo
   m_TagString: Untagged
@@ -3641,6 +3666,7 @@ GameObject:
   - component: {fileID: 5406616477647872736}
   - component: {fileID: 4734319923636112677}
   - component: {fileID: 2281274396808177997}
+  - component: {fileID: 3772333957570289493}
   m_Layer: 5
   m_Name: Health
   m_TagString: Untagged
@@ -3718,6 +3744,7 @@ GameObject:
   - component: {fileID: 924038633347130679}
   - component: {fileID: 9206603717525800321}
   - component: {fileID: 8134534268619126247}
+  - component: {fileID: 3697059602945834876}
   m_Layer: 5
   m_Name: Placeholder
   m_TagString: Untagged
@@ -3855,6 +3882,7 @@ GameObject:
   - component: {fileID: 1806680431666706255}
   - component: {fileID: 5829218473585300486}
   - component: {fileID: 4134045391205978826}
+  - component: {fileID: 5929737069027409552}
   m_Layer: 5
   m_Name: Text
   m_TagString: Untagged
@@ -3992,6 +4020,7 @@ GameObject:
   - component: {fileID: 1882634799063528027}
   - component: {fileID: 2671860190406596002}
   - component: {fileID: 8915909977178465124}
+  - component: {fileID: 8820424819792413259}
   m_Layer: 5
   m_Name: Value
   m_TagString: Untagged
@@ -4131,6 +4160,7 @@ GameObject:
   - component: {fileID: 7982881849687043173}
   - component: {fileID: 6914463542383237852}
   - component: {fileID: 3594057750559329126}
+  - component: {fileID: 2431741718424929929}
   m_Layer: 5
   m_Name: Template
   m_TagString: Untagged
@@ -4402,6 +4432,7 @@ GameObject:
   - component: {fileID: 4120649155802667475}
   - component: {fileID: 7129362196778401106}
   - component: {fileID: 6672665483479512230}
+  - component: {fileID: 2648612323334629386}
   m_Layer: 5
   m_Name: Back
   m_TagString: Untagged
@@ -4696,6 +4727,7 @@ GameObject:
   - component: {fileID: 4869559514402381431}
   - component: {fileID: 953768651122346416}
   - component: {fileID: 1319327794152158715}
+  - component: {fileID: 3619700565102926245}
   m_Layer: 5
   m_Name: Host
   m_TagString: Untagged
@@ -4911,6 +4943,7 @@ GameObject:
   - component: {fileID: 433472141777582786}
   - component: {fileID: 7380983482585726762}
   - component: {fileID: 3038477079368012131}
+  - component: {fileID: 4420534013339967182}
   m_Layer: 5
   m_Name: Background
   m_TagString: Untagged
@@ -5104,6 +5137,7 @@ GameObject:
   - component: {fileID: 1425470513787864647}
   - component: {fileID: 1075735385022821932}
   - component: {fileID: 5317822755518298207}
+  - component: {fileID: 3351259734099808566}
   m_Layer: 5
   m_Name: Count
   m_TagString: Untagged
@@ -5412,6 +5446,7 @@ GameObject:
   - component: {fileID: 2789345493894678468}
   - component: {fileID: 2820531225906966591}
   - component: {fileID: 5610785990531037625}
+  - component: {fileID: 8109637943482716714}
   m_Layer: 5
   m_Name: Disconnect
   m_TagString: Untagged
@@ -5725,6 +5760,7 @@ GameObject:
   - component: {fileID: 3587810939892723996}
   - component: {fileID: 3109386563676915930}
   - component: {fileID: 2253350526285224120}
+  - component: {fileID: 4658037863996667608}
   m_Layer: 5
   m_Name: Title
   m_TagString: Untagged
@@ -5960,6 +5996,7 @@ GameObject:
   - component: {fileID: 3291021680608388895}
   - component: {fileID: 8821595417846301455}
   - component: {fileID: 9036140150926244987}
+  - component: {fileID: 2812477489897854543}
   m_Layer: 5
   m_Name: Form
   m_TagString: Untagged
@@ -6195,6 +6232,7 @@ GameObject:
   - component: {fileID: 5044732399222434985}
   - component: {fileID: 8749689163522463693}
   - component: {fileID: 7164045105234959921}
+  - component: {fileID: 3133409371142490344}
   m_Layer: 5
   m_Name: Label
   m_TagString: Untagged
@@ -6692,6 +6730,7 @@ GameObject:
   - component: {fileID: 5027914478005537379}
   - component: {fileID: 761745546392525315}
   - component: {fileID: 3255106598695854752}
+  - component: {fileID: 1538840091596622699}
   m_Layer: 5
   m_Name: Address
   m_TagString: Untagged
@@ -6891,6 +6930,7 @@ GameObject:
   - component: {fileID: 9107974084026169769}
   - component: {fileID: 1231472280032024365}
   - component: {fileID: 6094976848589821100}
+  - component: {fileID: 7818895494607526088}
   m_Layer: 5
   m_Name: Number
   m_TagString: Untagged
@@ -7216,6 +7256,7 @@ GameObject:
   - component: {fileID: 3397483488935048723}
   - component: {fileID: 3502622644789097282}
   - component: {fileID: 4726059917776464571}
+  - component: {fileID: 7818606963885536975}
   m_Layer: 5
   m_Name: Label
   m_TagString: Untagged
@@ -7354,6 +7395,7 @@ GameObject:
   - component: {fileID: 2972576915815253912}
   - component: {fileID: 4028857723159785890}
   - component: {fileID: 8312742972814876484}
+  - component: {fileID: 7255943641566848078}
   m_Layer: 5
   m_Name: Left
   m_TagString: Untagged
@@ -7525,6 +7567,7 @@ GameObject:
   - component: {fileID: 7132306819338694581}
   - component: {fileID: 7996116443031742254}
   - component: {fileID: 1372067693987950431}
+  - component: {fileID: 7454609664103035304}
   m_Layer: 5
   m_Name: Quit
   m_TagString: Untagged
@@ -7743,6 +7786,7 @@ GameObject:
   - component: {fileID: 900869690130214189}
   - component: {fileID: 4723242722665650416}
   - component: {fileID: 5235067229005362196}
+  - component: {fileID: 5854894838601250797}
   m_Layer: 5
   m_Name: PromptPanel
   m_TagString: Untagged
@@ -7860,3 +7904,663 @@ CanvasGroup:
   m_Interactable: 1
   m_BlocksRaycasts: 1
   m_IgnoreParentGroups: 0
+--- !u!114 &6072088915902123555
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 46774017415664158}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 4
+  alpha: 1
+--- !u!114 &4658037863996667608
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7289068735593306766}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 0
+  alpha: 1
+--- !u!114 &3619700565102926245
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6796531802727006348}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 6
+  alpha: 1
+--- !u!114 &6138396436139597409
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2949827096552871778}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 6
+  alpha: 1
+--- !u!114 &7454609664103035304
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9008923591218494766}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 6
+  alpha: 1
+--- !u!114 &774885667863273043
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2471668533743882616}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 1
+  alpha: 1
+--- !u!114 &1538840091596622699
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8404952887042766878}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 3
+  alpha: 1
+--- !u!114 &3697059602945834876
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5223784529530489976}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 1
+  alpha: 1
+--- !u!114 &5929737069027409552
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5348671510385135149}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 0
+  alpha: 1
+--- !u!114 &7190626589649223677
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 457098271886448279}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 3
+  alpha: 1
+--- !u!114 &5205118473109757990
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1159736069908653106}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 0
+  alpha: 1
+--- !u!114 &3686771056015348250
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3216886851922166776}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 0
+  alpha: 0.9
+--- !u!114 &5350429799739869474
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3082823899196855943}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 0
+  alpha: 0.9
+--- !u!114 &7255943641566848078
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8646460850314773110}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 0
+  alpha: 0.9
+--- !u!114 &7751317094929994532
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2293120134853616869}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 0
+  alpha: 0.9
+--- !u!114 &1162743698231839023
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2410896317856370225}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 0
+  alpha: 0.9
+--- !u!114 &2648612323334629386
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5976538994371181442}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 3
+  alpha: 1
+--- !u!114 &4393593837820125627
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 140065444195190790}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 0
+  alpha: 1
+--- !u!114 &1918608197197910628
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1011231537585804040}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 0
+  alpha: 1
+--- !u!114 &8626172512468491735
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 840363338965501498}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 0
+  alpha: 0.75
+--- !u!114 &3023552788380332000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3322912073876071244}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 0
+  alpha: 1
+--- !u!114 &5854894838601250797
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9145596859144469962}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 3
+  alpha: 1
+--- !u!114 &7425718231468747171
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1082621138577916653}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 0
+  alpha: 1
+--- !u!114 &1451560522435690353
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3586516915218870977}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 3
+  alpha: 1
+--- !u!114 &3133409371142490344
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7755204065675515537}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 0
+  alpha: 1
+--- !u!114 &2329521484871980596
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3295900402231832900}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 0
+  alpha: 1
+--- !u!114 &7818606963885536975
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8424438330705522203}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 1
+  alpha: 1
+--- !u!114 &660397460094685685
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1371802015193224365}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 1
+  alpha: 1
+--- !u!114 &8907041405034325950
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4094782563211008502}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 3
+  alpha: 1
+--- !u!114 &2812477489897854543
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7640250165418213640}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 1
+  alpha: 1
+--- !u!114 &3351259734099808566
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7077986677283213586}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 0
+  alpha: 1
+--- !u!114 &4420534013339967182
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6996411355498028566}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 5
+  alpha: 1
+--- !u!114 &4864973468053338092
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1095408241290747998}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 0
+  alpha: 1
+--- !u!114 &615209515560037182
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3781619181386686288}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 6
+  alpha: 1
+--- !u!114 &8109637943482716714
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7181605133434585877}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 6
+  alpha: 1
+--- !u!114 &2542695106147319647
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3190541253529598737}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 6
+  alpha: 1
+--- !u!114 &323398334728142929
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1137249699569392606}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 4
+  alpha: 1
+--- !u!114 &1443269203537526387
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 26012359178478673}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 0
+  alpha: 1
+--- !u!114 &7818895494607526088
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8410216665734759432}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 0
+  alpha: 1
+--- !u!114 &3772333957570289493
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4278422046594522718}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 3
+  alpha: 1
+--- !u!114 &940177843012882062
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3246554136330134098}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 2
+  alpha: 1
+--- !u!114 &2441683262003099649
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2767056271168029593}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 2
+  alpha: 1
+--- !u!114 &8820424819792413259
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5349447793795156310}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 0
+  alpha: 1
+--- !u!114 &2431741718424929929
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5657141370996754088}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3e4f885bea5974e964c6194077d036, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.UI::Hotshot.UI.UiThemeColour
+  theme: {fileID: 11400000, guid: 072b7485d8c399f4e969390af40e08dd, type: 2}
+  role: 3
+  alpha: 1

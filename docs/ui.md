@@ -8,13 +8,13 @@ The game's screens: main menu, HUD, pause menu, connecting screen. Not the debug
 |---|---|
 | The four canvases | `AppRoot.prefab`: `MainMenuCanvas` (`MainMenuScreen`), `HUDCanvas` (`HudController`), `PauseCanvas` (`PauseMenuScreen`), `ConnectingOverlay`. `UIRoot` switches them |
 | Layout and look | The objects under the canvases: edit them in the prefab |
-| Live colours | `Data/UI/UI Theme.asset` (`UiTheme`): text, dim text, danger, box. What the HUD switches to while playing (hurt, low health, downed, teammates) |
+| Colours | `Data/UI/UI Theme.asset` (`UiTheme`): text, dim text, danger, box, menu and pause backgrounds. Every coloured element has a `UiThemeColour` (role: Text, Dim, Danger, Box, Menu/Pause Background, Menu Item) that takes its colour from there; the HUD uses the same colours for what it changes while playing |
 | Font | `UI/Fonts/BarlowCondensed-Regular.ttf` and its TMP asset, `BarlowCondensed-Regular SDF` |
 | Sprites | `UI/Sprites/`: Box (rounded, sliced: every panel), White (lines, bars), Ring (revive), Dot (leader line's end), Vignette (hurt flash) |
 
 ## Changing it
 
-Edit the objects in `AppRoot.prefab` (open the prefab; the scenes' AppRoot instances should carry no UI overrides). It's laid out for 1920 x 1080, scaled by screen height, anchored to the corners. Keep to the style: dark see-through Box panels, amber text (Barlow Condensed, caps, a little letter spacing), the big numbers bold. The colours the HUD sets while playing come from the UI Theme, so a colour changed on an object can be overridden there; change both. The layout was first made by a one-off builder (removed; it's in the git history, commit fd73d2a).
+Edit the objects in `AppRoot.prefab` (open the prefab; the scenes' AppRoot instances should carry no UI overrides). It's laid out for 1920 x 1080, scaled by screen height, anchored to the corners. Keep to the style: dark see-through Box panels, amber text (Barlow Condensed, caps, a little letter spacing), the big numbers bold. **Colours come from the UI Theme**: change them there, not on the objects (a `UiThemeColour` overwrites them). Edits show at once in Play mode and in Prefab Mode; the AppRoot copies in the scenes keep their saved colours in the Editor (applying there would make scene overrides) and pick the theme up when playing. A new coloured element: add `UiThemeColour`, set the theme and a role (alpha below 1 for something fainter, e.g. the crosshair at 0.9). A menu item is a Button on its text with role Menu Item: the theme's dim colour, bright under the mouse. What the HUD colours itself (health number and box, downed title and bar fill, teammate value and row box) has one too, for the Prefab Mode preview; while playing the HUD sets those every frame (red when low, the hurt flash), so it wins. Left without one: the hurt flash (all HUD), the downed screen's black tint, the key icons. The layout was first made by a one-off builder (removed; it's in the git history, commit fd73d2a).
 
 While paused, the HUD's Canvas is switched off (`UIRoot`), not the object: it keeps updating underneath (timers, the downed grey).
 
