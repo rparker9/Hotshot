@@ -9,6 +9,8 @@ namespace Hotshot.Characters
     ///   Up ──knockdown──▶ Down ──settled──▶ GettingUp ──blend done──▶ Up
     ///                       ▲                    │
     ///                       └──── knocked down again (not the server: others can lag a whole get-up)
+    ///   Any of them ──died──▶ Dead ──respawned (server)──▶ GettingUp (a teleport)
+    ///   Down is held (no getting up) while CharacterLife keeps a downed player down.
     ///
     /// SetPhase runs the old phase's Exit, then the new phase's Enter. Everything a phase turns on or off (the
     /// motor, the Animator, the physics skeleton, the camera, the eyes) is in those two, never elsewhere, so a
@@ -34,12 +36,13 @@ namespace Hotshot.Characters
                 return;
             }
 
-            Exit(_phase);
+            Phase from = _phase;
+            Exit(from, next);
             _phase = next;
             _phaseFrame = Time.frameCount;
             _phaseStartTime = Time.time;
             _reported.Clear();
-            Enter(next);
+            Enter(next, from);
         }
 
         private bool IsAllowed(Phase from, Phase to) => (from, to) switch
@@ -47,7 +50,10 @@ namespace Hotshot.Characters
             (Phase.Up, Phase.Down) => true,
             (Phase.Down, Phase.GettingUp) => true,
             (Phase.GettingUp, Phase.Up) => true,
-            (Phase.GettingUp, Phase.Down) => !IsServer,   // the server only knocks down from Up
+            (Phase.GettingUp, Phase.Down) => !IsServer || _keptDown,   // the server only knocks down from Up, or keeps the downed down
+            (_, Phase.Dead) => true,
+            (Phase.Dead, Phase.GettingUp) => true,   // respawned
+            (Phase.Dead, Phase.Down) => !IsServer,   // others: respawned and knocked down again before they saw it
             _ => false,
         };
 
@@ -55,9 +61,9 @@ namespace Hotshot.Characters
         // EXIT
         // ============================================================
 
-        private void Exit(Phase phase)
+        private void Exit(Phase phase, Phase next)
         {
-            if (phase == Phase.Down)
+            if (phase is Phase.Down or Phase.Dead && next != Phase.Dead)   // dying: the camera stays on the body
             {
                 // Straight back into your eyes on the ground: they rise with the body as it blends up.
                 if (_player.IsLocal && _player.View != null) _player.View.ClearThirdPerson(cut: true);
@@ -68,23 +74,25 @@ namespace Hotshot.Characters
         // ENTER
         // ============================================================
 
-        private void Enter(Phase phase)
+        private void Enter(Phase phase, Phase from)
         {
             switch (phase)
             {
-                case Phase.Down: EnterDown(); break;
+                case Phase.Down:
+                case Phase.Dead: EnterLimp(from); break;
                 case Phase.GettingUp: EnterGettingUp(); break;
                 case Phase.Up: EnterUp(); break;
             }
         }
 
         /// <summary>
-        /// The animation stops. Server: the physics skeleton takes over from the pose the body has now, launched,
-        /// and the character drops what it carries. Others: the bones play back the server's pose. Owner: the
-        /// controller stops (the body moves the root now).
+        /// Down or dead. The animation stops. Server: the physics skeleton takes over from the pose the body has now,
+        /// launched, and the character drops what it carries. Others: the bones play back the server's pose. Owner: the
+        /// controller stops (the body moves the root now). Dying while down changes none of that: the body carries on.
         /// </summary>
-        private void EnterDown()
+        private void EnterLimp(Phase from)
         {
+            bool carryOn = from == Phase.Down;
             if (_animator != null) _animator.enabled = false;
 
             if (IsOwner)
@@ -96,14 +104,16 @@ namespace Hotshot.Characters
 
             if (IsServer)
             {
-                PhysicsOnAt(_launch, _impactPoint, _push);
+                if (!carryOn) PhysicsOnAt(_launch, _impactPoint, _push);
                 _downTime = _stillTime = 0f;
+                _restSent = false;
                 ServerSetDown();
                 if (_player.Interaction != null) _player.Interaction.ServerDrop();   // the load spills
             }
             else
             {
-                RemoteStartPose();
+                if (!carryOn) RemoteStartPose();
+                if (_phase == Phase.Dead && _poses.Count == 0) AskForPoseServerRpc();   // joined late: a body at rest sends nothing
             }
         }
 
@@ -160,8 +170,10 @@ namespace Hotshot.Characters
         {
             PhysicsOff();
             if (_animator != null) _animator.enabled = true;
-            if (_phase == Phase.Down && _player.IsLocal && _player.View != null) _player.View.ClearThirdPerson(cut: true);
+            if (IsLimp && _player.IsLocal && _player.View != null) _player.View.ClearThirdPerson(cut: true);
             _phase = Phase.Up;
+            ServerOutOfWorld = false;
+            _keptDown = false;
             _getUpTeleported = false;
             _stun.Clear();
             _poses.Clear();
@@ -185,6 +197,7 @@ namespace Hotshot.Characters
                     break;
 
                 case Phase.Down:
+                case Phase.Dead:
                     Expect(!animatorOn, "the Animator off");
                     Expect(!_player.IsSeated, "not seated (the server refuses seats while down)");
                     if (IsServer)

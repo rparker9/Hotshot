@@ -95,6 +95,13 @@ namespace Hotshot.Combat
                 _current.Value = Mathf.Clamp(_current.Value + change, 1f, maxHealth);
         }
 
+        /// <summary>SERVER: health back, up to the maximum. Works from 0 too (a revive, a respawn).</summary>
+        public void ServerHeal(float amount)
+        {
+            if (!RequireServer() || amount <= 0f) return;
+            _current.Value = Mathf.Min(maxHealth, _current.Value + amount);
+        }
+
         /// <summary>SERVER: take damage. Logs an error if called anywhere else.</summary>
         public void ServerApplyDamage(in DamageInfo info)
         {

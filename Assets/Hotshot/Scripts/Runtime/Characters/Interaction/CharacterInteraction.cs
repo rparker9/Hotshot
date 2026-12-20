@@ -3,6 +3,7 @@ using Unity.Netcode;
 using UnityEngine;
 using Hotshot.Core;
 using Hotshot.Interaction;
+using Hotshot.World;
 
 namespace Hotshot.Characters
 {
@@ -97,6 +98,7 @@ namespace Hotshot.Characters
         private Vector3 _lookedAtPoint;
         private float _nextCarryUpdate;
         private readonly List<ModeAction> _modeActions = new(2);
+        private Interactable _holding;   // a held use under way (a revive): let go when Interact is released
 
         // ---- All machines ----
         private CharacterRoot _player;
@@ -158,7 +160,20 @@ namespace Hotshot.Characters
         {
             if (!IsOwner) return;
             var target = _lookedAt != null ? new NetworkBehaviourReference(_lookedAt) : default;
+            if (_lookedAt != null && _lookedAt.IsHeldUse) _holding = _lookedAt;
             PrimaryActionServerRpc(target, _lookedAt != null ? _lookedAtPoint : Vector3.zero);
+        }
+
+        /// <summary>
+        /// Every frame: is Interact still held (on foot, standing)? A held use stops when it's let go or you look
+        /// away from it, and the server is told.
+        /// </summary>
+        public void SetUseHeld(bool held)
+        {
+            if (!IsOwner || _holding == null) return;
+            if (held && _lookedAt == _holding) return;
+            if (_holding != null && _holding.IsSpawned) ReleaseServerRpc(new NetworkBehaviourReference(_holding));
+            _holding = null;
         }
 
         /// <summary>Q: throw what you're holding.</summary>
@@ -237,13 +252,13 @@ namespace Hotshot.Characters
 
             foreach (var hit in hits)
             {
-                Transform t = hit.collider.transform;
+                Transform t = OwnerOf(hit.collider);
                 if (t.IsChildOf(transform)) continue;
                 if (_held != null && t.IsChildOf(_held.transform)) continue;
 
                 // The first other thing hit is what we're pointing at; it's either usable or it's in the way.
                 Interactable best = null;
-                foreach (Interactable candidate in hit.collider.GetComponentsInParent<Interactable>())
+                foreach (Interactable candidate in t.GetComponentsInParent<Interactable>())
                 {
                     if (!candidate.isActiveAndEnabled || !IsUsable(candidate) || !candidate.CanInteractLocal(this)) continue;
                     Vector3 at = candidate.PointFor(hit.point);
@@ -275,14 +290,24 @@ namespace Hotshot.Characters
 
             foreach (var hit in hits)
             {
-                Transform t = hit.collider.transform;
+                Transform t = OwnerOf(hit.collider);
                 if (t.IsChildOf(transform)) continue;
                 if (_held != null && t.IsChildOf(_held.transform)) continue;
-                if (hit.collider.GetComponentInParent<NetworkObject>() == target.NetworkObject) return true;
+                if (t.GetComponentInParent<NetworkObject>() == target.NetworkObject) return true;
                 blocker = hit.collider;
                 return false;
             }
             return true;
+        }
+
+        /// <summary>
+        /// What a collider is part of: itself, or for physics kept outside its body (a downed character's physics
+        /// skeleton, on the host) the body it belongs to.
+        /// </summary>
+        private static Transform OwnerOf(Collider c)
+        {
+            BodyLink link = c.GetComponentInParent<BodyLink>();
+            return link != null && link.Body is Component body ? body.transform : c.transform;
         }
 
         /// <summary>Hands full: you can still use things, but not pick up a second object.</summary>

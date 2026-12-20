@@ -30,6 +30,8 @@ namespace Hotshot.Core
         /// <summary>To this spot (its feet or body there), upright, stopped.</summary>
         TargetResult Teleport(Vector3 to);
         TargetResult Flip();
+        /// <summary>A downed character gets up; a dead player comes back. Nothing else can.</summary>
+        TargetResult Revive() => TargetResult.Skip("can't be revived");
         /// <summary>"ammo" or "forms".</summary>
         TargetResult Give(string what);
     }

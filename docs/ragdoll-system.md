@@ -19,6 +19,7 @@ The **server** (the host) decides when a character goes down and **simulates** e
 | `CharacterRagdoll.Pose.cs` | The pose stream: packing, the server sending once per tick, buffering and playback on clients |
 | `CharacterRagdoll.Body.cs` | Being pushed by shots, blasts and fields (`IWorldBody`, see `world-bodies.md`) |
 | `CharacterRagdoll.Debug.cs` | What the F3 overlay shows (`DebugPhase`, `DebugRows`), each machine's role, and `ServerDebugKnockDown` (the console's `knockdown`, the overlay's button) |
+| `CharacterLife.cs` | Going down, dying, revives and respawning (see `character-system.md`); drives `ServerKeepDown`, `ServerRevive`, `ServerDie`, `ServerRespawn` |
 | `CharacterFood.cs` | Makes a character edible (NPC_Dummy): connects claimants' eating to the ragdoll (see below) |
 | `Characters/Debug/CharacterDebugSubject.cs` | The character's F3 sheet and console target |
 
@@ -28,6 +29,7 @@ The **server** (the host) decides when a character goes down and **simulates** e
 Up ──knockdown──▶ Down ──settled──▶ GettingUp ──blend done──▶ Up
                     ▲                    │
                     └── knocked down again (clients only: they can lag a whole get-up)
+Any of them ──died──▶ Dead ──respawned──▶ GettingUp (a teleport)
 ```
 
 - **Up**: the Animator drives the body; the physics skeleton is off (costs nothing).
@@ -35,6 +37,8 @@ Up ──knockdown──▶ Down ──settled──▶ GettingUp ──blend do
   - Server: Animator off, physics skeleton on and launched, visible bones copy it, the character drops what they carry.
   - Clients: Animator off, bones play back the server's pose.
   - The owner, as well: motor off, deck forgotten, the root follows the body, input is look-only. For the local player only, the camera orbits the body (cut, no blend).
+- **Kept down** (`ServerKeepDown`, a downed player): Down, but it doesn't get up by itself; from Up it drops at the speed it had, from GettingUp it falls back (the one time the server goes GettingUp → Down). `ServerRevive` gets up at once from where it lies, without waiting to settle. Falling out of the world while kept down only sets `ServerOutOfWorld` (CharacterLife then kills them).
+- **Dead** (`ServerDie`, from `CharacterLife`): limp like Down, but it never gets up by itself. From Up or GettingUp it drops at the speed it had (a new knockdown number); from Down the body just carries on. Shots, blasts and fields still move it. While it moves the pose streams as usual; once every bone is asleep it's sent once more, reliably, then nothing. A late joiner asks for it (`AskForPoseServerRpc`). A player's ends with `ServerRespawn(at)`: GettingUp at a free spot on the ground there, as a teleport (everyone snaps, no blend). Clients follow from Dead to GettingUp like from Down. An NPC's ends when it's despawned (`ResetToUp`).
 - **GettingUp**: the fallen pose is saved, the physics skeleton goes off (server), the owner's motor comes back at the get-up spot the server chose (teleporting the NetworkTransform if flagged), the Animator comes back, and over `Blend Time` the bones blend from the fallen pose into the animation. The local player's camera cuts back to first person and the eyes snap to the head.
 
 Rules:
@@ -90,7 +94,7 @@ Why separate: rigidbodies under a parent that moves get disturbed by it. Keeping
 
 ## Networking
 
-**Phase**: `NetworkVariable<RagdollState>`, server-write: `Down`, `Knockdowns` (counter, wraps, compared only), and when up `GetUpPos` (where the owner puts its controller) and `Teleported` (somewhere else: snap, don't blend).
+**Phase**: `NetworkVariable<RagdollState>`, server-write: `Down` (down or dead), `Dead`, `Knockdowns` (counter, wraps, compared only), and when up `GetUpPos` (where the owner puts its controller) and `Teleported` (somewhere else: snap, don't blend).
 
 - The server writes it on knockdown (`ServerSetDown`) and get-up (`ServerSetUp`).
 - Clients don't react to changes. Every frame `RemoteReconcile` compares their phase with the synced one and calls `SetPhase` to catch up. Missed changes, two changes in one tick and late joins all end in the right phase. A whole knockdown that came and went unseen is counted as "missed" in F3.
@@ -167,7 +171,7 @@ What runs: the values on the `Character` prefab, which `Player` and `NPC_Dummy` 
 ## Known limits
 
 - Passive only: limbs move from the launch momentum; nothing drives them mid-air.
-- Characters don't die yet, so there's no "die while down" path (an eaten NPC is simply despawned).
+- A respawn keeps the way they faced when they died, not the PlayerSpawn's.
 - A client's own hard landings start late for them (see the cost of server authority).
 - `Max Down Time` can stand a client's player up while the body is still sliding; the owner's root lags the server's body by the playback delay, so the get-up blend can slide a little.
 - Other physics components under the hips at startup would be treated as ragdoll bones and stripped.
@@ -176,11 +180,7 @@ What runs: the values on the `Character` prefab, which `Player` and `NPC_Dummy` 
 
 ## Next (in the likely order)
 
-### 1. Death
-
-A **Dead** phase that never gets up: the body stays simulated until it settles, then freezes (physics off, last pose kept on every machine), with a corpse lifetime or cleanup rule. It fits the current structure: one more phase, its Enter/Exit, its invariants, and a flag in `RagdollState`. Needed now: NPCs can take damage but can't die.
-
-### 2. Active (euphoria-style) ragdoll
+### 1. Active (euphoria-style) ragdoll
 
 The physics skeleton is the place for it, on the server. The usual shape:
 1. Convert the copied joints to **ConfigurableJoints** (in `CopyJoint`) so they can have angular drives.

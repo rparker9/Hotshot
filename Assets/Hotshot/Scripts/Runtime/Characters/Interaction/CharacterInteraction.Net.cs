@@ -39,6 +39,13 @@ namespace Hotshot.Characters
             ServerDrop(); // nothing usable in view: E lets go
         }
 
+        /// <summary>Let go of a held use (a revive). Not refused while down: letting go is always fine.</summary>
+        [Rpc(SendTo.Server)]
+        private void ReleaseServerRpc(NetworkBehaviourReference targetRef)
+        {
+            if (targetRef.TryGet(out Interactable target)) target.ServerRelease(this, OwnerClientId);
+        }
+
         [Rpc(SendTo.Server)]
         private void ThrowServerRpc()
         {

@@ -64,7 +64,7 @@ namespace Hotshot.Interaction
         /// The point in the world the prompt refers to: Prompt Anchor if set, otherwise the centre of this
         /// object's renderers (or its position if it has none).
         /// </summary>
-        public Vector3 PromptPoint
+        public virtual Vector3 PromptPoint
         {
             get
             {
@@ -109,6 +109,20 @@ namespace Hotshot.Interaction
             Gizmos.color = new Color(0.91f, 0.71f, 0.35f, 0.6f);
             Gizmos.DrawWireSphere(PromptPoint, interactRange);
         }
+
+        /// <summary>
+        /// Used by holding Interact, not one press (a revive): the interactor tells the server when you let go or look
+        /// away (ServerRelease). Most things: no.
+        /// </summary>
+        public virtual bool IsHeldUse => false;
+
+        /// <summary>SERVER: the interactor let go of a held use (IsHeldUse). Called even if it never started.</summary>
+        public void ServerRelease(IInteractor interactor, ulong clientId)
+        {
+            if (RequireServer()) OnServerRelease(interactor, clientId);
+        }
+
+        protected virtual void OnServerRelease(IInteractor interactor, ulong clientId) { }
 
         /// <summary>Prompt used when Verb is left empty.</summary>
         protected virtual string DefaultVerb => "Use";

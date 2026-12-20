@@ -44,8 +44,13 @@ namespace Hotshot.Characters
             // The aim first, so everything after (the interaction raycast, the shot) uses this frame's view.
             ApplyLook(intent, dt);
 
+            // A held use (a revive) lasts while Interact is held, on foot and standing.
+            bool down = Ragdoll != null && Ragdoll.IsDown;
+            if (Interactor != null)
+                Interactor.SetUseHeld(intent.InteractHeld && !down && (Seat == null || Seat.Mode == CharacterMode.OnFoot));
+
             // Knocked down (ragdoll): look around, nothing else. The trigger lets go.
-            if (Ragdoll != null && Ragdoll.IsDown)
+            if (down)
             {
                 UpdateWeapon(default, allowed: false);
                 return;

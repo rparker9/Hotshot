@@ -316,6 +316,8 @@ GameObject:
   - component: {fileID: 6914431616087682025}
   - component: {fileID: 156416288448935901}
   - component: {fileID: 2890948589390795441}
+  - component: {fileID: 3575807851140400736}
+  - component: {fileID: -6279677249980577324}
   m_Layer: 3
   m_Name: Character
   m_TagString: Player
@@ -717,7 +719,8 @@ MonoBehaviour:
     m_Bits: 257
   obstaclePadding: 0.15
   ignoreHeldCollision: 1
-  throwImpulse: 120
+  throwSpeed: 12
+  throwPush: 0.15
   eye: {fileID: 5164063342185096184}
 --- !u!114 &1260412740578818392
 MonoBehaviour:
@@ -792,6 +795,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Hotshot.Player::Hotshot.Player.PlayerRagdoll
   ShowTopMostFoldoutHeaderGroup: 1
+  knockOverSpeed: 4
   debugLaunchSpeed: 5
   debugLift: 3
   poseDelay: 0.1
@@ -840,6 +844,44 @@ MonoBehaviour:
   stiffness: 170
   damping: 15
   localPlayerScale: 0.3
+--- !u!114 &3575807851140400736
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 754087115129105432}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 32d177b5ceae82c46a95c37bfaf8756e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.Characters::Hotshot.Characters.CharacterLife
+  ShowTopMostFoldoutHeaderGroup: 1
+  bleedOutTime: 30
+  reviveTime: 3
+  reviveHealth: 30
+  respawnDelay: 5
+  corpseTime: 60
+  regenDelay: 6
+  regenRate: 5
+--- !u!114 &-6279677249980577324
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 754087115129105432}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d1c6dd6a1f512b04fbef373ab9e0313b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.Characters::Hotshot.Characters.CharacterRevive
+  ShowTopMostFoldoutHeaderGroup: 1
+  verb: Revive
+  priority: 0
+  promptAnchor: {fileID: 0}
+  promptRadius: 0.35
+  interactRange: 2.5
 --- !u!1 &790930942084468401
 GameObject:
   m_ObjectHideFlags: 0

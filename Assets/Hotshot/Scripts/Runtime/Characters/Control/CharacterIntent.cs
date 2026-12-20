@@ -35,6 +35,7 @@ namespace Hotshot.Characters
 
         // ---- Hands ----
         public bool Interact;     // this tick: use what's in front; seated: get out
+        public bool InteractHeld; // held down: keep using something that takes a while (a revive)
         public bool Throw;        // this tick
         public bool Fire;         // held
         public bool Aim;          // held: aim down sights

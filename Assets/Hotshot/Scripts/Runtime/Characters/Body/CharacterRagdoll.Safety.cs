@@ -42,10 +42,13 @@ namespace Hotshot.Characters
                 _lastSafePos = feet;
         }
 
+        /// <summary>SERVER, while limp: the physics body is below Kill Height (or lost).</summary>
+        private bool BelowWorld => PhysPelvis.position.y < killHeight || float.IsNaN(PhysPelvis.position.y);
+
         /// <summary>SERVER, every physics step while down: true if the body fell out of the world (and got them up).</summary>
         private bool OutOfWorld()
         {
-            if (!(PhysPelvis.position.y < killHeight) && !float.IsNaN(PhysPelvis.position.y)) return false;
+            if (!BelowWorld) return false;
             Debug.LogError($"[CharacterRagdoll] {name}: the body fell out of the world (below {killHeight} m). " +
                            $"Up at the last safe place, {_lastSafePos}.", this);
             _getUpPos = _lastSafePos;

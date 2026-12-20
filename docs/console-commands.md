@@ -73,6 +73,7 @@ Examples: `knockdown @l`, `remove @e[type=claimant]`, `tp @p @s`, `give @e[type=
 | `spawn` | `spawn <claimant \| npc \| food \| zerog> [x y z] [biomass]` | Spawns something |
 | `remove` | `remove <targets>` | Despawns them |
 | `kill` | `kill <targets>` | Kills them |
+| `revive` | `revive <targets>` | Gets the downed up, brings dead players back |
 | `knockdown` | `knockdown <targets>` | Knocks them off their feet |
 | `stun` | `stun <targets> [seconds]` | Takes away their control for a while |
 | `tp` | `tp <targets> <x y z \| target>` | Moves them |
@@ -123,12 +124,23 @@ remove @e[type=npc]
 
 `kill <targets>`
 
-Kills them through their health, as if shot: a claimant dies and stays as a body, a vehicle is wrecked. Characters can’t die yet, so they’re skipped with a note. Host only.
+Kills them through their health, as if shot: a claimant dies and stays as a body, a vehicle is wrecked, an NPC dies where it is (its body is cleared away after a minute), a player goes down (pulled out of any seat). Kill someone downed to finish them. Playing alone, a downed player dies at once: nobody can revive them. Host only.
 
 ```
 kill @l
 kill @e[type=claimant]
 kill @e[type=vehicle]
+```
+
+### revive
+
+`revive <targets>`
+
+Downed players get up where they lie with their revive health (30); dead players come back at the PlayerSpawn with full health, without waiting. NPCs stay dead; anyone alive is skipped. Host only.
+
+```
+revive @s
+revive @e[type=player]
 ```
 
 ### knockdown
@@ -253,4 +265,4 @@ unbind f7
 | `remove @s` | `remove: players can't be removed` |
 | `tp @s` | `tp: missing a position or target (tp <targets> <x y z \| target>)` |
 
-**Partial results.** When a target picks some things a command can’t act on, it acts on the rest and says what it skipped: `kill @e` reports `killed 4 claimants, wrecked 1 vehicle; skipped 3 players (characters can't die yet)`.
+**Partial results.** When a target picks some things a command can’t act on, it acts on the rest and says what it skipped: `kill @e` reports `killed 4 claimants, wrecked 1 vehicle; skipped 2 claimants (already dead)`.

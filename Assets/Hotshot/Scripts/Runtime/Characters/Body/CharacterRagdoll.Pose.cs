@@ -52,27 +52,69 @@ namespace Hotshot.Characters
         private int _lastSentTick = -1;
         private uint[] _sendBones;   // reused: the message is written out as soon as it's sent
 
+        private bool _restSent;
+
+        /// <summary>
+        /// Server, every frame while limp: the pose, once per network tick. A dead body that has come to rest sends it once
+        /// more, reliably, then nothing until something moves it.
+        /// </summary>
+        private void ServerSendLimpPose()
+        {
+            if (_phase == Phase.Dead && Asleep())
+            {
+                if (_restSent) return;
+                _restSent = true;
+                RestPoseTargetRpc(MakePose(), RpcTarget.NotServer);
+                return;
+            }
+            _restSent = false;
+            ServerSendPose();
+        }
+
+        private bool Asleep()
+        {
+            foreach (Rigidbody body in _phys)
+                if (!body.IsSleeping()) return false;
+            return true;
+        }
+
         /// <summary>Server, every frame while down: send the pose as drawn, once per network tick (or now, if forced).</summary>
         private void ServerSendPose(bool force = false)
         {
             int tick = NetworkManager.LocalTime.Tick;
             if (!force && tick == _lastSentTick) return;
             _lastSentTick = tick;
+            PoseRpc(MakePose());
+        }
 
-            _sendBones ??= new uint[_bones.Length];
+        private PoseSnapshot MakePose()
+        {
+            _sendBones ??= new uint[_bones.Length];   // written out as soon as it's sent, so it can be reused
             for (int i = 1; i < _bones.Length; i++) _sendBones[i] = PackedRotation.Pack(_bones[i].localRotation);
-            PoseRpc(new PoseSnapshot
+            return new PoseSnapshot
             {
                 Time = NetworkManager.LocalTime.Time,
                 Knockdowns = _knockdowns,
                 PelvisPos = pelvis.position,
                 PelvisRot = PackedRotation.Pack(pelvis.rotation),
                 Bones = _sendBones,
-            });
+            };
         }
 
         [Rpc(SendTo.NotServer, Delivery = RpcDelivery.Unreliable)]
         private void PoseRpc(PoseSnapshot snapshot) => ReceivePose(snapshot);
+
+        /// <summary>One that has to arrive: where a dead body came to rest, or a newcomer's first look at one.</summary>
+        [Rpc(SendTo.SpecifiedInParams)]
+        private void RestPoseTargetRpc(PoseSnapshot snapshot, RpcParams rpcParams) => ReceivePose(snapshot);
+
+        /// <summary>A client that has no pose of a limp body (it joined late) asks for one.</summary>
+        [Rpc(SendTo.Server)]
+        private void AskForPoseServerRpc(RpcParams rpcParams = default)
+        {
+            if (_ready && IsLimp)
+                RestPoseTargetRpc(MakePose(), RpcTarget.Single(rpcParams.Receive.SenderClientId, RpcTargetUse.Temp));
+        }
 
         // ============================================================
         // CLIENTS: BUFFER AND PLAY BACK

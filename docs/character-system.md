@@ -77,6 +77,7 @@ Rule: shared code never references player code. It reaches the camera through `I
 - **Held** (server writes, `CharacterInteraction`): the object in the character's hands.
 - **Seat** (server writes, vehicle seating through `ISeatOccupant`): which vehicle seat.
 - **Ragdoll** (server writes): see the ragdoll doc.
+- **Life** (server writes, `CharacterLife`): Alive, Downed or Dead. See "Living, going down, dying" below.
 - Shots: the owner predicts, the server validates (`ShotValidator`). Server-owned shooters take the host path.
 - **Loadout** (`CharacterLoadout`): one `FamilyState` per mod gun family (server writes: form, unlocked forms, ammo pool, serial) and the family in hand (owner writes, so switching is instant). Form changes are owner requests (`FormServerRpc`); a new serial rebuilds that family's `ShotValidator`, and the gun morphs (put away, draw).
 - **Ammo**: no magazines, no reloading. The server spends a round from the family's pool for every accepted shot; the owner shows the synced pool minus its own shots not yet counted (reset when the server refuses one for firing too fast or an empty pool, or 1 s after the last shot; other refusals wait for that timeout).
@@ -101,12 +102,32 @@ Change something every character shares in `Character`; it flows to both variant
 - **Files**: `Data/Weapons/Mod Gun.asset`, surfaces in `Data/Weapons/Surfaces/`, forms in `Data/Weapons/Forms/`; the model (`Gun Model Full`), `Heavy Shell`, `Tracer` in `Prefabs/Weapons/`; their materials in `Materials/Weapons/`; sounds in `Audio/Clips/Weapons/`.
 - Controls: 1-4 a family; the same key again its next unlocked form; X holsters; scroll steps through the families.
 
+## Living, going down, dying
+
+`CharacterLife` (Characters/Body), on the server. Health is `Health` (Combat), synced; `ServerHeal` brings it back.
+
+```
+Alive ──0 health──▶ Downed ──revived──▶ Alive (30 health)
+  │  (NPCs: straight to Dead)  └──bled out / killed / nobody left standing──▶ Dead
+Dead ──5 s (players)──▶ Alive at the PlayerSpawn, full health
+Dead ──60 s (NPCs)──▶ despawned
+```
+
+- **Downed** (players only): pulled out of any seat (a driver's truck rolls on as a runaway), the ragdoll kept down (`ServerKeepDown`), look only, the camera on the body. Health is 0, so shots do nothing more. `Bleed Out Time` (30 s) counts down, paused while someone revives.
+- **Revive**: a teammate holds Interact on the body (`CharacterRevive`, an `Interactable` with `IsHeldUse`: `CharacterInteraction` tells the server when Interact is let go or they look away). `Revive Time` (3 s); stops if the reviver goes down, sits, or drifts more than 1 m past the prompt's range. One reviver at a time.
+- **Nobody left standing** (every player downed or dead, or playing alone): the downed die at once.
+- **Dead**: the ragdoll's Dead phase. Players respawn after `Respawn Delay` (`ServerRespawn`: a teleport to free ground at the PlayerSpawn); NPC bodies go after `Corpse Time`, or at once if they fall out of the world. A downed player whose body falls out of the world dies.
+- **Regeneration**: alive and unhurt for `Regen Delay` (6 s), health comes back at `Regen Rate` (5/s; 0 turns it off). NPCs too.
+- Not yet: claimants eating the downed (players have no `CharacterFood`), a HUD for any of it, damage from falls and crashes.
+- F3: the tag shows DOWNED (seconds left, on the host), REVIVING with progress, DEAD; the sheet's Life row says when healing starts, who is reviving, when they respawn. Console: `kill` (a player goes down; again to finish), `revive`.
+
 ## What a character needs
 
 | Tier | Parts |
 |---|---|
 | Required (a missing brain or `CharacterMovement` logs an error on spawn; `CharacterMovement` brings the motor by `RequireComponent`) | `CharacterRoot`, `NetworkObject`, a brain, `KinematicCharacterMotor`, `CharacterMovement` |
 | Should have | `Health` (to be hurt), `CharacterAim` (facing), `CharacterSightline` (eyes, line of sight; also needed by `DummyNpcBrain`), `CharacterLocomotionAnimation` (also finds the head bone) |
+| Should have, for dying | `CharacterLife` beside the `Health` (going down, dying, revives, respawn, regeneration) and `CharacterRevive` (the "Revive" prompt; needs `CharacterInteraction` on the reviver). Without `CharacterLife` they can't die, and spawning warns |
 | Optional, one at a time | `CharacterHitReaction` (flinch, blood, knockdown from blasts), `CharacterFootstepSounds`, `CharacterInteraction`, `CharacterRiding`, `CharacterRagdoll`; `CharacterFood` with an `Organic` beside it (needs `CharacterRagdoll`) to be food for claimants |
 | Weapons, all or none | `CharacterShooting`, `CharacterLoadout`, `CharacterWeaponPose`, `CharacterWeaponFx`, `CharacterUpperBodyAnimation`. Tied by `RequireComponent`; remove in the order WeaponFx and UpperBody, WeaponPose, Shooting, Loadout |
 
@@ -129,5 +150,5 @@ Non-human limits: the head bone and ragdoll pelvis come from a humanoid Animator
 ## Debugging
 
 - **F3** (debug overlay, `CharacterDebugSubject`): per character (you, client N, NPC): ragdoll phase and sync, role on this machine; buttons Knock down, Refill ammo, All forms.
-- **Console** (` to open, editor and debug builds; `console-commands.md`): `knockdown @s`, `give @s ammo|forms`, `tp`, `spawn npc`, `remove @e[type=npc]`. Characters can't be killed yet.
+- **Console** (` to open, editor and debug builds; `console-commands.md`): `knockdown @s`, `give @s ammo|forms`, `tp`, `spawn npc`, `remove @e[type=npc]`, `kill` (a player goes down; again to finish), `revive`.
 - Errors to look for: `[CharacterRoot] ... no brain`, `no CharacterMovement`, `has player-only parts`; `[PlayerCamera] ... no Player Camera assigned`; `[CharacterSightline] ... no head bone`.

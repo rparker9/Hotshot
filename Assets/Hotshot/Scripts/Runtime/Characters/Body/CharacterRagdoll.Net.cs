@@ -23,22 +23,34 @@ namespace Hotshot.Characters
     {
         public struct RagdollState : INetworkSerializable, IEquatable<RagdollState>
         {
-            public bool Down;
+            public bool Down;                // limp: down or dead
+            public bool Dead;                // for good
             public ushort Knockdowns;        // how many times this character has gone down (wraps; only compared)
             public Vector3 GetUpPos;         // up again: where the root goes (the owner puts its controller there)
             public bool Teleported;          // up again somewhere else (no room, out of the world): snap, don't blend
 
             public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
             {
+                // Every field is written or reset on every read: Netcode reads into the copy a client already has, so a
+                // field left out would keep its old value (a respawned character stayed Dead on clients).
                 serializer.SerializeValue(ref Down);
                 serializer.SerializeValue(ref Knockdowns);
-                if (Down) return;
+                serializer.SerializeValue(ref Dead);
+                if (Down)
+                {
+                    if (serializer.IsReader)
+                    {
+                        GetUpPos = default;
+                        Teleported = false;
+                    }
+                    return;
+                }
                 serializer.SerializeValue(ref GetUpPos);
                 serializer.SerializeValue(ref Teleported);
             }
 
             public bool Equals(RagdollState o) =>
-                Down == o.Down && Knockdowns == o.Knockdowns && (Down || (GetUpPos == o.GetUpPos && Teleported == o.Teleported));
+                Down == o.Down && Knockdowns == o.Knockdowns && Dead == o.Dead && (Down || (GetUpPos == o.GetUpPos && Teleported == o.Teleported));
             public override bool Equals(object obj) => obj is RagdollState o && Equals(o);
             public override int GetHashCode() => HashCode.Combine(Down, Knockdowns);
         }
@@ -55,10 +67,10 @@ namespace Hotshot.Characters
 
         // ---- Server ----
 
-        /// <summary>Server: down (this knockdown), and the first pose right away.</summary>
+        /// <summary>Server: down or dead (this knockdown), and the first pose right away.</summary>
         private void ServerSetDown()
         {
-            _state.Value = new RagdollState { Down = true, Knockdowns = _knockdowns };
+            _state.Value = new RagdollState { Down = true, Dead = _phase == Phase.Dead, Knockdowns = _knockdowns };
             ServerSendPose(force: true);
         }
 
@@ -66,7 +78,7 @@ namespace Hotshot.Characters
         private void ServerSetUp(Vector3 getUpPos, bool teleported) =>
             _state.Value = new RagdollState { Down = false, Knockdowns = _knockdowns, GetUpPos = getUpPos, Teleported = teleported };
 
-        /// <summary>The synced phase says down. What the server checks requests against.</summary>
+        /// <summary>The synced phase says down or dead. What the server checks requests against.</summary>
         public bool IsDownSynced => _ready && _state.Value.Down;
 
         // ---- Owner ----
@@ -90,11 +102,17 @@ namespace Hotshot.Characters
         private void RemoteReconcile()
         {
             RagdollState net = _state.Value;
+            if (net.Dead)
+            {
+                if (_phase != Phase.Dead) SetPhase(Phase.Dead);   // from anything: dead is dead
+                _knockdowns = net.Knockdowns;
+                return;
+            }
             if (net.Down)
             {
                 if (_phase != Phase.Down) SetPhase(Phase.Down);
             }
-            else if (_phase == Phase.Down)
+            else if (_phase is Phase.Down or Phase.Dead)   // got up, revived or respawned
             {
                 SetPhase(Phase.GettingUp);
             }

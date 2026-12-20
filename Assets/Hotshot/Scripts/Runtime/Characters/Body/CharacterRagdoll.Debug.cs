@@ -41,6 +41,11 @@ namespace Hotshot.Characters
             colour = DebugStyle.Neutral;
             if (!_ready || _phase == Phase.Up) return "";
             float time = Time.time - _phaseStartTime;
+            if (_phase == Phase.Dead)
+            {
+                colour = DebugStyle.Bad;
+                return "DEAD";
+            }
             if (_phase == Phase.Down)
             {
                 colour = DebugStyle.Warn;
@@ -59,12 +64,15 @@ namespace Hotshot.Characters
                 return;
             }
             RagdollState net = _state.Value;
-            string phase = _phase switch { Phase.Up => "Up", Phase.Down => "DOWN", _ => $"GETTING UP {_blend:0.00}" };
-            Color phaseColour = _phase switch { Phase.Up => DebugStyle.Text, Phase.Down => DebugStyle.Warn, _ => DebugStyle.Vehicle };
+            string phase = _phase switch { Phase.Up => "Up", Phase.Down => "DOWN", Phase.Dead => "DEAD", _ => $"GETTING UP {_blend:0.00}" };
+            Color phaseColour = _phase switch
+            {
+                Phase.Up => DebugStyle.Text, Phase.Down => DebugStyle.Warn, Phase.Dead => DebugStyle.Bad, _ => DebugStyle.Vehicle,
+            };
             sheet.Row("Phase", $"{phase} for {Time.time - _phaseStartTime:0.0}s", phaseColour);
 
             bool agrees = net.Knockdowns == _knockdowns;
-            sheet.Row("Net", $"{(net.Down ? "down" : "up")} #{net.Knockdowns}" + (agrees ? "" : $" (here #{_knockdowns})"),
+            sheet.Row("Net", $"{(net.Dead ? "dead" : net.Down ? "down" : "up")} #{net.Knockdowns}" + (agrees ? "" : $" (here #{_knockdowns})"),
                       agrees ? (Color?)null : DebugStyle.Bad);
             if (_missedKnockdowns > 0) sheet.Row("Missed", $"{_missedKnockdowns} knockdowns", DebugStyle.Warn);
             sheet.Row("Here", Role);
@@ -72,7 +80,7 @@ namespace Hotshot.Characters
 
             float gap = RootGap();
             sheet.Row("Root gap", $"{gap:0.00} m{(PhysicsOn ? ", simulating" : "")}", gap > MaxRootGap ? DebugStyle.Bad : (Color?)null);
-            if (!IsServer && _phase == Phase.Down)
+            if (!IsServer && IsLimp)
             {
                 (int count, float behind) = PoseBuffer();
                 sheet.Row("Poses", count == 0 ? "none yet" : $"{count}, {behind * 1000f:0} ms behind",

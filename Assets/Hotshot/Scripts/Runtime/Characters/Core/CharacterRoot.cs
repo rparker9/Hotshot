@@ -76,6 +76,7 @@ namespace Hotshot.Characters
         private CharacterRagdoll _ragdoll;
         private CharacterHitReaction _hitReaction;
         private Health _health;
+        private CharacterLife _life;
         private KinematicCharacterMotor _motor;
 
         // ============================================================
@@ -97,6 +98,7 @@ namespace Hotshot.Characters
         public CharacterRagdoll Ragdoll => Part(ref _ragdoll);
         public CharacterHitReaction HitReaction => Part(ref _hitReaction);
         public Health Health => Part(ref _health);
+        public CharacterLife Life => Part(ref _life);
         public KinematicCharacterMotor Motor => Part(ref _motor);
 
         /// <summary>
@@ -308,7 +310,8 @@ namespace Hotshot.Characters
         public bool ServerRefuseWhileDown(string request)
         {
             if (Ragdoll == null || !Ragdoll.IsDownSynced) return false;
-            Debug.LogWarning($"[CharacterRoot] SERVER refused {request} from {name} (client {OwnerClientId}): knocked down.", this);
+            Debug.LogWarning($"[CharacterRoot] SERVER refused {request} from {name} (client {OwnerClientId}): " +
+                             (Ragdoll.IsDead ? "dead." : "knocked down."), this);
             return true;
         }
 
@@ -364,6 +367,9 @@ namespace Hotshot.Characters
             else if (Brain is not Behaviour)
                 Debug.LogError($"[CharacterRoot] {name}: the brain ({Brain.GetType().Name}) isn't a component, so it " +
                                "can't be switched on or off. Nothing will control this character.", this);
+            if (Health != null && Life == null)
+                Debug.LogWarning($"[CharacterRoot] {name}: a Health but no CharacterLife, so it can't die: at 0 it keeps going. Add " +
+                                 "CharacterLife (on the Character prefab).", this);
             if (Movement == null)
                 Debug.LogError($"[CharacterRoot] {name}: no CharacterMovement. The character can't move or publish its aim.", this);
 

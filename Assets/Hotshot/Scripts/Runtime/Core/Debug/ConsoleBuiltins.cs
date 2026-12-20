@@ -42,8 +42,11 @@ namespace Hotshot.Core
             AddAction("remove", "Despawns them", "Players and vehicles can't be removed.",
                       new[] { "remove @l", "remove @e[type=claimant]", "remove @e[type=npc]" }, t => t.Remove());
             AddAction("kill", "Kills them", "Through their health, as if shot: a claimant dies and stays as a body, a " +
-                      "vehicle is wrecked. Characters can't die yet.",
+                      "vehicle is wrecked, a player goes down (kill again to finish them; alone, they die at once), an NPC dies (its body is cleared after a minute).",
                       new[] { "kill @l", "kill @e[type=claimant]", "kill @e[type=vehicle]" }, t => t.Kill());
+            AddAction("revive", "Gets the downed up, brings dead players back", "Downed players get up where they lie " +
+                      "with their revive health; dead players come back at the PlayerSpawn with full health. NPCs stay dead.",
+                      new[] { "revive @s", "revive @e[type=player]" }, t => t.Revive());
             AddAction("knockdown", "Knocks them off their feet", "Characters ragdoll; claimants are thrown off what they " +
                       "hold. Seated characters and anything already down are skipped.",
                       new[] { "knockdown @s", "knockdown @l", "knockdown @e[type=npc]" }, t => t.KnockDown());
@@ -267,7 +270,7 @@ namespace Hotshot.Core
 
         /// <summary>
         /// Each target does its part; one line sums it up: "killed 4 claimants, wrecked 1 vehicle; skipped 2 players
-        /// (characters can't die yet)". Nothing done at all: an error giving why.
+        /// (already dead)". Nothing done at all: an error giving why.
         /// </summary>
         private static void Act(ConsoleCall call, List<IConsoleTarget> targets, Func<IConsoleTarget, TargetResult> act,
                                 string suffix = "")
@@ -299,7 +302,7 @@ namespace Hotshot.Core
             list.Add((text, type, 1));
         }
 
-        /// <summary>Done: "killed 4 claimants, wrecked 1 vehicle". Skipped: "2 players, 1 NPC (characters can't die yet)".</summary>
+        /// <summary>Done: "killed 4 claimants, wrecked 1 vehicle". Skipped: "2 claimants (already dead)".</summary>
         private static string Describe(List<(string Text, string Type, int Count)> list, bool verbFirst)
         {
             var parts = new List<string>();

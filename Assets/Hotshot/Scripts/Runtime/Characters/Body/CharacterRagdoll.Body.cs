@@ -29,7 +29,7 @@ namespace Hotshot.Characters
 
         public Vector3 Velocity => _phase switch
         {
-            Phase.Down => WorldBodies.VelocityOf(_phys),
+            Phase.Down or Phase.Dead => WorldBodies.VelocityOf(_phys),
             Phase.Up => _rootVelocity,
             _ => Vector3.zero,   // getting up, on the spot
         };
@@ -41,6 +41,7 @@ namespace Hotshot.Characters
             switch (_phase)
             {
                 case Phase.Down:
+                case Phase.Dead:
                     JointedPush.Push(_phys, push, point, mode);
                     if (knockDown) _stillTime = 0f;
                     break;
@@ -59,7 +60,7 @@ namespace Hotshot.Characters
         /// <summary>SERVER: down, the whole body turns; standing or seated, nothing.</summary>
         public void ServerSpin(Vector3 change)
         {
-            if (!_ready || !RequireServer() || _phase != Phase.Down) return;
+            if (!_ready || !RequireServer() || !IsLimp) return;
             JointedPush.Spin(_phys, change);
         }
 
@@ -77,10 +78,16 @@ namespace Hotshot.Characters
         private void GoLimpIfStunned()
         {
             if (!_stun.IsOn || _player.IsSeated) return;
+            ServerKnockDown(StandingVelocity(), Center, Vector3.zero);
+        }
+
+        /// <summary>SERVER, standing: how fast they're going, the deck under them included.</summary>
+        private Vector3 StandingVelocity()
+        {
             Vector3 velocity = _rootVelocity;   // a client's character: how its root moves, the deck it's on included
             Rigidbody deck = IsOwner ? StandingOn : null;
             if (deck != null) velocity += deck.GetPointVelocity(FeetPosition);   // ours: the controller leaves the deck out
-            ServerKnockDown(velocity, Center, Vector3.zero);
+            return velocity;
         }
 
         /// <summary>

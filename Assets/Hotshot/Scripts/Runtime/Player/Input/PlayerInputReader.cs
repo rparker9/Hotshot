@@ -23,6 +23,7 @@ namespace Hotshot.Player
 
             // Hands
             Interact = a.Interact.triggered,
+            InteractHeld = a.Interact.IsPressed(),
             Throw = a.Throw.triggered,
             Fire = a.Fire.IsPressed(),
             Aim = a.Aim.IsPressed(),

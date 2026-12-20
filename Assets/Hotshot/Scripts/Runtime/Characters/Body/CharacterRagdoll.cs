@@ -69,7 +69,7 @@ namespace Hotshot.Characters
         [Unit("m")][SerializeField, Min(0.5f)] private float orbitDistance = 4f;
         [Unit("m")][SerializeField] private float orbitHeight = 0.6f;
 
-        private enum Phase { Up, Down, GettingUp }
+        private enum Phase { Up, Down, GettingUp, Dead }
 
         private CharacterRoot _player;
         private Animator _animator;
@@ -79,6 +79,7 @@ namespace Hotshot.Characters
         private Phase _phase = Phase.Up;
         private float _downTime, _stillTime;
         private float _pinnedUntil;        // server: no getting up before this (Time.time): something holds it down
+        private bool _keptDown;            // server: downed (CharacterLife): no getting up until revived
         private Vector3 _launch;           // server: the velocity the next knockdown starts with...
         private Vector3 _impactPoint;      // ...where it was pushed (world)...
         private Vector3 _push;             // ...and which way, how hard (m/s), at that point
@@ -91,17 +92,23 @@ namespace Hotshot.Characters
         private Quaternion _fallenPelvisRot;
         private float _blend;
 
-        /// <summary>Knocked down or getting up: no input but looking.</summary>
+        /// <summary>Knocked down, getting up or dead: no input but looking.</summary>
         public bool IsDown => _phase != Phase.Up;
 
-        /// <summary>Limp: the animation is off (CharacterRoot skips the body's animation steps).</summary>
-        public bool IsLimp => _phase == Phase.Down;
+        /// <summary>Limp: down or dead. The animation is off (CharacterRoot skips the body's animation steps).</summary>
+        public bool IsLimp => _phase is Phase.Down or Phase.Dead;
+
+        /// <summary>Dead: limp, it never gets up by itself (CharacterLife decides, and respawns players).</summary>
+        public bool IsDead => _phase == Phase.Dead;
+
+        /// <summary>SERVER: dead or kept down, and the body has fallen out of the world.</summary>
+        public bool ServerOutOfWorld { get; private set; }
 
         /// <summary>The visible pelvis (the Hips): where the body is, standing or down, on every machine.</summary>
         public Transform Pelvis => pelvis;
 
         /// <summary>SERVER: the physics pelvis while it's down (simulated, so it can be pushed and dragged), else null.</summary>
-        public Rigidbody ServerDownPelvis => _ready && IsServer && _phase == Phase.Down ? PhysPelvis : null;
+        public Rigidbody ServerDownPelvis => _ready && IsServer && IsLimp ? PhysPelvis : null;
 
         /// <summary>The mass of the whole physics skeleton (kg).</summary>
         public float PhysicsMass
@@ -198,6 +205,11 @@ namespace Hotshot.Characters
                         break;
 
                     case Phase.Down:
+                        if (_keptDown)            // downed: CharacterLife decides what happens, out of the world included
+                        {
+                            ServerOutOfWorld = BelowWorld;
+                            break;
+                        }
                         if (OutOfWorld()) break;  // CharacterRagdoll.Safety.cs
                         _downTime += dt;
                         _stillTime = PhysPelvis.linearVelocity.magnitude < settleSpeed ? _stillTime + dt : 0f;
@@ -206,11 +218,15 @@ namespace Hotshot.Characters
                             && Time.time >= _pinnedUntil && !_stun.IsOn)
                             ServerGetUp();
                         break;
+
+                    case Phase.Dead:
+                        ServerOutOfWorld = BelowWorld;
+                        break;
                 }
             }
 
             // The owner moves the root (its NetworkTransform) with the body, wherever the body is simulated.
-            if (IsOwner && _phase == Phase.Down) FollowBody();
+            if (IsOwner && IsLimp) FollowBody();
         }
 
         // ============================================================
@@ -230,6 +246,81 @@ namespace Hotshot.Characters
             _push = push;
             _knockdowns++;                 // a new knockdown: other machines can tell it from the last one
             SetPhase(Phase.Down);
+        }
+
+        /// <summary>
+        /// SERVER: dead: limp for good, whatever it was doing. Standing or getting up, it drops at the speed it had;
+        /// already down, it just never gets up. Not while seated: get them out first (CharacterLife does).
+        /// </summary>
+        public void ServerDie()
+        {
+            if (!_ready || !RequireServer() || !IsSpawned || _phase == Phase.Dead) return;
+            if (_player.IsSeated)
+            {
+                Debug.LogError($"[CharacterRagdoll] {name}: ServerDie while seated. Take them out of the seat first.", this);
+                return;
+            }
+            if (_phase != Phase.Down)
+            {
+                _launch = _phase == Phase.Up ? StandingVelocity() : Vector3.zero;
+                _impactPoint = Center;
+                _push = Vector3.zero;
+                _knockdowns++;   // a new body to show: other machines drop any poses from the last knockdown
+            }
+            SetPhase(Phase.Dead);
+        }
+
+        /// <summary>
+        /// SERVER: downed (CharacterLife): limp, and no getting up until ServerRevive. Standing, they drop at the speed
+        /// they had; getting up, they fall back; already down, they just stay. Not while seated: get them out first.
+        /// </summary>
+        public void ServerKeepDown()
+        {
+            if (!_ready || !RequireServer() || !IsSpawned || _phase == Phase.Dead) return;
+            if (_player.IsSeated)
+            {
+                Debug.LogError($"[CharacterRagdoll] {name}: ServerKeepDown while seated. Take them out of the seat first.", this);
+                return;
+            }
+            _keptDown = true;
+            if (_phase == Phase.Down) return;
+            _launch = _phase == Phase.Up ? StandingVelocity() : Vector3.zero;
+            _impactPoint = Center;
+            _push = Vector3.zero;
+            _knockdowns++;
+            SetPhase(Phase.Down);
+        }
+
+        /// <summary>SERVER: revived: up now from where they lie (no waiting to settle).</summary>
+        public void ServerRevive()
+        {
+            if (!_ready || !RequireServer()) return;
+            _keptDown = false;
+            _stun.Clear();
+            _pinnedUntil = 0f;
+            if (_phase == Phase.Down) ServerGetUp();
+        }
+
+        /// <summary>
+        /// SERVER: dead, back on their feet at this spot (on the ground there, where there's room), snapping, no
+        /// blend. Standing (no body to get up from): just moved there.
+        /// </summary>
+        public void ServerRespawn(Vector3 at)
+        {
+            if (!_ready || !RequireServer()) return;
+            _keptDown = false;
+            _stun.Clear();
+            _pinnedUntil = 0f;
+            ServerOutOfWorld = false;
+            if (!IsLimp)
+            {
+                _player.Movement.ServerTeleport(at);
+                return;
+            }
+            Vector3 ground = GroundUnder(at);
+            _getUpPos = FindStandingSpot(ground, out Vector3 free) ? free : ground;
+            _getUpTeleported = true;
+            SetPhase(Phase.GettingUp);
         }
 
         /// <summary>
@@ -283,10 +374,11 @@ namespace Hotshot.Characters
             switch (_phase)
             {
                 case Phase.Down:
+                case Phase.Dead:
                     if (IsServer)
                     {
                         CopyPhysicsToBones();   // the visible body shows the physics one
-                        ServerSendPose();       // once per network tick (CharacterRagdoll.Pose.cs)
+                        ServerSendLimpPose();   // once per network tick; a body at rest, once (CharacterRagdoll.Pose.cs)
                     }
                     else
                     {
