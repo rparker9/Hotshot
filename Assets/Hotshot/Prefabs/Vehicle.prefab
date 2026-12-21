@@ -2300,7 +2300,7 @@ MonoBehaviour:
   - {fileID: 8084386147220829478}
   - {fileID: 9188596119917335035}
   fadeTime: 0.08
-  headlightsOnAtStart: 0
+  headlightsOnAtStart: 1
   driftBrakeDecel: 3
   driftBrakeHold: 0.3
   driftEntryFlash: 0.3
@@ -2355,6 +2355,11 @@ MonoBehaviour:
   maxPush: 0.5
   crumple: 0.8
   creaseSize: 0.05
+  glassStartSpeed: 4
+  glassFullSpeed: 20
+  glassFalloff: 0.4
+  glassCenter: {x: 0, y: 1.85, z: 0.1}
+  glassHalfSize: {x: 0.9, y: 0.5}
   renderers:
   - {fileID: 8011490571255942951}
   - {fileID: 6264064869556722044}

@@ -17,6 +17,7 @@ GameObject:
   - component: {fileID: 7406994972410805986}
   - component: {fileID: 3337013554573414095}
   - component: {fileID: 8830774501912876610}
+  - component: {fileID: 8972113267932473766}
   m_Layer: 9
   m_Name: Box
   m_TagString: Untagged
@@ -190,7 +191,7 @@ MonoBehaviour:
   promptRadius: 0.35
   interactRange: 2.5
   grabTolerance: 0.75
-  spinDamping: 4
+  spinDamping: 16
 --- !u!114 &3337013554573414095
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -254,3 +255,16 @@ MonoBehaviour:
   UseRigidBodyForMotion: 0
   AutoUpdateKinematicState: 1
   AutoSetKinematicOnDespawn: 1
+--- !u!114 &8972113267932473766
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4678075100702825276}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 11d4ef7e8970d724eb105301abf9032d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.World::Hotshot.World.PropBody
+  ShowTopMostFoldoutHeaderGroup: 1

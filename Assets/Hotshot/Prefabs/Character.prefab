@@ -522,14 +522,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerCameraController
   yawPivot: {fileID: 2532306446387395508}
   pitchPivot: {fileID: 7434056311138554393}
-  lookSensitivityX: 0.1
-  lookSensitivityY: 0.1
+  lookSensitivityX: 0.07
+  lookSensitivityY: 0.07
   pitchMin: -70
   pitchMax: 70
-  lookSmoothing: 20
+  lookSmoothing: 50
   seatViewSmoothing: 0.03
   recoilSnappiness: 25
-  recoilReturnSpeed: 8
+  recoilReturnSpeed: 15
 --- !u!114 &3831143557451726574
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -547,6 +547,10 @@ MonoBehaviour:
   headAimTarget: {fileID: 8394587369324738337}
   aimDistance: 10
   blendSpeed: 4
+  stabilize: 1
+  verticalReach: 0.06
+  sidewaysReach: 0.03
+  catchUpTime: 0.15
   head: {fileID: 1178269319564896591}
   eyeOffset: {x: 0, y: 0.08, z: 0.1}
   smoothing: 0.1
@@ -671,6 +675,11 @@ MonoBehaviour:
   sprintPosition: {x: 0.03, y: -0.06, z: -0.06}
   sprintRotation: {x: 20, y: -25, z: 10}
   sprintBlendTime: 0.2
+  bobHeight: 0.01
+  bobSide: 0.005
+  sprintBob: 1.5
+  bobWhileAiming: 0.1
+  bobFade: 8
   kickBackPerDegree: 0.006
   kickTiltHipAds: {x: 1, y: 0.4}
 --- !u!114 &1275136076742149325
@@ -798,6 +807,13 @@ MonoBehaviour:
   knockOverSpeed: 4
   debugLaunchSpeed: 5
   debugLift: 3
+  impactDamageStart: 9
+  impactDamagePerSpeed: 8
+  impactWindow: 0.15
+  vehicleDamageStart: 6
+  vehicleDamagePerSpeed: 3
+  crashDamageStart: 10
+  crashDamagePerSpeed: 2
   poseDelay: 0.1
   killHeight: -100
   standSearchRadius: 1.5

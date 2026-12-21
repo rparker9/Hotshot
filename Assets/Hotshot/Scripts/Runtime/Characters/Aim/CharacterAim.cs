@@ -40,7 +40,8 @@ namespace Hotshot.Characters
         [Header("Recoil")]
         [Tooltip("How fast the aim moves into a kick. Higher = punchier.")]
         [SerializeField] private float recoilSnappiness = 25f;
-        [Tooltip("How fast the kick settles back to where you were aiming. 0 = never (kick is permanent).")]
+        [Tooltip("How fast the aim settles back after a kick. 0 = never (the kick stays). Pulling the mouse against the " +
+                 "kick counts as settling back, so it never pulls past where you've aimed.")]
         [SerializeField] private float recoilReturnSpeed = 8f;
 
         private float _yaw;
@@ -55,16 +56,17 @@ namespace Hotshot.Characters
         private Quaternion? _reference;
         private float _yawLimit = 180f;
 
-        // Recoil is an offset on top of _yaw/_pitch, so it can ease in and settle back.
-        // x = pitch, y = yaw (degrees). Target is where the kick wants to be; current eases toward it.
-        private Vector2 _recoilTarget;
-        private Vector2 _recoilCurrent;
+        // Recoil goes into _pitch/_yaw themselves (one angle, one clamp), eased in over a few frames.
+        // x = pitch, y = yaw (degrees). Pending: kick still to come. Owed: kick that came, still to settle back
+        // (less whatever you've pulled back yourself).
+        private Vector2 _kickPending;
+        private Vector2 _kickOwed;
 
         // ============================================================
         // READ
         // ============================================================
 
-        /// <summary>Look pitch in degrees, without recoil (down = positive).</summary>
+        /// <summary>Look pitch in degrees, recoil included (down = positive).</summary>
         public float PitchDegrees => _pitch;
 
         /// <summary>World-space heading of the aim (differs from the look yaw while seated).</summary>
@@ -110,11 +112,16 @@ namespace Hotshot.Characters
             else
                 _smoothedLookDelta = lookDelta;
 
+            float yawBefore = _yaw, pitchBefore = _pitch;
             _yaw += _smoothedLookDelta.x;
             if (_yaw >= 360f || _yaw <= -360f) _yaw = Mathf.Repeat(_yaw, 360f);
 
             _pitch -= _smoothedLookDelta.y;   // mouse up = look up
             _pitch = Mathf.Clamp(_pitch, pitchMin, pitchMax);
+
+            // Pulling against a kick is settling back yourself: that much is no longer owed.
+            _kickOwed.x = PayBack(_kickOwed.x, _pitch - pitchBefore);
+            _kickOwed.y = PayBack(_kickOwed.y, Mathf.DeltaAngle(yawBefore, _yaw));
 
             UpdateTransforms();
         }
@@ -136,6 +143,7 @@ namespace Hotshot.Characters
             _yaw = yaw;
             _pitch = Mathf.Clamp(pitch, pitchMin, pitchMax);
             _smoothedLookDelta = Vector2.zero;
+            _kickPending = _kickOwed = Vector2.zero;   // a fresh aim: no kick left to come or settle
             UpdateTransforms();
         }
 
@@ -188,12 +196,12 @@ namespace Hotshot.Characters
         }
 
         /// <summary>
-        /// Kick the aim (weapon recoil). Negative pitch = up. The kick eases in over a few frames
-        /// and settles back to where you were aiming.
+        /// Kick the aim (weapon recoil). Negative pitch = up. The kick eases in over a few frames and settles back
+        /// (Recoil Return Speed), less whatever you pull back yourself.
         /// </summary>
         public void AddRecoil(float pitchRecoil, float yawRecoil)
         {
-            _recoilTarget += new Vector2(pitchRecoil, yawRecoil);
+            _kickPending += new Vector2(pitchRecoil, yawRecoil);
         }
 
         // ============================================================
@@ -209,31 +217,62 @@ namespace Hotshot.Characters
             if (yawPivot != null)
             {
                 Quaternion baseRotation = _reference ?? Quaternion.identity;
-                yawPivot.rotation = baseRotation * Quaternion.Euler(0f, _yaw + _recoilCurrent.y, 0f);
+                yawPivot.rotation = baseRotation * Quaternion.Euler(0f, _yaw, 0f);
             }
 
             if (pitchPivot != null)
             {
-                float pitch = Mathf.Clamp(_pitch + _recoilCurrent.x, pitchMin, pitchMax);
-                pitchPivot.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+                pitchPivot.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
             }
         }
 
-        /// <summary>Target decays toward zero; current chases target. Both frame-rate independent.</summary>
+        /// <summary>
+        /// The pending kick eases into the aim; what it moved is owed back, and eases back out (frame-rate independent).
+        /// Both go through the same clamp as looking, so a kick can't take away any of the pitch range.
+        /// </summary>
         private void UpdateRecoil(float dt)
         {
-            if (_recoilTarget == Vector2.zero && _recoilCurrent == Vector2.zero) return;
+            if (_kickPending == Vector2.zero && _kickOwed == Vector2.zero) return;
 
+            // Into the kick.
+            Vector2 step = _kickPending * (1f - Mathf.Exp(-recoilSnappiness * dt));
+            _kickPending -= step;
+            Vector2 moved = Turn(step);
+            if (recoilReturnSpeed > 0f) _kickOwed += moved;
+
+            // Settling back.
             if (recoilReturnSpeed > 0f)
-                _recoilTarget *= Mathf.Exp(-recoilReturnSpeed * dt);
+            {
+                Vector2 back = _kickOwed * (1f - Mathf.Exp(-recoilReturnSpeed * dt));
+                _kickOwed -= back;
+                Turn(-back);
+            }
 
-            _recoilCurrent = Vector2.Lerp(_recoilCurrent, _recoilTarget, 1f - Mathf.Exp(-recoilSnappiness * dt));
-
-            // Snap to rest once it's imperceptible, so this stops running.
-            if (_recoilTarget.sqrMagnitude < 1e-6f && _recoilCurrent.sqrMagnitude < 1e-6f)
-                _recoilTarget = _recoilCurrent = Vector2.zero;
+            // At rest once it's imperceptible, so this stops running.
+            if (_kickPending.sqrMagnitude < 1e-6f) _kickPending = Vector2.zero;
+            if (_kickOwed.sqrMagnitude < 1e-6f) _kickOwed = Vector2.zero;
 
             UpdateTransforms();
+        }
+
+        /// <summary>Turn the aim by (pitch, yaw) degrees, clamped; how far it actually turned.</summary>
+        private Vector2 Turn(Vector2 by)
+        {
+            float pitchBefore = _pitch;
+            _pitch = Mathf.Clamp(_pitch + by.x, pitchMin, pitchMax);
+            _yaw = Mathf.Repeat(_yaw + by.y, 360f);
+            return new Vector2(_pitch - pitchBefore, by.y);
+        }
+
+        /// <summary>
+        /// What's still owed after a turn of this much: a turn against the kick pays it back, down to zero (never past:
+        /// turning further is just aiming). A turn the same way as the kick leaves it as it is.
+        /// </summary>
+        private static float PayBack(float owed, float turned)
+        {
+            if (owed == 0f || Mathf.Sign(turned) == Mathf.Sign(owed)) return owed;
+            float left = owed + turned;   // opposite signs: moves toward zero
+            return Mathf.Sign(left) == Mathf.Sign(owed) ? left : 0f;
         }
     }
 }
