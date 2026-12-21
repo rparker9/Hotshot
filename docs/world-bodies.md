@@ -58,7 +58,7 @@ The stun is only the loss of control. Floating, sparks and twitching belong to w
 
 ## The zero-g field
 
-`World/Fields/ZeroGField.cs`, for the Zero-G Shell (the shell itself isn't built yet). A tall column: for `Duration` (5 s), every body whose `Center` is inside rises at `Rise Speed` (1.5 m/s), whatever it weighs. Then it all drops.
+`World/Fields/ZeroGField.cs`, left by the Zero-G Shell (Heavy's third form; its `Spawn On Ground` stands the column on the ground below where the shell hits). A tall column: for `Duration` (6 s, so things rise about 9 m and land under the knockdown speed), every body whose `Center` is inside rises at `Rise Speed` (1.5 m/s), whatever it weighs. Then it all drops.
 
 - **Catching**: each physics step the server eases its velocity to straight up at `Rise Speed`, at `Catch Rate`, with gravity cancelled. So late or fast arrivals are slowed and caught too; very fast ones can coast out the far side.
 - **Stunned** throughout, and for `Stun After` (1 s) once out or when the field ends, so nothing saves itself on the way down.
@@ -66,10 +66,10 @@ The stun is only the loss of control. Floating, sparks and twitching belong to w
 - **Overlapping fields** don't add up: one of them moves each body (`FieldClaims`, shared by every field).
 - **Seated people** stay in their seats and float with the vehicle.
 - **Networking**: the field is a NetworkObject with one synced bool (fading out). What floats uses its own sync.
-- **Looks**: a tube the exact size of the column, drawn by the `Hotshot/Zero-G Field` shader on the prefab's Material.
+- **Looks** (every machine, nothing sent): the column itself is invisible. The `Hotshot/Zero-G Field` shader draws cyan rings rushing outward over the ground from where it landed (the first a bright burst), then climbing anything standing in the column, walls and floating things, at `Climb Speed` (faster than they spread, so they pass what floats), with a faint ring at its edge on the ground. It draws on a box around the column, finding the surface from the depth texture. `Mote Material` (the Gravity Well Spark shader, cyan) draws particles rising inside, `Motes Per Second`. It fades over `Fade Out Time` before it lets go: the warning.
 - **Testing**: `spawn zerog` in the console; F3 shows its time left and how many bodies it holds.
 
-Still to do: the shell, landing damage for claimants, sound, and a stress test with many bodies.
+Still to do: landing damage for claimants, sound, and a stress test with many bodies.
 
 ## The gravity well
 

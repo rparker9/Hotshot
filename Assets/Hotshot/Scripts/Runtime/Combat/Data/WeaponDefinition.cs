@@ -77,6 +77,9 @@ namespace Hotshot.Combat
         [Tooltip("Projectiles: a networked prefab the server spawns where the projectile lands (a gravity well, a field), " +
                  "upright, a little off the surface. It must be in the NetworkManager's prefab list. Empty = nothing is left behind.")]
         public NetworkObject spawnOnImpact;
+        [Tooltip("Spawn On Impact stands on the ground below where it lands (up to 10 m down), not on a wall, a vehicle or " +
+                 "a claimant it hit. For things that rise from the ground (a zero-g field).")]
+        public bool spawnOnGround;
         public GameObject projectileVisual;
 
         [Header("View: Model")]

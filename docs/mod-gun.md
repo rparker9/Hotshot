@@ -43,7 +43,7 @@ Families: **Shotgun** (power and area, short range and slow), **Rifle** (power a
 - **Arc Chainer:** rapid chain lightning that jumps between targets and through metal and wet things.
 - **Omni Lobber:** fire, electric or ice shells on one shared ammo pool; the player cycles elements.
 - **Gravity Well:** pulls everything in, then lets go. Prototype built: a lobbed shell (Heavy's second form, for now) leaves a well that pulls everything to its middle the same, whatever it weighs, for about a second, then drops it (`world-bodies.md`).
-- **Zero-G Shell:** anti-gravity field (like Jak 3's Mass Inverter) that paralyzes anything inside, enemies, players and vehicles alike, and floats it up; it falls and takes some damage when the field ends.
+- **Zero-G Shell:** anti-gravity field (like Jak 3's Mass Inverter) that paralyzes anything inside, enemies, players and vehicles alike, and floats it up; it falls and takes some damage when the field ends. Prototype built: Heavy's third form lobs a shell that stands a 6 s column on the ground where it lands; cyan rings spread over the ground and particles rise inside (`world-bodies.md`).
 
 ## Special form (later, speculative)
 Tools that change the world without damage. Ideas: Decoy (make one thing the strongest scent), Swap, Rewind (expensive), Echo, Douse (water: puts out fire, makes things conductive, sets up freezes).

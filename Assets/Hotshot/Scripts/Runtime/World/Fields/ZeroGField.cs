@@ -18,7 +18,9 @@ namespace Hotshot.World
     /// Two fields in one place don't add up: each body is moved by one of them.
     ///
     /// The others see things float through their own sync. Only the field itself and its fading out are synced here.
-    /// Origin: the ground in the middle of the column. Needs: a NetworkObject, and a Material for the column's wall.
+    /// Looks (every machine, nothing sent): the column itself is invisible. Cyan rings rush outward over the surfaces
+    /// around where it landed (the first a bright burst), with a faint ring where it ends, and particles rise inside.
+    /// Origin: the ground in the middle of the column. Needs: a NetworkObject, a Material and a Mote Material.
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(NetworkObject))]
@@ -50,8 +52,12 @@ namespace Hotshot.World
         [Unit("s")][SerializeField, Min(0.1f)] private float stunAfter = 1f;
 
         [Header("Looks")]
-        [Tooltip("The column's wall: a material with the Hotshot/Zero-G Field shader.")]
+        [Tooltip("The rings over the ground: a material with the Hotshot/Zero-G Field shader. Colour, spacing and speeds are on it.")]
         [SerializeField] private Material material;
+        [Tooltip("The particles rising inside: a material with the Hotshot/Gravity Well Spark shader (cyan).")]
+        [SerializeField] private Material moteMaterial;
+        [Tooltip("Particles rising inside, per second. Higher = denser.")]
+        [Unit("1/s")][SerializeField, Min(0f)] private float motesPerSecond = 60f;
         [Tooltip("How long it takes to fade at the end (s): the warning that everything is about to drop.")]
         [Unit("s")][SerializeField, Min(0.05f)] private float fadeOutTime = 0.6f;
 
@@ -69,10 +75,13 @@ namespace Hotshot.World
         private float _left;
 
         // Looks
+        private const float RingReach = 1.06f;   // the sphere drawn, next to Radius: its flat faces stay outside the true sphere
         private static readonly int FadeId = Shader.PropertyToID("_Fade");
-        private Material _wall;
-        private Mesh _mesh;
-        private float _fade;
+        private static readonly int RadiusId = Shader.PropertyToID("_Radius");
+        private static readonly int AgeId = Shader.PropertyToID("_Age");
+        private Material _rings;
+        private ParticleSystem _motes;
+        private float _fade, _age, _moteDue;
 
         private ZeroGDebugSubject _debug;
 
@@ -88,7 +97,7 @@ namespace Hotshot.World
         public override void OnNetworkSpawn()
         {
             _left = duration;
-            BuildWall();
+            BuildLooks();
             _debug = new ZeroGDebugSubject(this);
             DebugSubjects.Add(this, _debug);   // the debug overlay (F3)
 
@@ -99,8 +108,7 @@ namespace Hotshot.World
 
         public override void OnDestroy()
         {
-            if (_wall != null) Destroy(_wall);
-            if (_mesh != null) Destroy(_mesh);
+            if (_rings != null) Destroy(_rings);
             base.OnDestroy();
         }
 
@@ -165,54 +173,56 @@ namespace Hotshot.World
 
         private void Update()
         {
-            if (_wall == null) return;
+            _age += Time.deltaTime;
             _fade = Mathf.MoveTowards(_fade, _ending.Value ? 0f : 1f, Time.deltaTime / (_ending.Value ? fadeOutTime : FadeInTime));
-            _wall.SetFloat(FadeId, _fade);
+            if (_rings != null)
+            {
+                _rings.SetFloat(AgeId, _age);
+                _rings.SetFloat(FadeId, _fade);
+            }
+            if (_motes != null && !_ending.Value) Rise();
         }
 
-        /// <summary>The column's wall: an open tube the size of the field, so what you see is what it catches.</summary>
-        private void BuildWall()
+        /// <summary>Particles rising through the column, up to a little above where the things in it have got to.</summary>
+        private void Rise()
         {
-            if (material == null)
+            _moteDue += motesPerSecond * Time.deltaTime;
+            float top = Mathf.Min(height, riseSpeed * _age + 3f);
+            for (; _moteDue >= 1f; _moteDue -= 1f)
             {
-                Debug.LogError($"[ZeroGField] {name}: no Material, so the field is invisible. Make one with the Hotshot/Zero-G Field " +
+                Vector2 flat = Random.insideUnitCircle * radius;
+                var at = new Vector3(flat.x, Random.Range(0f, top), flat.y);
+                FieldParticles.Emit(_motes, transform.position + at, Vector3.up * (riseSpeed * Random.Range(1f, 2.5f)),
+                                    Random.Range(1.5f, 3f), Random.Range(0.03f, 0.08f));
+            }
+        }
+
+        private void BuildLooks()
+        {
+            if (moteMaterial == null)
+                Debug.LogError($"[ZeroGField] {name}: no Mote Material, so nothing rises inside it. Make one with the Hotshot/Gravity " +
+                               "Well Spark shader (cyan) and assign it on the prefab.", this);
+            else
+                _motes = FieldParticles.Make(transform, "Motes", moteMaterial, gravity: 0f);
+
+            if (material == null || !material.HasProperty(AgeId))
+            {
+                string wrong = material == null ? "is empty" : $"('{material.name}') isn't a Hotshot/Zero-G Field one";
+                Debug.LogError($"[ZeroGField] {name}: Material {wrong}, so it has no rings. Make one with the Hotshot/Zero-G Field " +
                                "shader and assign it on the prefab.", this);
                 return;
             }
-            if (!material.HasProperty(FadeId))
-                Debug.LogWarning($"[ZeroGField] {name}: '{material.name}' has no _Fade, so the column won't fade in or out. Use the " +
-                                 "Hotshot/Zero-G Field shader.", this);
+            GameObject ball = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            ball.name = "Rings";
+            DestroyImmediate(ball.GetComponent<Collider>());   // looks only: nothing may hit it, not even this step
+            ball.transform.SetParent(transform, false);
+            ball.transform.localScale = Vector3.one * (radius * 2f * RingReach);
 
-            const int sides = 64;
-            var points = new Vector3[(sides + 1) * 2];
-            var normals = new Vector3[points.Length];
-            var uvs = new Vector2[points.Length];
-            var triangles = new int[sides * 6];
-            for (int i = 0; i <= sides; i++)
-            {
-                float turn = i * 2f * Mathf.PI / sides;
-                var way = new Vector3(Mathf.Cos(turn), 0f, Mathf.Sin(turn));
-                int at = i * 2;
-                points[at] = way * radius + Vector3.down * Below;
-                points[at + 1] = way * radius + Vector3.up * height;
-                normals[at] = normals[at + 1] = way;
-                uvs[at] = new Vector2(i / (float)sides, 0f);
-                uvs[at + 1] = new Vector2(i / (float)sides, 1f);
-                if (i == sides) break;
-                int t = i * 6;
-                triangles[t] = at; triangles[t + 1] = at + 1; triangles[t + 2] = at + 2;
-                triangles[t + 3] = at + 2; triangles[t + 4] = at + 1; triangles[t + 5] = at + 3;
-            }
-            _mesh = new Mesh { name = "Zero-G column", vertices = points, normals = normals, uv = uvs, triangles = triangles };
-            _mesh.RecalculateBounds();
-
-            _wall = new Material(material);   // its own copy: each field fades by itself
-            _wall.SetFloat(FadeId, 0f);
-            var view = new GameObject("Wall");
-            view.transform.SetParent(transform, false);
-            view.AddComponent<MeshFilter>().sharedMesh = _mesh;
-            var shown = view.AddComponent<MeshRenderer>();
-            shown.sharedMaterial = _wall;
+            _rings = new Material(material);   // its own copy: each field fades by itself
+            _rings.SetFloat(RadiusId, radius);
+            _rings.SetFloat(FadeId, 0f);
+            var shown = ball.GetComponent<MeshRenderer>();
+            shown.sharedMaterial = _rings;
             shown.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             shown.receiveShadows = false;
         }

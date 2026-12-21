@@ -170,53 +170,15 @@ namespace Hotshot.World
                                "Hotshot/Gravity Well Spark shader and assign it on the prefab.", well);
                 return;
             }
-            _streaks = MakeParticles("Streaks", material, gravity: 0f);
+            _streaks = FieldParticles.Make(transform, "Streaks", material, gravity: 0f);
             var drawn = _streaks.GetComponent<ParticleSystemRenderer>();
             drawn.renderMode = ParticleSystemRenderMode.Stretch;
             drawn.lengthScale = 1f;
             drawn.velocityScale = 0.06f;   // m long per m/s
-            _glints = MakeParticles("Glints", material, gravity: 0.5f);
-        }
-
-        /// <summary>A particle system that only shows what Emit gives it.</summary>
-        private ParticleSystem MakeParticles(string label, Material material, float gravity)
-        {
-            var holder = new GameObject(label);
-            holder.transform.SetParent(transform, false);
-            var particles = holder.AddComponent<ParticleSystem>();
-            ParticleSystem.MainModule main = particles.main;
-            main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.maxParticles = 2000;
-            main.gravityModifier = gravity;
-            ParticleSystem.EmissionModule emission = particles.emission;
-            emission.enabled = false;
-            ParticleSystem.ShapeModule shape = particles.shape;
-            shape.enabled = false;
-
-            var fade = new Gradient();
-            fade.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
-                         new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.15f), new GradientAlphaKey(1f, 0.5f), new GradientAlphaKey(0f, 1f) });
-            ParticleSystem.ColorOverLifetimeModule color = particles.colorOverLifetime;
-            color.enabled = true;
-            color.color = fade;
-
-            var drawn = holder.GetComponent<ParticleSystemRenderer>();
-            drawn.sharedMaterial = material;
-            drawn.maxParticleSize = 2f;   // of the screen: a glint close up isn't shrunk
-            drawn.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            drawn.receiveShadows = false;
-            particles.Play();
-            return particles;
+            _glints = FieldParticles.Make(transform, "Glints", material, gravity: 0.5f);
         }
 
         private static void Emit(ParticleSystem particles, Vector3 at, Vector3 velocity, float time, float size) =>
-            particles.Emit(new ParticleSystem.EmitParams
-            {
-                position = at,
-                velocity = velocity,
-                startLifetime = time,
-                startSize = size,
-                startColor = Color.white,
-            }, 1);
+            FieldParticles.Emit(particles, at, velocity, time, size);
     }
 }

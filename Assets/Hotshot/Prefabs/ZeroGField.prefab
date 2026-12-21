@@ -73,12 +73,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Hotshot.World::Hotshot.World.ZeroGField
   ShowTopMostFoldoutHeaderGroup: 1
-  radius: 6
+  radius: 8
   height: 30
-  duration: 10
+  duration: 6
   riseSpeed: 1.5
   catchRate: 2.5
   tumble: 0.5
   stunAfter: 1
   material: {fileID: 2100000, guid: e606b713b6a40e74aa3a4268cd9efffa, type: 2}
-  fadeOutTime: 0.6
+  moteMaterial: {fileID: 2100000, guid: 1303cb4f8f20b7b4d83e8ce59e4259ee, type: 2}
+  motesPerSecond: 100
+  fadeOutTime: 2

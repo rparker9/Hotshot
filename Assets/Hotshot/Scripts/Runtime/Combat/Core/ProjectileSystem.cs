@@ -157,12 +157,32 @@ namespace Hotshot.Combat
             HitReactions.PlayImpact(body, p.Def.impactPrefab, p.Def.impactSound, hit.point, hit.normal, withSound: true);
         }
 
+        private static readonly RaycastHit[] _below = new RaycastHit[16];
+
         /// <summary>SERVER: the form's Spawn On Impact (a gravity well), where it landed.</summary>
         private static void ServerLeaveBehind(Projectile p, RaycastHit hit)
         {
             if (p.Def.spawnOnImpact == null) return;
-            NetworkObject left = Instantiate(p.Def.spawnOnImpact, hit.point + hit.normal * 0.1f, Quaternion.identity);
+            Vector3 at = p.Def.spawnOnGround ? GroundBelow(hit.point + hit.normal * 0.1f) : hit.point + hit.normal * 0.1f;
+            NetworkObject left = Instantiate(p.Def.spawnOnImpact, at, Quaternion.identity);
             left.Spawn(destroyWithScene: true);
+        }
+
+        /// <summary>The first ground straight below (not a body: a prop, the vehicle, a character), or the point itself.</summary>
+        private static Vector3 GroundBelow(Vector3 from)
+        {
+            const float Reach = 10f;   // m
+            int count = Physics.RaycastNonAlloc(from, Vector3.down, _below, Reach, ~0, QueryTriggerInteraction.Ignore);
+            float nearest = float.MaxValue;
+            Vector3 ground = from;
+            for (int i = 0; i < count; i++)
+            {
+                RaycastHit below = _below[i];
+                if (below.distance >= nearest || WorldBodies.Of(below.collider) != null) continue;
+                nearest = below.distance;
+                ground = below.point;
+            }
+            return ground;
         }
 
         private void ApplyDamage(Projectile p, RaycastHit hit)

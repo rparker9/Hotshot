@@ -1,20 +1,29 @@
-// The zero-g field's wall (ZeroGField builds the tube): a see-through glow, brighter at its silhouette and near the
-// ground, with soft bands drifting upward, so it says "up" at a glance. Additive, both sides drawn, no depth written.
-// ZeroGField sets Fade on its own copy of the material.
+// The zero-g field's rings (ZeroGField draws it on a box around the column): cyan rings rushing outward over the ground
+// from where the shell landed, then climbing whatever stands in the column (walls, the truck, floating things) faster than
+// they spread, the first one a bright fast burst, and a faint ring where the field ends on the ground. It finds the
+// surface from the depth texture, so the column itself is never drawn.
+// Needs Depth Texture on the URP asset. Additive. ZeroGField sets the hidden properties on its own copy of the material.
 Shader "Hotshot/Zero-G Field"
 {
     Properties
     {
-        [HDR] _Color ("Color", Color) = (0.45, 0.35, 1.6, 1)
-        _Wall ("Wall Brightness", Range(0, 1)) = 0.06
-        _Edge ("Edge Brightness", Range(0, 2)) = 0.6
-        _EdgePower ("Edge Sharpness", Range(0.5, 8)) = 3
-        _Bands ("Band Brightness", Range(0, 1)) = 0.12
-        _BandSpacing ("Band Spacing (m)", Float) = 2.5
-        _BandSpeed ("Band Speed (m/s, up)", Float) = 1.5
-        _BaseGlow ("Ground Glow", Range(0, 2)) = 0.5
-        _BaseHeight ("Ground Glow Height (m)", Float) = 1.5
-        [HideInInspector] _Fade ("Fade (set by code)", Range(0, 1)) = 1
+        [HDR] _Color ("Color", Color) = (0.5, 2.2, 2.6, 1)
+        _Spacing ("Ring Spacing (m)", Range(0.2, 10)) = 1.5
+        _Speed ("Ring Speed (m per s, outward)", Range(0.1, 20)) = 3
+        _ClimbSpeed ("Climb Speed (m per s, up)", Range(0.1, 40)) = 6
+        _Width ("Ring Width (m)", Range(0.01, 1)) = 0.08
+        _Rings ("Ring Brightness", Range(0, 2)) = 0.6
+        _Burst ("Burst Brightness", Range(0, 10)) = 3
+        _BurstSpeed ("Burst Speed (m per s)", Range(1, 60)) = 18
+        _BurstWidth ("Burst Width (m)", Range(0.05, 3)) = 0.4
+        _Edge ("Edge Brightness", Range(0, 2)) = 0.5
+        _EdgeWidth ("Edge Width (m)", Range(0.02, 1)) = 0.12
+
+        [HideInInspector] _Radius ("Radius (set by code)", Float) = 6
+        [HideInInspector] _Height ("Height (set by code)", Float) = 30
+        [HideInInspector] _Below ("Below (set by code)", Float) = 2
+        [HideInInspector] _Age ("Age (set by code)", Float) = 0
+        [HideInInspector] _Fade ("Fade (set by code)", Float) = 1
     }
 
     SubShader
@@ -27,70 +36,89 @@ Shader "Hotshot/Zero-G Field"
             Tags { "LightMode" = "UniversalForward" }
             Blend One One
             ZWrite Off
-            Cull Off
+            ZTest Always   // the surface comes from the depth texture
+            Cull Front     // still there with the camera inside
 
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
-            #pragma multi_compile_instancing
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _Color;
-                half _Wall;
-                half _Edge;
-                half _EdgePower;
-                half _Bands;
-                float _BandSpacing;
-                float _BandSpeed;
-                half _BaseGlow;
-                float _BaseHeight;
-                half _Fade;
+                float _Spacing;
+                float _Speed;
+                float _ClimbSpeed;
+                float _Width;
+                float _Rings;
+                float _Burst;
+                float _BurstSpeed;
+                float _BurstWidth;
+                float _Edge;
+                float _EdgeWidth;
+                float _Radius;
+                float _Height;
+                float _Below;
+                float _Age;
+                float _Fade;
             CBUFFER_END
 
             struct Attributes
             {
                 float4 positionOS : POSITION;
-                float3 normalOS : NORMAL;
-                float2 uv : TEXCOORD0;
-                UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
             struct Varyings
             {
                 float4 positionCS : SV_POSITION;
-                float3 positionWS : TEXCOORD0;
-                float3 normalWS : TEXCOORD1;
-                float2 heights : TEXCOORD2;   // x: m above the field's origin, y: 0 bottom .. 1 top
-                UNITY_VERTEX_OUTPUT_STEREO
             };
 
             Varyings Vert(Attributes input)
             {
                 Varyings output;
-                UNITY_SETUP_INSTANCE_ID(input);
-                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
-                output.positionWS = TransformObjectToWorld(input.positionOS.xyz);
-                output.positionCS = TransformWorldToHClip(output.positionWS);
-                output.normalWS = TransformObjectToWorldNormal(input.normalOS);
-                output.heights = float2(input.positionOS.y, input.uv.y);
+                output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
                 return output;
             }
 
             half4 Frag(Varyings input) : SV_Target
             {
-                float3 view = normalize(GetWorldSpaceViewDir(input.positionWS));
-                half facing = abs(dot(normalize(input.normalWS), view));   // both sides
-                half edge = pow(saturate(1.0 - facing), _EdgePower) * _Edge;
+                float2 uv = GetNormalizedScreenSpaceUV(input.positionCS);
+                float depth = SampleSceneDepth(uv);
+                #if !UNITY_REVERSED_Z
+                    depth = lerp(UNITY_NEAR_CLIP_VALUE, 1.0, depth);
+                #endif
+                float3 surface = ComputeWorldSpacePosition(uv, depth, UNITY_MATRIX_I_VP);
+                // The box spans Below under the origin to Height over it
+                float3 origin = TransformObjectToWorld(float3(0, -0.5 + _Below / (_Height + _Below), 0));
 
-                float wave = (input.heights.x - _Time.y * _BandSpeed) / max(_BandSpacing, 0.01);
-                half band = pow(0.5 + 0.5 * cos(wave * 6.2831853), 4.0) * _Bands;
+                float3 from = surface - origin;
+                float out_ = length(from.xz);   // how far out from where it landed
+                float up = from.y;
+                clip(_Radius - out_);
+                clip(_Height - up);
+                clip(up + _Below);
 
-                half ground = exp(-max(input.heights.x, 0.0) / max(_BaseHeight, 0.01)) * _BaseGlow;
-                half top = saturate((1.0 - input.heights.y) * 2.0);   // fades out over its upper half
+                // How far a ring has to travel to get here, as ground metres: out along the ground, then up, faster
+                float s = out_ + max(up, 0.0) * (_Speed / _ClimbSpeed);
+                float blur = max(fwidth(s), 1e-3);   // keeps far-off rings from shimmering
 
-                half glow = (_Wall + edge + band + ground) * top * _Fade;
-                return half4(_Color.rgb * glow, 1);
+                // Rings moving outward then up, only those sent out so far, fading in near the middle and out toward the top
+                float phase = (s - _Age * _Speed) / _Spacing;
+                float nearest = abs(frac(phase + 0.5) - 0.5) * _Spacing;
+                float rings = exp(-nearest / max(_Width, blur)) * _Rings;
+                rings *= step(s, _Age * _Speed) * smoothstep(0.0, 1.0, s) * lerp(1.0, 0.6, out_ / _Radius);
+                rings *= 1.0 - smoothstep(0.6, 1.0, up / _Height);
+
+                // The burst: one bright ring racing out over the ground as it opens
+                float burstAt = _Age * _BurstSpeed;
+                float burst = exp(-abs(s - burstAt) / max(_BurstWidth, blur)) * _Burst * saturate(1.0 - burstAt / (_Radius * 1.2));
+
+                // Where it ends, on the ground
+                float edge = exp(-(_Radius - out_) / max(_EdgeWidth, fwidth(out_))) * _Edge * saturate(burstAt / _Radius - 0.9);
+                edge *= exp(-max(abs(up) - 0.3, 0.0) * 2.0);
+
+                return half4(_Color.rgb * ((rings + burst + edge) * _Fade), 1);
             }
             ENDHLSL
         }
