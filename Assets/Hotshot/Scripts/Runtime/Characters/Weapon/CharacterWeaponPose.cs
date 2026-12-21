@@ -17,7 +17,9 @@ namespace Hotshot.Characters
     ///   - Ads (0..1): how far into aiming, eased over the weapon's ADS Time; PlayerCamera zooms with it.
     /// LateTick, the pose (after CharacterSightline and PlayerCamera, in CharacterRoot's frame order):
     ///   1. relative to the sightline: the weapon's Hip pose, blending to its ADS pose (Sight at ADS Sight
-    ///      Position), plus low ready (by how far it's not out), sprint pose, sway (steadier when aiming) and kick;
+    ///      Position), plus low ready (by how far it's not out), sprint pose, bob (a figure-eight in step with the
+    ///      stride, from code: the eyes are stabilized, so the animation's own bounce doesn't reach the gun), sway
+    ///      (steadier when aiming) and kick;
     ///   2. hands (CharacterWeaponPose.Arms.cs): right hand so the Hand Socket lands on the handle, then the gun is placed
     ///      exactly (sights line up even if the arm falls short); left hand onto the gun's Left Hand Grip.
     /// Drawing and putting away aren't excluded: only the owner knows their timing, and the body has no draw
@@ -49,6 +51,20 @@ namespace Hotshot.Characters
         [Unit("°")] [SerializeField] private Vector3 sprintRotation = new(20f, -25f, 10f);
         [Unit("s")] [SerializeField, Min(0.01f)] private float sprintBlendTime = 0.2f;
 
+        [Header("Bob (on foot, in step with the stride)")]
+        [Tooltip("How far (m) the gun dips at each footstep and rises between them, at a run. Walking is half; " +
+                 "sprinting is Sprint Bob times this. 0 = no bob.")]
+        [Unit("m")] [SerializeField, Min(0f)] private float bobHeight = 0.01f;
+        [Tooltip("How far (m) the gun swings to each side over a stride (toward the foot that's down), at a run. " +
+                 "With Bob Height it traces a figure-eight.")]
+        [Unit("m")] [SerializeField, Min(0f)] private float bobSide = 0.005f;
+        [Tooltip("The bob at a full sprint, as a share of the bob at a run. Higher = a livelier sprint.")]
+        [SerializeField, Range(0f, 3f)] private float sprintBob = 1.5f;
+        [Tooltip("Share of the bob left while aiming down sights. Lower = steadier sights.")]
+        [SerializeField, Range(0f, 1f)] private float bobWhileAiming = 0.1f;
+        [Tooltip("How quickly the bob grows and dies away as you start and stop moving. Lower = softer.")]
+        [SerializeField, Min(0.1f)] private float bobFade = 8f;
+
         [Header("Kick")]
         [Tooltip("How far the gun comes back per degree of the weapon's Kick Up")]
         [Unit("m")] [SerializeField, Min(0f)] private float kickBackPerDegree = 0.006f;
@@ -70,6 +86,8 @@ namespace Hotshot.Characters
         private float _sprint;
         private readonly WeaponKick _kick = new();
         private Vector2 _sway;
+        private Vector2 _bob;              // this frame's bob offset (x side, y up), eye space
+        private float _bobAmount;          // 0.. eased: how much bob (gait, and fading in and out)
         private Quaternion _lastAim;
         private bool _hasLastAim;
 
@@ -224,6 +242,7 @@ namespace Hotshot.Characters
             Pose eye = new(_sightline.EyePosition, _sightline.AimRotation);
             _kick.Update(def, dt);
             UpdateSway(def, eye.rotation, dt);
+            UpdateBob(dt);
             bool sprinting = !_player.IsSeated && _player.IsSprinting && !_shooting.IsAiming;
             _sprint = Mathf.MoveTowards(_sprint, sprinting ? 1f : 0f, dt / sprintBlendTime);
 
@@ -264,6 +283,8 @@ namespace Hotshot.Characters
             pos += sprintPosition * sprint;
             rot = Quaternion.Euler(sprintRotation * sprint) * rot;
 
+            pos += (Vector3)_bob * Mathf.Lerp(1f, bobWhileAiming, ads);
+
             float steady = Mathf.Lerp(1f, def.adsSteadiness, ads);
             rot = Quaternion.Euler(_sway.x * steady, _sway.y * steady, 0f) * rot;
 
@@ -272,6 +293,31 @@ namespace Hotshot.Characters
             pos.z -= _kick.Up * kickBackPerDegree;
 
             return new Pose(eye.position + eye.rotation * pos, eye.rotation * rot);
+        }
+
+        /// <summary>
+        /// Bob: a figure-eight in step with the stride clock (CharacterLocomotionAnimation.StrideCycle, every machine): lowest
+        /// as each foot comes down, highest between; over to the side of the foot that's down. Half at a walk, all of
+        /// it at a run, Sprint Bob at a sprint. Eases in and out as you start and stop; none seated or in the air.
+        /// </summary>
+        private void UpdateBob(float dt)
+        {
+            CharacterLocomotionAnimation body = _player.Locomotion;
+            float target = 0f;
+            if (body != null && body.IsStepping && !_player.IsSeated)
+            {
+                float gait = body.Gait;   // 0 still, 1 walk, 2 run, 3 sprint
+                target = gait <= 2f ? gait * 0.5f : Mathf.Lerp(1f, sprintBob, Mathf.Clamp01(gait - 2f));
+            }
+            _bobAmount = Mathf.Lerp(_bobAmount, target, 1f - Mathf.Exp(-bobFade * dt));
+            if (body == null || _bobAmount < 1e-4f)
+            {
+                _bob = Vector2.zero;
+                return;
+            }
+
+            float angle = body.StrideCycle * 2f * Mathf.PI;   // one turn per stride (two steps)
+            _bob = new Vector2(Mathf.Sin(angle) * bobSide, -Mathf.Cos(2f * angle) * bobHeight) * _bobAmount;
         }
 
         /// <summary>Where the Sight is relative to the gun's root (fixed per model).</summary>

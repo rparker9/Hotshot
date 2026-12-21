@@ -191,7 +191,7 @@ namespace Hotshot.Characters
             // 4. The eyes, from the posed head. Everything below sees from here.
             if (On(Sightline)) Sightline.LateTick();
 
-            // 5. Your camera at the eyes (with bob and speed effects), then the gun and hands.
+            // 5. Your camera at the eyes (stabilized on foot, with speed effects), then the gun and hands.
             if (View is Behaviour view && view.isActiveAndEnabled) View.LateTick();
             if (On(WeaponPose))
             {

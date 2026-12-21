@@ -84,6 +84,7 @@ namespace Hotshot.Characters
                 sheet.Bar("Health", _health.Current, _health.Max, $"{_health.Current:0} / {_health.Max:0}",
                           _health.Current < _health.Max * LowHealth ? DebugStyle.Bad : DebugStyle.Ok);
             if (_root.Life != null) _root.Life.DebugRows(sheet);
+            if (_root.Sightline != null) _root.Sightline.DebugRows(sheet);
             HeldRows(sheet);
 
             if (_loadout != null)

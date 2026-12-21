@@ -8,17 +8,17 @@ namespace Hotshot.Player
     /// everything it depends on has moved. On every other copy of the player the camera object stays off.
     ///
     /// First person (on foot, or a first-person seat): it starts on the look rig (CharacterAim turns it) and then
-    ///   1. moves to your body's eyes (CharacterSightline), so you see from your own head;
-    ///   2. adds the head bob offset and tilt (PlayerCamera.Bob.cs);
-    ///   3. while aiming, slides onto the gun's sight line and zooms (the weapon's ADS Sight Position x/y and
+    ///   1. moves to your body's eyes (CharacterSightline), so you see from your own head; on foot they're
+    ///      stabilized like a chicken's head (CharacterSightline.Stabilize.cs), so nothing bobs the camera;
+    ///   2. while aiming, slides onto the gun's sight line and zooms (the weapon's ADS Sight Position x/y and
     ///      ADS FOV Multiplier; CharacterWeaponPose keeps the gun itself where everyone sees it);
-    ///   4. hides your own head from this camera (PlayerCamera.Head.cs; TODO: stopgap, your shadow has no head).
+    ///   3. hides your own head from this camera (PlayerCamera.Head.cs; TODO: stopgap, your shadow has no head).
     /// Third person (some vehicle seats): behind a focus point along your aim, pulled in if something's in the
     /// way. Switching between the two blends over View Blend Time. While driving, the speed effects
     /// (PlayerCamera.Speed.cs) add FOV, pull-back, drop, shake and banking on top.
     ///
     /// Shots and reach start from the same eyes (the EyePoint follows CharacterSightline); the aiming slide and head
-    /// bob only move the camera. Owns the scene's fallback camera too (off while you have a player).
+    /// only moves the camera. Owns the scene's fallback camera too (off while you have a player).
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(CharacterAim))]
@@ -47,10 +47,6 @@ namespace Hotshot.Player
 
         private Vector3 _firstPersonLocalPos;
         private Quaternion _firstPersonLocalRot;
-
-        // First-person cosmetic offset (head bob, landing dip): PlayerCamera.Bob.cs. Position in the yaw pivot's space.
-        private Vector3 _viewOffset;
-        private Quaternion _viewTilt = Quaternion.identity;
 
         // Driving effects (PlayerCamera.Speed.cs): extra FOV, and a tilt applied to the third-person view
         private float _driveFov;
@@ -123,7 +119,6 @@ namespace Hotshot.Player
             if (_fallbackCamera != null) _fallbackCamera.SetActive(false);
             _ready = true;
 
-            EnableBob();
             EnableSpeed();
         }
 
@@ -131,7 +126,6 @@ namespace Hotshot.Player
         {
             if (!_ready) return;
             ShowHead();
-            DisableBob();
             DisableSpeed();
             // The camera object goes with the player; only the scene's fallback camera needs turning back on.
             if (_fallbackCamera == null) _fallbackCamera = GameObject.FindGameObjectWithTag(FallbackCameraTag);
@@ -220,7 +214,6 @@ namespace Hotshot.Player
             if (!_ready) return;
             float dt = Time.deltaTime;
             UpdateSpeed(dt);
-            UpdateBob(dt);
 
             Transform cam = playerCamera.transform;
             float ads = AimAmount(out Vector2 sightSlide);
@@ -253,19 +246,14 @@ namespace Hotshot.Player
             HideHead();   // TODO(head): stopgap, your shadow has no head (PlayerCamera.Head.cs)
         }
 
-        /// <summary>First person: rig pose, moved to the eyes, plus the head bob offset and the sight-line slide.</summary>
+        /// <summary>First person: rig rotation, at the eyes (stabilized on foot), plus the sight-line slide.</summary>
         private void FirstPersonPose(Transform cam, Vector2 slide, out Vector3 position, out Quaternion rotation)
         {
             Transform pivot = cam.parent;   // the Pitch Pivot
-
-            // The head bob offset is in the yaw pivot's space; turn it into the pitch pivot's.
-            Vector3 offset = Quaternion.Inverse(pivot.localRotation) * _viewOffset;
-            Vector3 rigEye = pivot.TransformPoint(_firstPersonLocalPos);
-            position = pivot.TransformPoint(_firstPersonLocalPos + offset);
-            rotation = pivot.rotation * _firstPersonLocalRot * _viewTilt;
-
-            if (_sightline != null && _sightline.IsReady)
-                position += _sightline.EyePosition - rigEye;
+            position = _sightline != null && _sightline.IsReady
+                ? _sightline.EyePosition
+                : pivot.TransformPoint(_firstPersonLocalPos);
+            rotation = pivot.rotation * _firstPersonLocalRot;
 
             position += rotation * new Vector3(slide.x, slide.y, 0f);
         }

@@ -13,7 +13,8 @@ namespace Hotshot.Characters
     ///     Every machine does this for every body, so the server checks shots from its copy of the same eyes.
     ///
     /// Eyes: a point on the head bone (Eye Offset), smoothed in the character's own space, so the animation's
-    /// jitter doesn't come through and driving doesn't make it trail.
+    /// jitter doesn't come through and driving doesn't make it trail; then, on foot, stabilized like a chicken's head
+    /// (CharacterSightline.Stabilize.cs), so the body's bounce doesn't reach the camera or the gun.
     /// Aim: on the owner it comes straight from CharacterAim (exact). On a remote copy it's the synced aim, smoothed so its
     /// network steps don't show.
     /// </summary>
@@ -127,7 +128,11 @@ namespace Hotshot.Characters
         /// Drop the eye smoothing: next frame the eyes are exactly on the head. For when the body jumps relative to
         /// the character's root (getting up from a ragdoll), which would otherwise slide the view across the gap.
         /// </summary>
-        public void SnapEyes() => _hasSmoothed = false;
+        public void SnapEyes()
+        {
+            _hasSmoothed = false;
+            _holding = false;   // stabilization starts over too
+        }
 
         /// <summary>Per-frame presentation. CharacterRoot calls this, in its frame order.</summary>
         internal void LateTick()
@@ -145,7 +150,7 @@ namespace Hotshot.Characters
             {
                 _smoothedLocal = Vector3.Lerp(_smoothedLocal, eyeLocal, 1f - Mathf.Exp(-Time.deltaTime / smoothing));
             }
-            EyePosition = transform.TransformPoint(_smoothedLocal);
+            EyePosition = Stabilized(transform.TransformPoint(_smoothedLocal), Time.deltaTime);
             if (eye != null) eye.Follow(EyePosition);
         }
 

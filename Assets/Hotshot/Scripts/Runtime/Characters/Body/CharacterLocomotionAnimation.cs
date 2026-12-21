@@ -11,11 +11,11 @@ namespace Hotshot.Characters
     /// - Every character, on every machine: full locomotion, every frame.
     /// - The local player: the same body, seen from inside (true first person). Renderers in Shadows Only For
     ///   Owner (e.g. the head) only cast shadows for you. It always animates, even off camera: its walk cycle is
-    ///   the stride clock for your head bob and footsteps, and the camera follows its head.
+    ///   the stride clock for footsteps, and the camera follows its head.
     ///
     /// Stride clock: the Locomotion state's normalized time. FootDown fires as each foot touches down;
     /// StrideCycle says where in the two-step cycle the body is.
-    /// Gait: the one smoothed gait (0 still, 1 walk, 2 run, 3 sprint) that the head bob and footsteps read.
+    /// Gait: the one smoothed gait (0 still, 1 walk, 2 run, 3 sprint) that footsteps read.
     ///
     /// Everything is read from synced state every frame, so late joiners are correct immediately.
     /// Missing optional Animator parameters are skipped quietly.
@@ -91,7 +91,7 @@ namespace Hotshot.Characters
         /// <summary>0 still, 1 walk, 2 run, 3 sprint, smoothed. The one gait every presentation system reads.</summary>
         public float Gait => _gait;
 
-        /// <summary>The body's root (turns to face the aim), and its head and neck bones: for the head bob.</summary>
+        /// <summary>The body's root (turns to face the aim), and its head and neck bones (the eyes, hiding your own head).</summary>
         public Transform ModelRoot => characterModelRoot;
         public Transform HeadBone { get; private set; }
         public Transform NeckBone { get; private set; }
@@ -163,7 +163,7 @@ namespace Hotshot.Characters
 
             _locomotionHash = Animator.StringToHash(locomotionState);
             if (!_animator.HasState(0, _locomotionHash))
-                Debug.LogError($"[CharacterLocomotionAnimation] No '{locomotionState}' state on the Animator's base layer: no footsteps or head bob.", this);
+                Debug.LogError($"[CharacterLocomotionAnimation] No '{locomotionState}' state on the Animator's base layer: no footsteps.", this);
 
             _movement = GetComponent<CharacterMovement>().Settings;
             if (_movement == null)

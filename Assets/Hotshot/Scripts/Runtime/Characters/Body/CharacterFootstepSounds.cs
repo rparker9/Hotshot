@@ -9,7 +9,7 @@ namespace Hotshot.Characters
     /// Footstep and landing sounds, on every machine. Nothing is networked.
     ///
     /// Steps play when the body animation puts a foot down (CharacterLocomotionAnimation.FootDown), so they match what other
-    /// players see and, for you, the head bob (which follows the same clock). Loudness grows with gait (walk,
+    /// players see. Loudness grows with gait (walk,
     /// run, sprint) and crouching is quiet. Landings come from synced CharacterRoot instead: a landing step after
     /// real airtime.
     ///
