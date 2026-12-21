@@ -48,6 +48,7 @@ MonoBehaviour:
     m_PostInfinity: 2
     m_RotationOrder: 4
   impactImpulse: 20
+  characterImpulse: 0
   projectileSpeed: 28
   gravityScale: 1
   projectileRadius: 0.1

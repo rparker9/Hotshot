@@ -18,11 +18,11 @@ MonoBehaviour:
   pelletsPerShot: 1
   spreadDegrees: 0.5
   hipSpreadMultiplier: 2.5
-  recoilPitch: 1
+  recoilPitch: 3
   recoilYaw: 0.8
   drawTime: 0.1
   damage: 9
-  range: 60
+  range: 70
   falloff:
     serializedVersion: 2
     m_Curve:
@@ -47,7 +47,8 @@ MonoBehaviour:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
-  impactImpulse: 5
+  impactImpulse: 7
+  characterImpulse: 18
   projectileSpeed: 60
   gravityScale: 1
   projectileRadius: 0.05

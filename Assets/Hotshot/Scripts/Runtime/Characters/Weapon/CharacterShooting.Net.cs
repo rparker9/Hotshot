@@ -84,7 +84,7 @@ namespace Hotshot.Characters
         /// </summary>
         private void ServerPushHitBodies(Vector3 origin, ShotHit[] hits, Transform vehicle)
         {
-            if (Weapon.impactImpulse <= 0f) return;
+            if (Weapon.impactImpulse <= 0f && Weapon.characterImpulse <= 0f) return;
 
             for (int i = 0; i < hits.Length; i++)
             {
@@ -95,7 +95,11 @@ namespace Hotshot.Characters
                 Vector3 direction = toPoint / distance;
 
                 if (ShotQuery.Cast(origin, direction, 0f, distance + 0.1f, hitMask, transform, vehicle, out RaycastHit hit))
-                    ImpactPhysics.Push(hit.collider, hit.point, direction, Weapon.impactImpulse);
+                {
+                    // Stopping power falls off with range like damage.
+                    float falloff = Weapon.damage > 0f ? Weapon.DamageAt(distance) / Weapon.damage : 1f;
+                    ImpactPhysics.Push(hit.collider, hit.point, direction, Weapon.impactImpulse, Weapon.characterImpulse * falloff);
+                }
             }
         }
 

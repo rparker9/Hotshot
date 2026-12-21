@@ -125,5 +125,41 @@ namespace Hotshot.Characters
                 _written = transform.position = _netPos + _leaveOffset * k;
             }
         }
+
+        // ============================================================
+        // STAGGERED (a shot's shove: CharacterRagdoll decides, the owner moves)
+        // ============================================================
+
+        /// <summary>Owner: staggered: little control (Stagger Control), the shove sliding out (Stagger Decel).</summary>
+        public bool IsStaggered => Time.time < _staggerUntil;
+
+        /// <summary>
+        /// SERVER: shove this character (m/s, flat) and stagger it for this long. Movement is the owner's, so it's sent
+        /// there (or applied here for the host's own player and NPCs).
+        /// </summary>
+        public void ServerShove(Vector3 velocity, float seconds)
+        {
+            if (!IsServer)
+            {
+                Debug.LogError($"[CharacterMovement] {name}: ServerShove is server-only.", this);
+                return;
+            }
+            if (IsOwner) OwnerShove(velocity, seconds);
+            else ShoveOwnerRpc(velocity, seconds);
+        }
+
+        [Rpc(SendTo.Owner)]
+        private void ShoveOwnerRpc(Vector3 velocity, float seconds)
+        {
+            if (!(velocity.sqrMagnitude < 2500f) || !(seconds >= 0f && seconds < 5f)) return;   // over 50 m/s, or NaN
+            OwnerShove(velocity, seconds);
+        }
+
+        private void OwnerShove(Vector3 velocity, float seconds)
+        {
+            if (!IsActive) return;   // down or seated by the time it arrived
+            _shove += velocity;
+            _staggerUntil = Mathf.Max(_staggerUntil, Time.time + seconds);
+        }
     }
 }

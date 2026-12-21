@@ -158,6 +158,7 @@ namespace Hotshot.Characters
 
             InitTriggers();
             if (!BuildPhysicsSkeleton(authored, layer)) return;
+            FinishHitboxes();   // CharacterRagdoll.Hitboxes.cs
             _fallenRot = new Quaternion[_bones.Length];
             _hipHeight = Mathf.Max(0f, pelvis.position.y - transform.position.y);
             _ready = true;

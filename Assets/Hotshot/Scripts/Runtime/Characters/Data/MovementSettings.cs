@@ -27,6 +27,12 @@ namespace Hotshot.Characters
         [Unit("m/s^2")] public float airAccel = 18f;
         [Unit("m/s^2")] public float airDecel = 6f;
 
+        [Header("Staggered (shoved by a shot)")]
+        [Tooltip("Share of your input left while staggered. Lower = more helpless; 1 = no loss of control.")]
+        [Range(0f, 1f)] public float staggerControl = 0.25f;
+        [Tooltip("How quickly a stagger's slide stops on the ground. Lower = slides further.")]
+        [Unit("m/s^2")][Min(0.1f)] public float staggerDecel = 6f;
+
         [Header("Vertical")]
         [Unit("m/s^2")] public float gravity = -18f;
         [Unit("m/s")] public float jumpSpeed = 6.0f;

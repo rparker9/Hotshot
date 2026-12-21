@@ -21,7 +21,7 @@ MonoBehaviour:
   recoilPitch: 8
   recoilYaw: 2
   drawTime: 0.2
-  damage: 20
+  damage: 9
   range: 30
   falloff:
     serializedVersion: 2
@@ -48,6 +48,7 @@ MonoBehaviour:
     m_PostInfinity: 2
     m_RotationOrder: 4
   impactImpulse: 3
+  characterImpulse: 40
   projectileSpeed: 60
   gravityScale: 1
   projectileRadius: 0.05

@@ -51,7 +51,13 @@ namespace Hotshot.Combat
         // LIFECYCLE
         // ============================================================
 
-        private void Awake()
+        private void Awake() => CollectHitboxes();
+
+        /// <summary>
+        /// Every Hitbox below, in hierarchy order (the same on every machine for the same prefab, so an index is safe to
+        /// send). Again after hitboxes are made in code (CharacterRagdoll makes a character's in its Awake).
+        /// </summary>
+        public void CollectHitboxes()
         {
             _hitboxes = GetComponentsInChildren<Hitbox>(true);
             for (int i = 0; i < _hitboxes.Length; i++)

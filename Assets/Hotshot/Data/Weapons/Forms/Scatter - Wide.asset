@@ -14,14 +14,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::WeaponDefinition
   kind: 0
   automatic: 0
-  fireInterval: 0.6
+  fireInterval: 0.5
   pelletsPerShot: 12
-  spreadDegrees: 11
+  spreadDegrees: 5
   hipSpreadMultiplier: 2.5
-  recoilPitch: 8
-  recoilYaw: 2
+  recoilPitch: 12
+  recoilYaw: 4
   drawTime: 0.2
-  damage: 18
+  damage: 15
   range: 20
   falloff:
     serializedVersion: 2
@@ -47,7 +47,8 @@ MonoBehaviour:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
-  impactImpulse: 3
+  impactImpulse: 5
+  characterImpulse: 60
   projectileSpeed: 60
   gravityScale: 1
   projectileRadius: 0.05
@@ -67,7 +68,7 @@ MonoBehaviour:
   swayMax: 5
   swaySmoothing: 8
   adsSteadiness: 0.25
-  kickUp: 10
+  kickUp: 15
   kickSnappiness: 28
   kickReturnSpeed: 8
   tracerPrefab: {fileID: 5009966377432985916, guid: 42adb1d07dd78c449ae89f60b74f15d5, type: 3}

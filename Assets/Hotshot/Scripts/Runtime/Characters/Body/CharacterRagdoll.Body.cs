@@ -8,6 +8,7 @@ namespace Hotshot.Characters
     /// The character as something in the world that can be pushed (IWorldBody).
     ///  - Standing: weak pushes do nothing; enough of them at once (Knock Over Speed), or a blast, puts them down, thrown
     ///    at that speed. Nothing is sent to the owner, whose controller moves them: down, the server has the body.
+    ///    Shots don't come through here: they shove characters their own way (CharacterRagdoll.Shots.cs: stagger).
     ///  - Down: the physics skeleton takes it.
     ///  - Seated: nothing. The vehicle takes the push.
     ///  - Getting up: nothing, like every other knockdown.

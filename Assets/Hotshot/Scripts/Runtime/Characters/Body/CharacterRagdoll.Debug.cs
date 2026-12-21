@@ -78,6 +78,7 @@ namespace Hotshot.Characters
             sheet.Row("Here", Role);
             if (IsServer && _stun.IsOn) sheet.Row("Stunned", $"{_stun.Left:0.0}s left", DebugStyle.Warn);
             DebugImpactRow(sheet);
+            DebugShotRow(sheet);
 
             float gap = RootGap();
             sheet.Row("Root gap", $"{gap:0.00} m{(PhysicsOn ? ", simulating" : "")}", gap > MaxRootGap ? DebugStyle.Bad : (Color?)null);

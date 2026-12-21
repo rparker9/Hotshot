@@ -47,10 +47,14 @@ namespace Hotshot.Combat
         public AnimationCurve falloff = AnimationCurve.Constant(0f, 1f, 1f);
 
         [Header("Impact")]
-        [Tooltip("Shove on whatever it hits, per pellet or projectile, in N·s. " +
+        [Tooltip("Shove on props and vehicles it hits, per pellet or projectile, in N·s. " +
                  "Speed change = impulse / mass: 4 moves a 2 kg crate 2 m/s, a 450 kg wagon about 1 cm/s. " +
-                 "Explosions use the Blast speeds below instead.")]
+                 "Characters take Character Impulse instead; explosions use the Blast speeds below.")]
         [Unit("N·s")][Min(0f)] public float impactImpulse = 4f;
+        [Tooltip("Stopping power: the shove on a character, per pellet or projectile, in N·s, falling off with range like " +
+                 "damage. A character is about 70 kg: 70 N·s is 1 m/s, a stagger; 280 N·s at once (4 m/s) knocks them " +
+                 "down (Knock Over Speed). Hits to the legs count more toward a knockdown, arms and head less.")]
+        [Unit("N·s")][Min(0f)] public float characterImpulse = 20f;
 
         [Header("Projectile")]
         [Unit("m/s")][Min(0.1f)] public float projectileSpeed = 60f;

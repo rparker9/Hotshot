@@ -76,6 +76,9 @@ namespace Hotshot.Characters
                 }
             }
 
+            // Per-limb hitboxes from the same colliders (CharacterRagdoll.Hitboxes.cs), before they go.
+            MakeLimbHitboxes();
+
             // Strip the visible skeleton: it's only posed from now on. Right away (not at the end of the frame), and
             // joints first: Unity won't remove a Rigidbody while a joint still needs it.
             for (int i = 0; i < n; i++)

@@ -12,6 +12,8 @@ The **server** (the host) decides when a character goes down and **simulates** e
 |---|---|
 | `CharacterRagdoll.cs` | Fall and get-up tunables, setup (Awake, spawn, despawn), the per-physics-step and per-frame drivers, `ServerKnockDown`, `ServerGetUp`, `FollowBody`; for others: `Pelvis`, `ServerDownPelvis`, `PhysicsMass`, `ServerPinDown` |
 | `CharacterRagdoll.Triggers.cs` | What knocks you down (server checks; the owner reports hard landings with `RequestLandingRpc`), and their tunables |
+| `CharacterRagdoll.Hitboxes.cs` | Per-limb hitboxes made from the ragdoll's colliders, plus hands and feet (see `character-system.md`) |
+| `CharacterRagdoll.Shots.cs` | Shots' shoves (`IShotShove`): flinch, stagger, knockdown, by body part |
 | `CharacterRagdoll.Impacts.cs` | Damage from impacts: limp impacts, hard landings, vehicle hits, crashes while seated (see below) |
 | `CharacterRagdoll.Phases.cs` | `SetPhase` (the only place phases switch), Enter/Exit per phase, `ResetToUp`, the invariant checks |
 | `CharacterRagdoll.Skeleton.cs` | Building the physics skeleton, switching it on (with launch, tumble, flail) and off, copying it to the visible bones |
@@ -59,6 +61,7 @@ Rules:
 | Grabbed by a claimant | `CharacterFood.ServerHeld`: a claimant's tentacles have hold of it | `Pull Over` toward the claimant + lift | At the shins, toward the claimant (legs swept toward it) |
 | Explosion | `ServerPush` with `knockDown`, from `ProjectileSystem`: a blast reaches them, however weakly | Away from the blast + lift, less with distance (the weapon's Blast Launch Speed and Blast Lift) | At their nearest point to the blast, along the launch |
 | Pushed hard | `ServerPush`: pushes adding up to `Knock Over Speed` within about half a second | What they add up to | Where the last one landed, along the launch |
+| Shot | `ServerShotShove` (weapon's `Character Impulse` / mass, legs ×1.5, arms ×0.6, head ×0.75) adding up to `Knock Over Speed`, in the same meter. Below it, past `Stagger Speed`: a stagger instead (the owner slides back) | What they add up to | Where the last one hit, along the shot |
 | Thrown by a claimant | `Fight`: it has held someone long enough. Someone seated is pulled out first (`CharacterRiding.ServerPullOut`) | What they were carried at + the throw | 1.1 m up, along the throw |
 | Debug | `ServerDebugKnockDown`: the console's `knockdown`, the overlay's Knock down button | Along the view + lift (`Debug Launch Speed`, `Debug Lift`) | At their feet, along the launch (lands on its back) |
 
@@ -166,6 +169,8 @@ What runs: the values on the `Character` prefab, which `Player` and `NPC_Dummy` 
 | Impact damage | Vehicle Damage Start / Per Speed; Crash Damage Start / Per Speed | 6 m/s / 3; 10 m/s / 2 |
 | How the body flies | Tumble Per Speed / Max Tumble / Flail Per Speed / Flail Spin | 0.35 / 12 rad/s / 0.2 / 6 rad/s |
 | Pushes | Knock Over Speed | 4 m/s |
+| Shot reactions | Stagger Speed / Stagger Time / Leg / Arm / Head Knock | 1 m/s / 0.4 s / 1.5 / 0.6 / 0.75 |
+| Hitboxes | Head / Body / Limb Damage; Head / Limb Slack; Hand / Foot Width | 2.5 / 1 / 0.75; 5 / 10 cm; 8 / 10 cm |
 | Getting up | Min / Max Down Time / Settle Speed / Settle Time / Blend Time | 2 s (script: 1) / 5 s (script: 4) / 0.4 m/s / 0.5 s / 0.3 s |
 | Camera while down | Orbit Distance / Orbit Height | 4 m / 0.6 m |
 | Safety | Kill Height / Stand Search Radius | -100 m / 1.5 m |
@@ -175,7 +180,7 @@ What runs: the values on the `Character` prefab, which `Player` and `NPC_Dummy` 
 
 ## Debugging
 
-- **F3** (debug overlay, the character's sheet): phase and time in it, synced phase and knockdown counter (red if they disagree), missed knockdowns, this machine's role (server simulates; owner plays back and moves the root; client plays back), root-to-pelvis gap (red over 1.5 m), buffered poses and playback lag on clients, invariant error count, and (host) the last impact that hurt: its kind, speed lost and damage. Button: Knock down.
+- **F3** (debug overlay, the character's sheet): phase and time in it, synced phase and knockdown counter (red if they disagree), missed knockdowns, this machine's role (server simulates; owner plays back and moves the root; client plays back), root-to-pelvis gap (red over 1.5 m), buffered poses and playback lag on clients, invariant error count, and (host) the last impact that hurt: its kind, speed lost and damage, and the last shot shove: its speed, the body part, and what it did. Button: Knock down.
 - **Console** (` to open): `knockdown @s` (or `@l`, `@e[type=npc]`). Runs on the host; from a client it's sent there, so it exercises the real path, delay included. Seated or already-down characters are skipped.
 - **Errors to look for**: `[CharacterRagdoll] ... expected <rule>` (invariant), `refused to go from X to Y` (bad switch), `isn't supported` (authoring), `fell out of the world`. A warning to look for: `no room to stand up`. Log lines name the machine's role.
 - **Warnings that are normal**: `SERVER refused <request> ... knocked down` right at a knockdown (requests in flight).

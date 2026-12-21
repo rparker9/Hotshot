@@ -26,7 +26,7 @@ Find a body with `WorldBodies.Of(collider)`. The ground and walls give null. Som
 | Prop | `PropBody`, beside the NetworkObject | One Rigidbody: pushed at the point, so it turns too. Several: shared over all of them (`JointedPush`) |
 | Vehicle | `Vehicle` | Pushed at the point; its tyres resist as usual |
 | Claimant | `ClaimantMass` | The knot takes it and the ropes pull back. A blast, or `Shake Off Speed` (6 m/s) within about half a second, tears off every hold |
-| Character, standing | `CharacterRagdoll.Body.cs` | Weak pushes do nothing. A blast, or `Knock Over Speed` (4 m/s) within about half a second, knocks them down at that speed |
+| Character, standing | `CharacterRagdoll.Body.cs` | Weak pushes do nothing. A blast, or `Knock Over Speed` (4 m/s) within about half a second, knocks them down at that speed. Shots don't push characters: they shove them with the weapon's `Character Impulse` (`IShotShove`, `CharacterRagdoll.Shots.cs`): flinch, stagger, knockdown |
 | Character, down | same | The physics skeleton takes it, shared over its bones |
 | Character, seated or getting up | same | Nothing. The vehicle takes the push |
 

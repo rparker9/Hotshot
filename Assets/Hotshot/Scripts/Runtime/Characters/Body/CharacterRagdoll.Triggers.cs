@@ -74,6 +74,7 @@ namespace Hotshot.Characters
                 ServerLanded(_pendingLaunch, _pendingLandingSpeed);
                 if (_phase != Phase.Up) return;
             }
+            ServerStaggerFromShots();       // CharacterRagdoll.Shots.cs
             if (_player.IsSeated)
             {
                 ServerCheckSeatedCrash();   // CharacterRagdoll.Impacts.cs

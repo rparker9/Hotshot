@@ -161,7 +161,7 @@ namespace Hotshot.Combat
 
             if (p.Def.explosionRadius <= 0f)
             {
-                ImpactPhysics.Push(hit.collider, hit.point, direction, p.Def.impactImpulse);
+                ImpactPhysics.Push(hit.collider, hit.point, direction, p.Def.impactImpulse, p.Def.characterImpulse);
 
                 if (hit.collider.TryGetComponent(out Hitbox hitbox) && hitbox.Owner != null && hitbox.Owner.DamagedByPlayers)
                 {

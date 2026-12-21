@@ -340,7 +340,6 @@ Transform:
   m_Children:
   - {fileID: 3654449437253247537}
   - {fileID: 5331844159460605588}
-  - {fileID: 5299328964699722958}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &4639774502187921005
@@ -807,6 +806,13 @@ MonoBehaviour:
   knockOverSpeed: 4
   debugLaunchSpeed: 5
   debugLift: 3
+  headDamage: 2.5
+  bodyDamage: 1
+  limbDamage: 0.75
+  headSlack: 0.05
+  limbSlack: 0.1
+  handWidth: 0.08
+  footWidth: 0.1
   impactDamageStart: 9
   impactDamagePerSpeed: 8
   impactWindow: 0.15
@@ -817,6 +823,11 @@ MonoBehaviour:
   poseDelay: 0.1
   killHeight: -100
   standSearchRadius: 1.5
+  staggerSpeed: 1
+  staggerTime: 0.4
+  legKnock: 2
+  armKnock: 0.6
+  headKnock: 0.75
   vehicleHitSpeed: 6
   hitCarry: 0.9
   hitPushAway: 3
@@ -2491,75 +2502,6 @@ Transform:
   - {fileID: 1854366622082564907}
   m_Father: {fileID: 6343754331622974447}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &4586418675028066141
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 5299328964699722958}
-  - component: {fileID: 8705800762963990185}
-  - component: {fileID: 2972141472793327894}
-  m_Layer: 6
-  m_Name: Hitbox
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &5299328964699722958
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4586418675028066141}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 7066926710435745881}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!136 &8705800762963990185
-CapsuleCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4586418675028066141}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 8
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 2
-  m_Radius: 0.3
-  m_Height: 1.8
-  m_Direction: 1
-  m_Center: {x: 0, y: 0.9, z: 0}
---- !u!114 &2972141472793327894
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4586418675028066141}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: deae865f6622cac4db085275035cfcc4, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Hotshot.Combat.Hitbox
-  damageMultiplier: 1
 --- !u!1 &4727850724368159454
 GameObject:
   m_ObjectHideFlags: 0

@@ -64,6 +64,8 @@ namespace Hotshot.Characters
 
         // Sprint: Shift held while moving forward for sprintDelay seconds
         private float _sprintHoldTime;
+        private Vector3 _shove;            // owner: a stagger's shove, added on the next physics step
+        private float _staggerUntil;       // owner: Time.time the stagger ends
         private bool _sprinting;
 
         /// <summary>Owner: actually sprinting this frame (not just holding Shift).</summary>
@@ -172,7 +174,7 @@ namespace Hotshot.Characters
         {
             bool pushingForward = _move.y >= settings.sprintMinForward;
 
-            if (_run && pushingForward && !_crouch && IsActive && SpeedScale >= 0.95f)
+            if (_run && pushingForward && !_crouch && IsActive && SpeedScale >= 0.95f && !IsStaggered)
                 _sprintHoldTime += dt;
             else
                 _sprintHoldTime = 0f;
@@ -210,6 +212,14 @@ namespace Hotshot.Characters
             Vector3 up = _motor.CharacterUp;
             bool grounded = _motor.GroundingStatus.IsStableOnGround;
 
+            // A stagger's shove (CharacterMovement.Net.cs), flat: KCC keeps us on the ground.
+            if (_shove != Vector3.zero)
+            {
+                currentVelocity += Vector3.ProjectOnPlane(_shove, up);
+                _shove = Vector3.zero;
+            }
+            bool staggered = IsStaggered;
+
             // Our own velocity (the platform's motion isn't in it: we're moved with the platform by position).
             Vector3 self = currentVelocity;
             Vector3 horizontal = Vector3.ProjectOnPlane(self, up);
@@ -222,11 +232,13 @@ namespace Hotshot.Characters
                               : _run ? settings.runSpeed
                               : settings.walkSpeed;
             targetSpeed *= Mathf.Clamp01(SpeedScale);
+            if (staggered) targetSpeed *= settings.staggerControl;
             Vector3 desired = Quaternion.Euler(0f, _yaw, 0f) * new Vector3(_move.x, 0f, _move.y) * targetSpeed;
 
             float accel = grounded
                 ? (hasInput ? settings.groundAccel : settings.groundDecel)
                 : (hasInput ? settings.airAccel : settings.airDecel);
+            if (staggered && grounded) accel = settings.staggerDecel;   // the shove slides out, whatever you press
             horizontal = Vector3.MoveTowards(horizontal, desired, accel * deltaTime);
 
             // ---- Vertical ----
