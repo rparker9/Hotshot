@@ -65,8 +65,6 @@ namespace Hotshot.World
 
         // Server
         private static Collider[] _overlap = new Collider[128];
-        private static readonly HashSet<IWorldBody> Moved = new();   // by any field, this physics step
-        private static float _movedAt = -1f;
         private Dictionary<IWorldBody, Caught> _inside = new(), _before = new();
         private float _left;
 
@@ -122,12 +120,6 @@ namespace Hotshot.World
             }
             if (_left <= fadeOutTime && !_ending.Value) _ending.Value = true;
 
-            if (_movedAt != Time.fixedTime)   // the first field this step
-            {
-                _movedAt = Time.fixedTime;
-                Moved.Clear();
-            }
-
             (_before, _inside) = (_inside, _before);
             _inside.Clear();
 
@@ -140,7 +132,7 @@ namespace Hotshot.World
             for (int i = 0; i < count; i++)
             {
                 IWorldBody body = WorldBodies.Of(_overlap[i]);
-                if (body == null || !Contains(body.Center) || !Moved.Add(body)) continue;   // the world, outside, or done already
+                if (body == null || !Contains(body.Center) || !FieldClaims.Claim(body)) continue;   // the world, outside, or done already
                 Float(body);
             }
         }
@@ -223,14 +215,6 @@ namespace Hotshot.World
             shown.sharedMaterial = _wall;
             shown.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             shown.receiveShadows = false;
-        }
-
-        // With domain reload off, statics survive between plays.
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics()
-        {
-            Moved.Clear();
-            _movedAt = -1f;
         }
     }
 }

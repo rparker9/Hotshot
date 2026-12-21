@@ -10,7 +10,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 9c68b9b789f43224eb6b1b9473aff7a6, type: 3}
-  m_Name: Heavy - Mortar
+  m_Name: Heavy - Gravity Well
   m_EditorClassIdentifier: Assembly-CSharp::WeaponDefinition
   kind: 1
   automatic: 0
@@ -21,7 +21,7 @@ MonoBehaviour:
   recoilPitch: 12
   recoilYaw: 2
   drawTime: 0.2
-  damage: 150
+  damage: 0
   range: 150
   falloff:
     serializedVersion: 2
@@ -47,16 +47,17 @@ MonoBehaviour:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
-  impactImpulse: 20
+  impactImpulse: 2
   characterImpulse: 0
   projectileSpeed: 28
   gravityScale: 1
   projectileRadius: 0.1
   lifetime: 20
-  explosionRadius: 6
-  blastLaunchSpeed: 16
-  blastLift: 6
+  explosionRadius: 0
+  blastLaunchSpeed: 0
+  blastLift: 0
   maxBlastSpeed: 20
+  spawnOnImpact: {fileID: 8148231107101984102, guid: ef0d05fd879c514418733f61f1e5a978, type: 3}
   projectileVisual: {fileID: 4515641805778659328, guid: 323f1839fcd32ca49bf3edd59a157f4b, type: 3}
   modelPrefab: {fileID: -2096274912089651938, guid: 502ddd943ec7d564b8a897025c4e18a1, type: 3}
   hipPosition: {x: 0.14, y: -0.35, z: 0.15}
@@ -74,5 +75,5 @@ MonoBehaviour:
   tracerPrefab: {fileID: 5009966377432985916, guid: 42adb1d07dd78c449ae89f60b74f15d5, type: 3}
   muzzleFlashPrefab: {fileID: 4989447846221461375, guid: 020396ab33cb20a47a0927a738dcbea3, type: 3}
   impactPrefab: {fileID: 100006, guid: a49596ebf788acd4ab1281bffea444b1, type: 3}
-  fireSound: {fileID: 11400000, guid: a9efd67e1f8998a4e96a7744a2687ab8, type: 2}
-  impactSound: {fileID: 11400000, guid: 556a2b977f57ac9478344e77ddcea235, type: 2}
+  fireSound: {fileID: 0}
+  impactSound: {fileID: 0}

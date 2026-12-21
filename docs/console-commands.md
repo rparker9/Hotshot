@@ -70,7 +70,7 @@ Examples: `knockdown @l`, `remove @e[type=claimant]`, `tp @p @s`, `give @e[type=
 
 | Command | Usage | Does |
 | --- | --- | --- |
-| `spawn` | `spawn <claimant \| npc \| food \| zerog> [x y z] [biomass]` | Spawns something |
+| `spawn` | `spawn <claimant \| npc \| food \| zerog \| well> [x y z] [biomass]` | Spawns something |
 | `remove` | `remove <targets>` | Despawns them |
 | `kill` | `kill <targets>` | Kills them |
 | `revive` | `revive <targets>` | Gets the downed up, brings dead players back |
@@ -93,9 +93,9 @@ Everything that changes the game runs on the host; see Host, clients and errors.
 
 ### spawn
 
-`spawn claimant [x y z] [biomass]` · `spawn npc [x y z]` · `spawn food [x y z]` · `spawn zerog [x y z]`
+`spawn claimant [x y z] [biomass]` · `spawn npc [x y z]` · `spawn food [x y z]` · `spawn zerog [x y z]` · `spawn well [x y z]`
 
-Spawns a claimant, a dummy NPC, a test body (food), or a zero-g field (it ends by itself). Host only.
+Spawns a claimant, a dummy NPC, a test body (food), a zero-g field or a gravity well (both end by themselves). Host only.
 
 - **x y z**: where (see Positions). Left out: the point under your crosshair.
 - **biomass** (claimants only): within the claimant profile’s Min to Max Biomass (3 to 207 now); left out, its Starting Biomass (20 now). It sets the claimant’s size. A claimant hunts the vehicle nearest where it spawns, so there has to be one.
@@ -107,6 +107,7 @@ spawn claimant ^ ^ ^15 120
 spawn npc ~ ~ ~4
 spawn food 12 0 -40
 spawn zerog
+spawn well
 ```
 
 ### remove

@@ -1,3 +1,4 @@
+using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.Serialization;
 using Hotshot.Audio;
@@ -73,6 +74,9 @@ namespace Hotshot.Combat
         [Unit("m/s")][Min(0f)] public float blastLift = 4f;
         [Tooltip("Explosions: the fastest anything is thrown (m/s), however light. Lower = crates fly less far.")]
         [Unit("m/s")][Min(0f)] public float maxBlastSpeed = 20f;
+        [Tooltip("Projectiles: a networked prefab the server spawns where the projectile lands (a gravity well, a field), " +
+                 "upright, a little off the surface. It must be in the NetworkManager's prefab list. Empty = nothing is left behind.")]
+        public NetworkObject spawnOnImpact;
         public GameObject projectileVisual;
 
         [Header("View: Model")]

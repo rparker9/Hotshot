@@ -63,13 +63,29 @@ The stun is only the loss of control. Floating, sparks and twitching belong to w
 - **Catching**: each physics step the server eases its velocity to straight up at `Rise Speed`, at `Catch Rate`, with gravity cancelled. So late or fast arrivals are slowed and caught too; very fast ones can coast out the far side.
 - **Stunned** throughout, and for `Stun After` (1 s) once out or when the field ends, so nothing saves itself on the way down.
 - **Tumble**: a slow random spin after 0.7 s inside, once it's off the ground.
-- **Overlapping fields** don't add up: one of them moves each body.
+- **Overlapping fields** don't add up: one of them moves each body (`FieldClaims`, shared by every field).
 - **Seated people** stay in their seats and float with the vehicle.
 - **Networking**: the field is a NetworkObject with one synced bool (fading out). What floats uses its own sync.
 - **Looks**: a tube the exact size of the column, drawn by the `Hotshot/Zero-G Field` shader on the prefab's Material.
 - **Testing**: `spawn zerog` in the console; F3 shows its time left and how many bodies it holds.
 
-Still to do: the shell, landing damage for characters and claimants, sound, and a stress test with many bodies.
+Still to do: the shell, landing damage for claimants, sound, and a stress test with many bodies.
+
+## The gravity well
+
+`World/Fields/GravityWell.cs`, left behind by the Gravity Well form's shell (`Spawn On Impact` on the form: the server spawns that prefab where the projectile lands). A sphere of `Radius` (5 m) whose middle is `Lift` (0: on the ground) above where the shell landed: for `Duration` (1 s), every body whose `Center` is inside is pulled to the middle, whatever it weighs. Then it lets go and it all drops.
+
+- **Pulling**: each physics step the server eases its velocity toward the middle at `Catch Rate`, with gravity cancelled. The speed wanted is `Pull Per Metre` × the distance, up to `Max Pull Speed` (15 m/s): a rush from the edge, slow near the middle, so things clump in a tumbling pile instead of flying through.
+- **Stunned** throughout (characters go limp), and for `Stun After` (1 s) once out or when it ends. No damage of its own: a limp body slammed into the pile takes impact damage.
+- **Tumble**: a random spin of `Tumble` once, as it's caught.
+- **Overlapping fields** don't add up (`FieldClaims`): a well inside a zero-g field, or two wells, move each body once.
+- **Networking**: a NetworkObject, nothing else synced. What it moves uses its own sync.
+- **Looks** (`GravityWellView`, every machine, nothing sent): violet pulses of `Pulse Time` rush in until it lets go, the first the brightest, then it thins out over `Fade Out Time`.
+  - `Hotshot/Gravity Well` shader: ring, dark centre, haze and warp in one pass on a sphere. It reads the surface from the depth texture, so the ring lies on any ground or wall, and bends the opaque texture. Both must be on in the URP asset (they're off in `Mobile_RPAsset`).
+  - `Hotshot/Gravity Well Spark` shader: particles, for the streaks flying in, a glint on each thing as it's caught, and sparks as it's let go.
+- **Testing**: `spawn well` in the console (the middle goes `Lift` above the point); F3 shows its time left and how many bodies it holds.
+
+Still to do: its own sound, and the stress test with many bodies.
 
 ## Networking
 

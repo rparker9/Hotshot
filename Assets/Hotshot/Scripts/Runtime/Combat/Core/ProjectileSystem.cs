@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Unity.Netcode;
 using UnityEngine;
 using Hotshot.Audio;
 using Hotshot.Core;
@@ -141,6 +142,7 @@ namespace Hotshot.Combat
             if (p.Authoritative)
             {
                 ApplyDamage(p, hit);
+                ServerLeaveBehind(p, hit);
                 return;
             }
 
@@ -153,6 +155,14 @@ namespace Hotshot.Combat
                 body?.Flinch(hit.point, p.Velocity.normalized, HitReactions.Strength(p.Def.damage * hitbox.Multiplier));
             }
             HitReactions.PlayImpact(body, p.Def.impactPrefab, p.Def.impactSound, hit.point, hit.normal, withSound: true);
+        }
+
+        /// <summary>SERVER: the form's Spawn On Impact (a gravity well), where it landed.</summary>
+        private static void ServerLeaveBehind(Projectile p, RaycastHit hit)
+        {
+            if (p.Def.spawnOnImpact == null) return;
+            NetworkObject left = Instantiate(p.Def.spawnOnImpact, hit.point + hit.normal * 0.1f, Quaternion.identity);
+            left.Spawn(destroyWithScene: true);
         }
 
         private void ApplyDamage(Projectile p, RaycastHit hit)
