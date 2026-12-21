@@ -58,7 +58,7 @@ The stun is only the loss of control. Floating, sparks and twitching belong to w
 
 ## The zero-g field
 
-`World/Fields/ZeroGField.cs`, left by the Zero-G Shell (Heavy's third form; its `Spawn On Ground` stands the column on the ground below where the shell hits). A tall column: for `Duration` (6 s, so things rise about 9 m and land under the knockdown speed), every body whose `Center` is inside rises at `Rise Speed` (1.5 m/s), whatever it weighs. Then it all drops.
+`World/Fields/ZeroGField.cs`, left by the Zero-G Shell (Launcher's third form; its `Spawn On Ground` stands the column on the ground below where the shell hits). A tall column: for `Duration` (6 s, so things rise about 9 m and land under the knockdown speed), every body whose `Center` is inside rises at `Rise Speed` (1.5 m/s), whatever it weighs. Then it all drops.
 
 - **Catching**: each physics step the server eases its velocity to straight up at `Rise Speed`, at `Catch Rate`, with gravity cancelled. So late or fast arrivals are slowed and caught too; very fast ones can coast out the far side.
 - **Stunned** throughout, and for `Stun After` (1 s) once out or when the field ends, so nothing saves itself on the way down.

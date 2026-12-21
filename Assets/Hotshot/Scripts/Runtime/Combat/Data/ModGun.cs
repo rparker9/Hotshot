@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Hotshot.Combat
 {
     /// <summary>
-    /// The mod gun: the one gun everyone carries. Four families (Scatter, Precise, Rapid, Heavy), each a list of
+    /// The mod gun: the one gun everyone carries. Four families (Shotgun, Rifle, Minigun, Launcher), each a list of
     /// forms: form 0 is the family's base, unlocked from the start; the others are its mods, in the order they
     /// unlock. Every form is an ordinary WeaponDefinition, so firing, checking, poses and effects don't know about
     /// families at all.

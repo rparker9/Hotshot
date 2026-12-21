@@ -10,7 +10,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: cdd5cbcec4684724e9739829911f5b5e, type: 3}
-  m_Name: Gunshot Heavy
+  m_Name: Gunshot Launcher
   m_EditorClassIdentifier: Hotshot.Audio::Hotshot.Audio.SoundDef
   clips:
   - {fileID: 8300000, guid: a98537918d51770428f1314034a17112, type: 3}

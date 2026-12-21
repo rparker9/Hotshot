@@ -10,17 +10,17 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: cdd5cbcec4684724e9739829911f5b5e, type: 3}
-  m_Name: Gunshot Scatter
+  m_Name: Gunshot Minigun
   m_EditorClassIdentifier: Hotshot.Audio::Hotshot.Audio.SoundDef
   clips:
-  - {fileID: 8300000, guid: a42a25bfe713e63498febabb408fceea, type: 3}
-  - {fileID: 8300000, guid: b322a4e6a9f59b04a82a3336dde02871, type: 3}
-  - {fileID: 8300000, guid: ae2d2db46850b7c47ab85240cdc448f9, type: 3}
+  - {fileID: 8300000, guid: 99348524f0ef5b3469b6d1976f17370c, type: 3}
+  - {fileID: 8300000, guid: 0910b552636052c42a5d5fb6d168dc27, type: 3}
+  - {fileID: 8300000, guid: 8115c336b0fa59f41b1cb0af599a2271, type: 3}
   output: {fileID: 5912075751707633521, guid: b02ad9b2b029e1b42a5173b49ada3bd7, type: 2}
-  volumeMin: 0.2
-  volumeMax: 0.5
+  volumeMin: 0.9
+  volumeMax: 1
   pitchMin: 0.95
   pitchMax: 1.05
-  minDistance: 3
-  maxDistance: 150
+  minDistance: 2
+  maxDistance: 80
   rolloff: 0

@@ -10,19 +10,19 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 9c68b9b789f43224eb6b1b9473aff7a6, type: 3}
-  m_Name: Scatter - Wide
+  m_Name: Shotgun
   m_EditorClassIdentifier: Assembly-CSharp::WeaponDefinition
   kind: 0
   automatic: 0
-  fireInterval: 0.5
-  pelletsPerShot: 12
-  spreadDegrees: 5
+  fireInterval: 0.7
+  pelletsPerShot: 8
+  spreadDegrees: 2
   hipSpreadMultiplier: 2.5
-  recoilPitch: 12
-  recoilYaw: 4
+  recoilPitch: 8
+  recoilYaw: 2
   drawTime: 0.2
-  damage: 15
-  range: 20
+  damage: 9
+  range: 30
   falloff:
     serializedVersion: 2
     m_Curve:
@@ -47,8 +47,8 @@ MonoBehaviour:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
-  impactImpulse: 5
-  characterImpulse: 60
+  impactImpulse: 3
+  characterImpulse: 40
   projectileSpeed: 60
   gravityScale: 1
   projectileRadius: 0.05
@@ -68,7 +68,7 @@ MonoBehaviour:
   swayMax: 5
   swaySmoothing: 8
   adsSteadiness: 0.25
-  kickUp: 15
+  kickUp: 10
   kickSnappiness: 28
   kickReturnSpeed: 8
   tracerPrefab: {fileID: 5009966377432985916, guid: 42adb1d07dd78c449ae89f60b74f15d5, type: 3}

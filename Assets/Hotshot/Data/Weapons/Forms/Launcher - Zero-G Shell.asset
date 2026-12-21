@@ -10,7 +10,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 9c68b9b789f43224eb6b1b9473aff7a6, type: 3}
-  m_Name: Heavy - Zero-G Shell
+  m_Name: Launcher - Zero-G Shell
   m_EditorClassIdentifier: Assembly-CSharp::WeaponDefinition
   kind: 1
   automatic: 0

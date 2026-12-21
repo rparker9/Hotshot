@@ -13,25 +13,25 @@ MonoBehaviour:
   m_Name: Mod Gun
   m_EditorClassIdentifier: Hotshot.Combat::Hotshot.Combat.ModGun
   families:
-  - name: Scatter
+  - name: Shotgun
     maxCarried: 36
     startCarried: 24
     forms:
     - {fileID: 11400000, guid: 2c966ea243d249839a0b5ab82c6c90e4, type: 2}
     - {fileID: 11400000, guid: e1fa91e6e2b64385a389ade47fd15a5e, type: 2}
-  - name: Precise
+  - name: Rifle
     maxCarried: 40
     startCarried: 24
     forms:
     - {fileID: 11400000, guid: 69d49c25c270d4b4dbb985a9932cbb44, type: 2}
     - {fileID: 11400000, guid: 762a600bb5e74eb79aa18265289f9627, type: 2}
-  - name: Rapid
+  - name: Minigun
     maxCarried: 240
     startCarried: 150
     forms:
     - {fileID: 11400000, guid: 7e32111b75fb09745badc886cc7791fb, type: 2}
     - {fileID: 11400000, guid: 27c25e1352db4ed9a84b345b5b493e71, type: 2}
-  - name: Heavy
+  - name: Launcher
     maxCarried: 12
     startCarried: 6
     forms:

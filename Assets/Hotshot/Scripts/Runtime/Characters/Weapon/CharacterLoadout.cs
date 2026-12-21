@@ -30,7 +30,7 @@ namespace Hotshot.Characters
 
         [Tooltip("Draw the gun as soon as it arrives. Off: spawn holstered (the Player). On: armed (NPCs).")]
         [SerializeField] private bool drawOnSpawn;
-        [Tooltip("Which family Draw On Spawn takes in hand (0 Scatter, 1 Precise, 2 Rapid, 3 Heavy).")]
+        [Tooltip("Which family Draw On Spawn takes in hand (0 Shotgun, 1 Rifle, 2 Minigun, 3 Launcher).")]
         [SerializeField, Range(0, FamilyCount - 1)] private int spawnFamily = 1;
 
         private bool _drewFirstGun;   // owner: drew once the families arrived

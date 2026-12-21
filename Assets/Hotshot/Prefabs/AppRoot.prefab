@@ -6051,7 +6051,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: RAPID
+  m_text: MINIGUN
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: fde5a743f3da7254eafca92771ae2717, type: 2}
   m_sharedMaterial: {fileID: -572755393753412268, guid: fde5a743f3da7254eafca92771ae2717, type: 2}
