@@ -24,6 +24,7 @@ MonoBehaviour:
     startCarried: 24
     forms:
     - {fileID: 11400000, guid: 69d49c25c270d4b4dbb985a9932cbb44, type: 2}
+    - {fileID: 11400000, guid: 762a600bb5e74eb79aa18265289f9627, type: 2}
   - name: Rapid
     maxCarried: 240
     startCarried: 150
