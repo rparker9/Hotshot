@@ -113,7 +113,7 @@ namespace Hotshot.Characters
             family >= 0 && family < CharacterLoadout.FamilyCount ? Mathf.Max(0, _loadout.Ammo(family) - _uncounted[family]) : 0;
 
         /// <summary>OWNER: still raising the gun to aim (blocks firing). Lasts the weapon's ADS Time.</summary>
-        public bool IsRaisingToAim => _aiming.Value && Weapon != null && Time.time < _aimStartTime + Weapon.adsTime;
+        public bool IsRaisingToAim => _aiming.Value && Weapon != null && Time.time < _aimStartTime + Weapon.handling.adsTime;
 
         /// <summary>
         /// OWNER: putting a gun away and/or bringing one up (blocks firing and aiming). When switching, this
@@ -193,8 +193,8 @@ namespace Hotshot.Characters
                 return;
             }
 
-            if (!Weapon.automatic) _semiAutoLatched = true;
-            _nextFireTime = Time.time + Weapon.fireInterval;
+            if (!Weapon.firing.automatic) _semiAutoLatched = true;
+            _nextFireTime = Time.time + Weapon.firing.interval;
             _uncounted[hand]++;
             _lastShotTime = Time.time;
             FireLocal();
@@ -260,12 +260,12 @@ namespace Hotshot.Characters
 
         private void BeginDraw(float start, WeaponDefinition gun)
         {
-            _drawEndTime = start + gun.drawTime;
+            _drawEndTime = start + gun.handling.drawTime;
         }
 
         private void BeginHolster(WeaponDefinition gun)
         {
-            _holsterEndTime = Time.time + gun.drawTime;
+            _holsterEndTime = Time.time + gun.handling.drawTime;
         }
 
         // ============================================================
@@ -312,7 +312,7 @@ namespace Hotshot.Characters
             OwnerKick(baseDir);
 
             if (_aim != null)
-                _aim.AddRecoil(-Weapon.recoilPitch, Weapon.recoilYaw * ShotSide, Weapon.recoilReturnSpeed);
+                _aim.AddRecoil(-Weapon.recoil.pitch, Weapon.recoil.yaw * ShotSide, Weapon.recoil.returnSpeed);
         }
 
         /// <summary>
@@ -331,11 +331,11 @@ namespace Hotshot.Characters
             }
             Vector3 forward = view.forward;
 
-            if (ShotQuery.Cast(view.position, forward, 0f, Weapon.range, hitMask, transform, SeatedVehicle(), out RaycastHit hit) &&
+            if (ShotQuery.Cast(view.position, forward, 0f, Weapon.damage.range, hitMask, transform, SeatedVehicle(), out RaycastHit hit) &&
                 Vector3.Dot(hit.point - EyePosition, forward) > 0.5f)   // ignore anything between the camera and the eye
                 return hit.point;
 
-            return view.position + forward * Weapon.range;
+            return view.position + forward * Weapon.damage.range;
         }
 
         private Vector3 ApplySpread(Vector3 direction)
@@ -348,8 +348,8 @@ namespace Hotshot.Characters
 
         private ShotHit TraceHitscan(Vector3 origin, Vector3 direction, Transform vehicle)
         {
-            var shot = new ShotHit { Point = origin + direction * Weapon.range, Normal = -direction };
-            if (!ShotQuery.Cast(origin, direction, 0f, Weapon.range, hitMask, transform, vehicle, out RaycastHit hit))
+            var shot = new ShotHit { Point = origin + direction * Weapon.damage.range, Normal = -direction };
+            if (!ShotQuery.Cast(origin, direction, 0f, Weapon.damage.range, hitMask, transform, vehicle, out RaycastHit hit))
                 return shot;
 
             shot.HitSurface = true;

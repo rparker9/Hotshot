@@ -276,12 +276,12 @@ namespace Hotshot.Player
         {
             sightSlide = Vector2.zero;
             if (_pose == null || _pose.Shown == null) return 0f;
-            sightSlide = new Vector2(_pose.Shown.adsSightPosition.x, _pose.Shown.adsSightPosition.y);
+            sightSlide = new Vector2(_pose.Shown.holding.adsSightPosition.x, _pose.Shown.holding.adsSightPosition.y);
             return _pose.Ads;
         }
 
         private float CurrentAdsFov() =>
-            _pose != null && _pose.Shown != null ? _pose.Shown.adsFovMultiplier : 1f;
+            _pose != null && _pose.Shown != null ? _pose.Shown.handling.adsFov : 1f;
 
         /// <summary>Start blending from wherever the camera is right now.</summary>
         private void BeginViewBlend()

@@ -1,7 +1,5 @@
 using Unity.Netcode;
 using UnityEngine;
-using UnityEngine.Serialization;
-using Hotshot.Audio;
 using Hotshot.Core;
 
 namespace Hotshot.Combat
@@ -10,6 +8,10 @@ namespace Hotshot.Combat
     /// Static data for one weapon: one form of a mod gun family (ModGun). Every machine has the same asset, so none
     /// of this is networked. Its name is what the HUD shows. No magazine and no reloading: each shot takes a
     /// round straight from its family's pool.
+    ///
+    /// What every gun has is grouped, one class each in WeaponSettings/: firing, handling, damage, recoil, punch,
+    /// holding, sway, kick, fx, sound. What only some kinds of shot use (pellets, impact, cone, wave, projectile) is
+    /// still flat below, until it moves into shot types and impact effects.
     /// </summary>
     [CreateAssetMenu(menuName = "Hotshot/Weapon Definition")]
     public sealed class WeaponDefinition : ScriptableObject
@@ -21,39 +23,39 @@ namespace Hotshot.Combat
             Wave   // no pellets: the force cone is the shot, and does the damage (the Concusser)
         }
 
-        [Header("Firing")]
+        [Tooltip("Gun prefab with WeaponModel on its root (root = the handle, +Z down the barrel). Its Muzzle, " +
+                 "Sight and Left Hand Grip points live on the prefab. Spawned in the body's right hand.")]
+        public WeaponModel modelPrefab;
+
+        [Tooltip("When it fires: how often, automatic or not.")]
+        public FiringSettings firing = new();
+        [Tooltip("Bringing it up and aiming it: draw time, aim time, zoom.")]
+        public HandlingSettings handling = new();
+        [Tooltip("How much a shot hurts, how far it reaches, and how that falls off.")]
+        public DamageSettings damage = new();
+        [Tooltip("How each shot kicks your aim (owner only). Balance: it moves where the next shot goes.")]
+        public RecoilSettings recoil = new();
+        [Tooltip("Your camera on each shot (owner only, first person): punch (FOV and shake) and jolt. Never moves the aim.")]
+        public PunchSettings punch = new();
+        [Tooltip("Where the gun sits in the hands, at the hip and aimed (every body).")]
+        public HoldingSettings holding = new();
+        [Tooltip("The held gun lagging behind your turns (every body, looks only).")]
+        public SwaySettings sway = new();
+        [Tooltip("The held gun's kick on each shot (every body, looks only).")]
+        public KickSettings kick = new();
+        [Tooltip("Tracer, muzzle flash, impact (every machine, cosmetic).")]
+        public FxSettings fx = new();
+        [Tooltip("Fire and impact sounds (every machine, cosmetic).")]
+        public SoundSettings sound = new();
+
+        [Header("Shot")]
         public FireKind kind = FireKind.Hitscan;
-        public bool automatic = false;
-        [Unit("s")][Min(0.01f)] public float fireInterval = 0.25f;
         [Tooltip("Rays or projectiles per trigger pull (shotgun > 1)")]
         [Min(1)] public int pelletsPerShot = 1;
         [Tooltip("Half-angle of the spread cone, aimed down sights")]
         [Unit("°")][Min(0f)] public float spreadDegrees = 0.5f;
         [Tooltip("Spread when firing from the hip, as a multiple of Spread Degrees (a shotgun may want less, a rifle more)")]
         [Min(1f)] public float hipSpreadMultiplier = 2.5f;
-
-        [Header("Recoil (owner camera kick)")]
-        [Tooltip("How far each shot kicks your aim up. Moves where the next shot goes. Separate from View: Kick, " +
-                 "which only moves the held gun.")]
-        [Unit("°")] public float recoilPitch = 1.5f;
-        [Tooltip("Random left/right kick, up to this much either way. The held gun's Kick Yaw goes the same way.")]
-        [Unit("°")] public float recoilYaw = 0.5f;
-        [Tooltip("How fast your aim settles back after each kick (per second). Lower = it hangs up there longer, so the " +
-                 "gun feels heavier and quick follow-ups climb; higher = snaps straight back. 0 = never: the kick stays " +
-                 "until you pull it down. Pulling the mouse against it counts as settling, so it never pulls past where " +
-                 "you've aimed.")]
-        [Unit("/s")][Min(0f)] public float recoilReturnSpeed = 12f;
-
-        [Header("Handling")]
-        [Tooltip("Time to bring the gun up, and to put it away (a morph between forms is both). No firing or aiming meanwhile.")]
-        [Unit("s")][Min(0f)] public float drawTime = 0.5f;
-
-        [Header("Damage")]
-        [Min(0f)] public float damage = 25f;
-        [Tooltip("Hitscan max distance; also how far aiming looks")]
-        [Unit("m")][Min(0.1f)] public float range = 100f;
-        [Tooltip("Hitscan only. X = distance / range (0..1), Y = damage multiplier")]
-        public AnimationCurve falloff = AnimationCurve.Constant(0f, 1f, 1f);
 
         [Header("Impact")]
         [Tooltip("Shove on props and vehicles it hits, per pellet or projectile, in N·s. " +
@@ -100,26 +102,6 @@ namespace Hotshot.Combat
         [Tooltip("Wave forms: how long the front takes to reach the end of the cone (s).")]
         [Unit("s")][Min(0.02f)] public float waveSweepTime = 0.25f;
 
-        [Header("Punch (owner camera, every shot)")]
-        [Tooltip("How much the shooter's view widens at once as it fires (°), settling over Punch Time. 0 = none. " +
-                 "Separate from recoil, which moves the aim.")]
-        [Unit("°")][Min(0f)] public float punchFov = 0f;
-        [Tooltip("How hard the shooter's view shakes as it fires (°), settling over Punch Time. 0 = none.")]
-        [Unit("°")][Min(0f)] public float punchShake = 0f;
-        [Tooltip("How long the punch takes to settle (s). Shorter = snappier.")]
-        [Unit("s")][Min(0.01f)] public float punchTime = 0.2f;
-        [Tooltip("How far one shot jolts the shooter's view up, at its peak, before it springs back: their head taking " +
-                 "the shot. Doesn't move the aim (shots ignore it), unlike Recoil. Less when aiming (PlayerCamera's Jolt " +
-                 "While Aiming). 0 = none.")]
-        [Unit("°")][Min(0f)] public float joltPitch = 0f;
-        [Tooltip("How far one shot jolts the view left or right, up to this much either way, the same way as Recoil Yaw. " +
-                 "0 = none.")]
-        [Unit("°")][Min(0f)] public float joltYaw = 0f;
-        [Tooltip("How fast the jolt snaps back. Higher = a sharper tap; lower = a heavier shove.")]
-        [Unit("Hz")][Range(0.5f, 20f)] public float joltFrequency = 8f;
-        [Tooltip("How much the jolt rebounds as it settles. 1 = straight back; lower = it dips past rest and back.")]
-        [Range(0.1f, 1f)] public float joltDamping = 0.5f;
-
         [Header("Projectile")]
         [Unit("m/s")][Min(0.1f)] public float projectileSpeed = 60f;
         [Tooltip("Multiplier on Physics.gravity. 0 = straight line")]
@@ -145,69 +127,6 @@ namespace Hotshot.Combat
         public bool spawnOnGround;
         public GameObject projectileVisual;
 
-        [Header("View: Model")]
-        [Tooltip("Gun prefab with WeaponModel on its root (root = the handle, +Z down the barrel). Its Muzzle, " +
-                 "Sight and Left Hand Grip points live on the prefab. Spawned in the body's right hand.")]
-        public WeaponModel modelPrefab;
-
-        [Header("View: Holding (every body)")]
-        [Tooltip("Where the gun's handle sits at the hip, relative to the eyes (x right, y up, z forward). " +
-                 "Tune in Play Mode, looking from outside as well as through the camera.")]
-        [FormerlySerializedAs("fpHipPosition")]
-        [Unit("m")] public Vector3 hipPosition = new(0.14f, -0.2f, 0.22f);
-        [Tooltip("The gun's tilt at the hip (pitch, yaw, roll). 0 = barrel straight ahead.")]
-        [FormerlySerializedAs("fpHipRotation")]
-        [Unit("°")] public Vector3 hipRotation = Vector3.zero;
-        [Tooltip("Where the gun model's Sight sits when aiming, relative to the eyes (x right, y up, z forward). " +
-                 "Everyone sees this pose, so make it what looks right from OUTSIDE: a shouldered gun's stock in the shoulder, sight a little " +
-                 "below and right of the eye (~0.03, -0.04, 0.15); a compact one out at arm's length (~0, -0.05, 0.5). The camera slides by " +
-                 "x and y onto the sight line, so keep those to a few cm.")]
-        [Unit("m")] public Vector3 adsSightPosition = new(0.03f, -0.04f, 0.15f);
-        [Tooltip("How long raising to aim takes (the pose and your zoom)")]
-        [Unit("s")][Min(0.01f)] public float adsTime = 0.18f;
-        [Tooltip("Camera field of view while aiming, as a fraction of normal")]
-        [Range(0.3f, 1f)] public float adsFovMultiplier = 0.8f;
-
-        [Header("View: Sway")]
-        [Tooltip("Degrees the gun lags per degree/second of turning")]
-        public float swayAmount = 0.015f;
-        [Unit("°")] public float swayMax = 4f;
-        public float swaySmoothing = 10f;
-        [Tooltip("Sway while aiming, as a fraction of normal")]
-        [Range(0f, 1f)] public float adsSteadiness = 0.3f;
-
-        [Header("View: Kick")]
-        [Tooltip("How far one shot tips the held gun up, at its peak, before it springs back (scaled hip to aiming in " +
-                 "CharacterWeaponPose). Seen by everyone, looks only: separate from Recoil, which kicks your aim. " +
-                 "Quick shots add up.")]
-        [FormerlySerializedAs("kickUp")]
-        [Unit("°")] public float kickPitch = 4f;
-        [Tooltip("How far one shot turns the held gun left or right, up to this much either way, at its peak. On your own " +
-                 "screen it goes the same way as Recoil Yaw; others roll their own. 0 = straight up.")]
-        [Unit("°")][Min(0f)] public float kickYaw = 0f;
-        [Tooltip("How far one shot twists the held gun around the barrel, random either way, at its peak. A little " +
-                 "makes it look held, not bolted on. 0 = none.")]
-        [Unit("°")][Min(0f)] public float kickRoll = 0f;
-        [Tooltip("How far one shot pushes the held gun back toward the shooter, at its peak. It springs back faster " +
-                 "than the gun tips (CharacterWeaponPose's Back Speed-up), so it hits the shoulder before the muzzle rises.")]
-        [Unit("m")][Min(0f)] public float kickBack = 0.03f;
-        [Tooltip("How fast the kick snaps back to rest. Higher = crisper and lighter; lower = slower and heavier.")]
-        [Unit("Hz")][Range(0.5f, 20f)] public float kickFrequency = 6f;
-        [Tooltip("How much it rebounds as it settles. 1 = straight back, no rebound; lower = it swings past rest and " +
-                 "back, more the lower it goes.")]
-        [Range(0.1f, 1f)] public float kickDamping = 0.45f;
-
-        [Header("FX (cosmetic, local only)")]
-        public Tracer tracerPrefab;
-        public GameObject muzzleFlashPrefab;
-        public GameObject impactPrefab;
-
-        [Header("Sound (cosmetic, local only)")]
-        [Tooltip("Played on every machine once per shot (not per pellet).")]
-        public SoundDef fireSound;
-        [Tooltip("Played where each bullet or projectile hits a surface.")]
-        public SoundDef impactSound;
-
         /// <summary>Blast speeds are written for something this heavy (kg): a person.</summary>
         private const float PersonMass = 70f;
 
@@ -218,8 +137,6 @@ namespace Hotshot.Combat
         /// <summary>The push (N·s) a force cone gives something of this mass. Away: length 1. Scale: 1 point-blank, 0 at the end.</summary>
         public Vector3 ConeImpulse(Vector3 away, float scale, float mass) =>
             Vector3.ClampMagnitude((away * coneSpeed + Vector3.up * coneLift) * (scale * PersonMass), maxBlastSpeed * mass);
-
-        public float DamageAt(float distance) => damage * falloff.Evaluate(Mathf.Clamp01(distance / range));
 
         private void OnValidate()
         {
@@ -237,9 +154,9 @@ namespace Hotshot.Combat
                                  "Make one with the Hotshot/Concussion Wave shader.", this);
             if (kind == FireKind.Projectile && projectileVisual == null)
                 Debug.LogWarning($"[WeaponDefinition] {name}: fires projectiles but has no Projectile Visual, so they're invisible.", this);
-            if (fireSound == null)
+            if (sound.fire == null)
                 Debug.LogWarning($"[WeaponDefinition] {name}: no Fire Sound, so its shots are silent.", this);
-            if (impactSound == null)
+            if (sound.impact == null)
                 Debug.LogWarning($"[WeaponDefinition] {name}: no Impact Sound, so its hits are silent.", this);
         }
     }

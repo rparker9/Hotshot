@@ -48,19 +48,19 @@ namespace Hotshot.Player
             WeaponDefinition gun = _shooting != null ? _shooting.Weapon : null;
             if (gun == null) return;
 
-            if (gun.punchFov > 0f || gun.punchShake > 0f)
+            if (gun.punch.fov > 0f || gun.punch.shake > 0f)
             {
                 _punch = 1f;
-                _punchFov = gun.punchFov;
-                _punchShake = gun.punchShake;
-                _punchTime = Mathf.Max(gun.punchTime, 0.01f);
+                _punchFov = gun.punch.fov;
+                _punchShake = gun.punch.shake;
+                _punchTime = Mathf.Max(gun.punch.time, 0.01f);
             }
 
-            if (gun.joltPitch > 0f || gun.joltYaw > 0f)
+            if (gun.punch.joltPitch > 0f || gun.punch.joltYaw > 0f)
             {
-                _joltFrequency = gun.joltFrequency;
-                _joltDamping = gun.joltDamping;
-                _jolt.Kick(new Vector3(gun.joltPitch, gun.joltYaw * _shooting.ShotSide, 0f), _joltFrequency, _joltDamping);
+                _joltFrequency = gun.punch.joltFrequency;
+                _joltDamping = gun.punch.joltDamping;
+                _jolt.Kick(new Vector3(gun.punch.joltPitch, gun.punch.joltYaw * _shooting.ShotSide, 0f), _joltFrequency, _joltDamping);
             }
         }
 

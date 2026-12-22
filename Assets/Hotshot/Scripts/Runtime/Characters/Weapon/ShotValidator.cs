@@ -51,7 +51,7 @@ namespace Hotshot.Characters
             if (!((origin - serverEye).sqrMagnitude <= _originTolerance * _originTolerance)) return Verdict.Reject;
 
             // Token bucket: refills at the weapon's fire rate, so bunched packets still pass.
-            _fireTokens = Mathf.Min(1 + _burstAllowance, _fireTokens + (now - _lastTokenTime) / _weapon.fireInterval);
+            _fireTokens = Mathf.Min(1 + _burstAllowance, _fireTokens + (now - _lastTokenTime) / _weapon.firing.interval);
             _lastTokenTime = now;
 
             if (_fireTokens < 1f) return Verdict.RejectAndResync;
@@ -76,7 +76,7 @@ namespace Hotshot.Characters
 
             Vector3 toHit = hit.Point - origin;
             float distance = toHit.magnitude;
-            if (!(distance >= 0.01f && distance <= _weapon.range + _hitTolerance)) return false;   // also rejects NaN
+            if (!(distance >= 0.01f && distance <= _weapon.damage.range + _hitTolerance)) return false;   // also rejects NaN
 
             // The shooter sees targets slightly in the past, so allow some slack around the hitbox.
             Vector3 closest = hitbox.Collider.ClosestPoint(hit.Point);
@@ -89,7 +89,7 @@ namespace Hotshot.Characters
 
             damage = new DamageInfo
             {
-                Amount = _weapon.DamageAt(distance) * hitbox.Multiplier,
+                Amount = _weapon.damage.At(distance) * hitbox.Multiplier,
                 Point = hit.Point,
                 Direction = direction,
                 AttackerClientId = attackerClientId,

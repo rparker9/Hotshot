@@ -92,7 +92,7 @@ namespace Hotshot.Characters
                 if (!health.DamagedByPlayers || !Clear(origin, reach, vehicle)) continue;
                 health.ServerApplyDamage(new DamageInfo
                 {
-                    Amount = Weapon.damage * Falloff(reach, length),
+                    Amount = Weapon.damage.amount * Falloff(reach, length),
                     Point = reach.Point,
                     Direction = Away(origin, reach, aim),
                     AttackerClientId = OwnerClientId,

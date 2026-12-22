@@ -110,7 +110,7 @@ namespace Hotshot.Characters
                 if (ShotQuery.Cast(origin, direction, 0f, distance + 0.1f, hitMask, transform, vehicle, out RaycastHit hit))
                 {
                     // Stopping power falls off with range like damage.
-                    float falloff = Weapon.damage > 0f ? Weapon.DamageAt(distance) / Weapon.damage : 1f;
+                    float falloff = Weapon.damage.amount > 0f ? Weapon.damage.At(distance) / Weapon.damage.amount : 1f;
                     ImpactPhysics.Push(hit.collider, hit.point, direction, Weapon.impactImpulse, Weapon.characterImpulse * falloff);
                 }
             }

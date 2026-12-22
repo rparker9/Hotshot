@@ -71,7 +71,7 @@ namespace Hotshot.Characters
         private void OnFired()
         {
             PlayMuzzleFlash();
-            PlayFromGun(_weapon.Weapon != null ? _weapon.Weapon.fireSound : null);
+            PlayFromGun(_weapon.Weapon != null ? _weapon.Weapon.sound.fire : null);
         }
 
         private void OnHitscanShot(ShotHit[] hits)
@@ -83,8 +83,8 @@ namespace Hotshot.Characters
 
             for (int i = 0; i < hits.Length; i++)
             {
-                if (def.tracerPrefab != null)
-                    FxPool.Play(def.tracerPrefab, from, Quaternion.identity).Init(from, hits[i].Point);
+                if (def.fx.tracer != null)
+                    FxPool.Play(def.fx.tracer, from, Quaternion.identity).Init(from, hits[i].Point);
 
                 if (!hits[i].HitSurface)
                     continue;
@@ -95,9 +95,9 @@ namespace Hotshot.Characters
                 {
                     body = HitReactions.Of(hitbox);
                     body?.Flinch(hits[i].Point, (hits[i].Point - from).normalized,
-                                 HitReactions.Strength(def.damage * hitbox.Multiplier));
+                                 HitReactions.Strength(def.damage.amount * hitbox.Multiplier));
                 }
-                if (HitReactions.PlayImpact(body, def.impactPrefab, def.impactSound, hits[i].Point, hits[i].Normal,
+                if (HitReactions.PlayImpact(body, def.fx.impact, def.sound.impact, hits[i].Point, hits[i].Normal,
                                             withSound: sounds < ImpactSoundsPerShot))
                     sounds++;
             }
@@ -141,7 +141,7 @@ namespace Hotshot.Characters
         /// </summary>
         private void PlayMuzzleFlash()
         {
-            GameObject prefab = _weapon.Weapon != null ? _weapon.Weapon.muzzleFlashPrefab : null;
+            GameObject prefab = _weapon.Weapon != null ? _weapon.Weapon.fx.muzzleFlash : null;
             if (prefab == null) return;
 
             if (_muzzle != null) FxPool.Play(prefab, _muzzle.position, _muzzle.rotation, _muzzle);

@@ -1,0 +1,19 @@
+using System;
+using UnityEngine;
+
+namespace Hotshot.Combat
+{
+    /// <summary>A gun's effects (WeaponDefinition.fx; CharacterWeaponFx and ProjectileSystem, every machine,
+    /// cosmetic and local only). Played from the FX pool.</summary>
+    [Serializable]
+    public sealed class FxSettings
+    {
+        [Tooltip("Hitscan: the streak from the muzzle to each hit. Empty = none.")]
+        public Tracer tracer;
+        [Tooltip("At the muzzle, once per shot. Empty = none.")]
+        public GameObject muzzleFlash;
+        [Tooltip("Where each bullet or projectile hits a surface (a body with its own Hit Fx shows that instead). " +
+                 "Empty = none.")]
+        public GameObject impact;
+    }
+}

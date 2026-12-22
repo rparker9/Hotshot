@@ -173,12 +173,12 @@ namespace Hotshot.Characters
 
             // Out rises and falls over the weapon's Draw Time (the same asset everywhere, so every machine agrees).
             bool armed = _shooting.IsArmed && want == _shown && _model != null;   // false while putting one away
-            float drawTime = _shown != null ? _shown.drawTime : 0f;
+            float drawTime = _shown != null ? _shown.handling.drawTime : 0f;
             _out = drawTime > 0f ? Mathf.MoveTowards(_out, armed ? 1f : 0f, dt / drawTime) : (armed ? 1f : 0f);
             if (_model != null) _model.SetVisible(_out > 0f);
 
             bool aiming = armed && _shooting.IsAiming;
-            _adsLinear = _shown != null ? Mathf.MoveTowards(_adsLinear, aiming ? 1f : 0f, dt / _shown.adsTime) : 0f;
+            _adsLinear = _shown != null ? Mathf.MoveTowards(_adsLinear, aiming ? 1f : 0f, dt / _shown.handling.adsTime) : 0f;
         }
 
         /// <summary>Put this gun's model in the hand (null = none).</summary>
@@ -277,10 +277,10 @@ namespace Hotshot.Characters
         private Pose HeldPose(WeaponDefinition def, float ads, Pose eye)
         {
             // Hip: from the weapon. ADS: barrel straight ahead, the Sight at ADS Sight Position.
-            Quaternion hipRot = Quaternion.Euler(def.hipRotation);
-            Vector3 adsPos = def.adsSightPosition - _sightLocal;
+            Quaternion hipRot = Quaternion.Euler(def.holding.hipRotation);
+            Vector3 adsPos = def.holding.adsSightPosition - _sightLocal;
 
-            Vector3 pos = Vector3.Lerp(def.hipPosition, adsPos, ads);
+            Vector3 pos = Vector3.Lerp(def.holding.hipPosition, adsPos, ads);
             Quaternion rot = Quaternion.Slerp(hipRot, Quaternion.identity, ads);
 
             // Low ready: the further the gun is from being out, the lower and more tucked in it sits.
@@ -294,7 +294,7 @@ namespace Hotshot.Characters
 
             pos += (Vector3)_bob * Mathf.Lerp(1f, bobWhileAiming, ads);
 
-            float steady = Mathf.Lerp(1f, def.adsSteadiness, ads);
+            float steady = Mathf.Lerp(1f, def.sway.adsSteadiness, ads);
             rot = Quaternion.Euler(_sway.x * steady, _sway.y * steady, 0f) * rot;
 
             // Kick: turned (up = negative pitch), then pushed back toward the eyes.
@@ -357,8 +357,8 @@ namespace Hotshot.Characters
             _lastAim = aim;
             _hasLastAim = true;
 
-            Vector2 swayTarget = Vector2.ClampMagnitude(-turnRate * def.swayAmount, def.swayMax);
-            _sway = Vector2.Lerp(_sway, swayTarget, 1f - Mathf.Exp(-def.swaySmoothing * dt));
+            Vector2 swayTarget = Vector2.ClampMagnitude(-turnRate * def.sway.amount, def.sway.max);
+            _sway = Vector2.Lerp(_sway, swayTarget, 1f - Mathf.Exp(-def.sway.smoothing * dt));
         }
     }
 }

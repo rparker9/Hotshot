@@ -152,9 +152,9 @@ namespace Hotshot.Combat
             if (p.Def.explosionRadius <= 0f && hit.collider.TryGetComponent(out Hitbox hitbox))
             {
                 body = HitReactions.Of(hitbox);
-                body?.Flinch(hit.point, p.Velocity.normalized, HitReactions.Strength(p.Def.damage * hitbox.Multiplier));
+                body?.Flinch(hit.point, p.Velocity.normalized, HitReactions.Strength(p.Def.damage.amount * hitbox.Multiplier));
             }
-            HitReactions.PlayImpact(body, p.Def.impactPrefab, p.Def.impactSound, hit.point, hit.normal, withSound: true);
+            HitReactions.PlayImpact(body, p.Def.fx.impact, p.Def.sound.impact, hit.point, hit.normal, withSound: true);
         }
 
         private static readonly RaycastHit[] _below = new RaycastHit[16];
@@ -197,7 +197,7 @@ namespace Hotshot.Combat
                 {
                     hitbox.Owner.ServerApplyDamage(new DamageInfo
                     {
-                        Amount = p.Def.damage * hitbox.Multiplier,
+                        Amount = p.Def.damage.amount * hitbox.Multiplier,
                         Point = hit.point,
                         Direction = direction,
                         AttackerClientId = p.AttackerClientId,
@@ -250,7 +250,7 @@ namespace Hotshot.Combat
                 if (!health.DamagedByPlayers) continue;
                 health.ServerApplyDamage(new DamageInfo
                 {
-                    Amount = p.Def.damage * Falloff(reach, radius),
+                    Amount = p.Def.damage.amount * Falloff(reach, radius),
                     Point = center,
                     Direction = (health.transform.position - center).normalized,
                     AttackerClientId = p.AttackerClientId,

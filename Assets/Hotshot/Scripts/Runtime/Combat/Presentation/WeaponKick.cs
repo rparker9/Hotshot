@@ -22,16 +22,16 @@ namespace Hotshot.Combat
         /// <summary>One shot. Side (-1..1): which way and how far it turns, as a share of the weapon's Kick Yaw.</summary>
         public void Add(WeaponDefinition def, float side, float backSpeedup)
         {
-            var peak = new Vector3(def.kickPitch, def.kickYaw * side, def.kickRoll * Random.Range(-1f, 1f));
-            _turn.Kick(peak, def.kickFrequency, def.kickDamping);
-            _back.Kick(new Vector3(def.kickBack, 0f, 0f), def.kickFrequency * backSpeedup, def.kickDamping);
+            var peak = new Vector3(def.kick.pitch, def.kick.yaw * side, def.kick.roll * Random.Range(-1f, 1f));
+            _turn.Kick(peak, def.kick.frequency, def.kick.damping);
+            _back.Kick(new Vector3(def.kick.back, 0f, 0f), def.kick.frequency * backSpeedup, def.kick.damping);
         }
 
         public void Update(WeaponDefinition def, float dt, float backSpeedup, float maxTurn)
         {
-            _turn.Step(dt, def.kickFrequency, def.kickDamping);
+            _turn.Step(dt, def.kick.frequency, def.kick.damping);
             _turn.Clamp(maxTurn);
-            _back.Step(dt, def.kickFrequency * backSpeedup, def.kickDamping);
+            _back.Step(dt, def.kick.frequency * backSpeedup, def.kick.damping);
         }
 
         /// <summary>Stop dead (the body went limp).</summary>
