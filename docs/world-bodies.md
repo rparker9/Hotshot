@@ -26,7 +26,7 @@ Find a body with `WorldBodies.Of(collider)`. The ground and walls give null. Som
 | Prop | `PropBody`, beside the NetworkObject | One Rigidbody: pushed at the point, so it turns too. Several: shared over all of them (`JointedPush`) |
 | Vehicle | `Vehicle` | Pushed at the point; its tyres resist as usual |
 | Claimant | `ClaimantMass` | The knot takes it and the ropes pull back. A blast, or `Shake Off Speed` (6 m/s) within about half a second, tears off every hold |
-| Character, standing | `CharacterRagdoll.Body.cs` | Weak pushes do nothing. A blast, or `Knock Over Speed` (4 m/s) within about half a second, knocks them down at that speed. Shots don't push characters: they shove them with the weapon's `Character Impulse` (`IShotShove`, `CharacterRagdoll.Shots.cs`): flinch, stagger, knockdown |
+| Character, standing | `CharacterRagdoll.Body.cs` | Weak pushes do nothing. A blast, or `Knock Over Speed` (4 m/s) within about half a second, knocks them down at that speed. Shots don't push characters: they shove them with the Push effect's `Character Impulse` (`IShotShove`, `CharacterRagdoll.Shots.cs`): flinch, stagger, knockdown |
 | Character, down | same | The physics skeleton takes it, shared over its bones |
 | Character, seated or getting up | same | Nothing. The vehicle takes the push |
 
@@ -52,13 +52,13 @@ The stun is only the loss of control. Floating, sparks and twitching belong to w
 
 ## Blasts
 
-`ProjectileSystem.Explode`. Each body is pushed once and each `Health` hurt once, by whichever part is closest to the centre.
+`BlastEffect` (`Combat/Impacts`), in a shot's On Impact list (the Launcher's). Each body is pushed once and each `Health` hurt once, by whichever part is closest to the centre.
 
-`Blast Launch Speed` and `Blast Lift` are written for a 70 kg person. Everything else gets the same push for its own mass (`ProjectileShot.BlastImpulse`), up to `Max Blast Speed` (20 m/s). So at the centre of a 10 m/s blast the truck gets about 0.5 m/s, the biggest claimant about 1 m/s, and a crate hits the cap.
+`Launch Speed` and `Lift` are written for a 70 kg person. Everything else gets the same push for its own mass (`BlastEffect.Impulse`), up to `Max Speed` (20 m/s). So at the centre of a 10 m/s blast the truck gets about 0.5 m/s, the biggest claimant about 1 m/s, and a crate hits the cap.
 
 ## The zero-g field
 
-`World/Fields/ZeroGField.cs`, left by the Zero-G Shell (Launcher's third form; its `Spawn On Ground` stands the column on the ground below where the shell hits). A tall column: for `Duration` (6 s, so things rise about 9 m and land under the knockdown speed), every body whose `Center` is inside rises at `Rise Speed` (1.5 m/s), whatever it weighs. Then it all drops.
+`World/Fields/ZeroGField.cs`, left by the Zero-G Shell (Launcher's third form; its Spawn effect's `On Ground` stands the column on the ground below where the shell hits). A tall column: for `Duration` (6 s, so things rise about 9 m and land under the knockdown speed), every body whose `Center` is inside rises at `Rise Speed` (1.5 m/s), whatever it weighs. Then it all drops.
 
 - **Catching**: each physics step the server eases its velocity to straight up at `Rise Speed`, at `Catch Rate`, with gravity cancelled. So late or fast arrivals are slowed and caught too; very fast ones can coast out the far side.
 - **Stunned** throughout, and for `Stun After` (1 s) once out or when the field ends, so nothing saves itself on the way down.
@@ -73,7 +73,7 @@ Still to do: landing damage for claimants, sound, and a stress test with many bo
 
 ## The gravity well
 
-`World/Fields/GravityWell.cs`, left behind by the Gravity Well form's shell (`Spawn On Impact` on the form's Projectile Shot: the server spawns that prefab where the projectile lands). A sphere of `Radius` (5 m) whose middle is `Lift` (0: on the ground) above where the shell landed: for `Duration` (1 s), every body whose `Center` is inside is pulled to the middle, whatever it weighs. Then it lets go and it all drops.
+`World/Fields/GravityWell.cs`, left behind by the Gravity Well form's shell (a `Spawn Effect` in the shell's On Impact list: the server spawns its `Prefab` where the projectile lands). A sphere of `Radius` (5 m) whose middle is `Lift` (0: on the ground) above where the shell landed: for `Duration` (1 s), every body whose `Center` is inside is pulled to the middle, whatever it weighs. Then it lets go and it all drops.
 
 - **Pulling**: each physics step the server eases its velocity toward the middle at `Catch Rate`, with gravity cancelled. The speed wanted is `Pull Per Metre` × the distance, up to `Max Pull Speed` (15 m/s): a rush from the edge, slow near the middle, so things clump in a tumbling pile instead of flying through.
 - **Stunned** throughout (characters go limp), and for `Stun After` (1 s) once out or when it ends. No damage of its own: a limp body slammed into the pile takes impact damage.

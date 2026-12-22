@@ -94,16 +94,22 @@ MonoBehaviour:
         pellets: 1
         spreadDegrees: 0.3
         hipSpreadMultiplier: 2.5
-        impactImpulse: 2
-        characterImpulse: 0
         speed: 28
         gravityScale: 1
         radius: 0.1
         lifetime: 20
         visual: {fileID: 4515641805778659328, guid: 323f1839fcd32ca49bf3edd59a157f4b, type: 3}
-        explosionRadius: 0
-        blastLaunchSpeed: 0
-        blastLift: 0
-        maxBlastSpeed: 20
-        spawnOnImpact: {fileID: 8148231107101984102, guid: ef0d05fd879c514418733f61f1e5a978, type: 3}
-        spawnOnGround: 0
+        hitDamage: 1
+        onImpact:
+        - rid: 1001
+        - rid: 1002
+    - rid: 1001
+      type: {class: PushEffect, ns: Hotshot.Combat, asm: Hotshot.Combat}
+      data:
+        impulse: 2
+        characterImpulse: 0
+    - rid: 1002
+      type: {class: SpawnEffect, ns: Hotshot.Combat, asm: Hotshot.Combat}
+      data:
+        prefab: {fileID: 8148231107101984102, guid: ef0d05fd879c514418733f61f1e5a978, type: 3}
+        onGround: 0

@@ -79,7 +79,11 @@ namespace Hotshot.EditorTools
 
         private void ShowMenu(SerializedProperty property, Type current)
         {
-            Type baseType = fieldInfo.FieldType.IsArray ? fieldInfo.FieldType.GetElementType() : fieldInfo.FieldType;
+            Type field = fieldInfo.FieldType;
+            Type baseType = field.IsArray ? field.GetElementType()
+                          : field.IsGenericType && field.GetGenericTypeDefinition() == typeof(System.Collections.Generic.List<>)
+                              ? field.GetGenericArguments()[0]
+                              : field;
             var types = TypeCache.GetTypesDerivedFrom(baseType)
                 .Append(baseType)
                 .Where(t => !t.IsAbstract && !t.IsGenericType && t.IsSerializable &&

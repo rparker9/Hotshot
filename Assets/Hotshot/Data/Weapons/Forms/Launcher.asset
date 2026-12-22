@@ -94,16 +94,18 @@ MonoBehaviour:
         pellets: 1
         spreadDegrees: 0.3
         hipSpreadMultiplier: 2.5
-        impactImpulse: 20
-        characterImpulse: 0
         speed: 45
         gravityScale: 0.3
         radius: 0.1
         lifetime: 20
         visual: {fileID: 4515641805778659328, guid: 323f1839fcd32ca49bf3edd59a157f4b, type: 3}
-        explosionRadius: 3.5
-        blastLaunchSpeed: 10
-        blastLift: 5
-        maxBlastSpeed: 20
-        spawnOnImpact: {fileID: 0}
-        spawnOnGround: 0
+        hitDamage: 0
+        onImpact:
+        - rid: 1001
+    - rid: 1001
+      type: {class: BlastEffect, ns: Hotshot.Combat, asm: Hotshot.Combat}
+      data:
+        radius: 3.5
+        launchSpeed: 10
+        lift: 5
+        maxSpeed: 20

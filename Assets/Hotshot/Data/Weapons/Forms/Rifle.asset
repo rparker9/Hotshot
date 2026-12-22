@@ -94,8 +94,6 @@ MonoBehaviour:
         pellets: 1
         spreadDegrees: 0.7
         hipSpreadMultiplier: 2.5
-        impactImpulse: 10
-        characterImpulse: 70
         cone:
           length: 0
           angle: 30
@@ -104,3 +102,10 @@ MonoBehaviour:
           lift: 1.5
           knocksDown: 0
           maxSpeed: 20
+        onImpact:
+        - rid: 1001
+    - rid: 1001
+      type: {class: PushEffect, ns: Hotshot.Combat, asm: Hotshot.Combat}
+      data:
+        impulse: 10
+        characterImpulse: 70

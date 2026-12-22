@@ -39,7 +39,7 @@ namespace Hotshot.Combat
                     health.ServerApplyDamage(damage);
             }
 
-            ServerPushHitBodies(def, shooter, shot.Origin, hits);
+            ServerImpacts(def, shooter, shot.Origin, hits);
             ForceCone.ServerApply(def, cone, shooter, shot.Origin, AverageWay(shot.Origin, hits), hurts: false);
         }
 
@@ -106,12 +106,12 @@ namespace Hotshot.Combat
         }
 
         /// <summary>
-        /// SERVER: shove whatever the pellets hit. Re-casts toward each reported point, so it pushes what's actually
+        /// SERVER: each pellet's On Impact effects. Re-casts toward each reported point, so they land on what's actually
         /// there (ignoring the shooter and their vehicle), not whatever the client claims it hit.
         /// </summary>
-        private void ServerPushHitBodies(WeaponDefinition def, IShooter shooter, Vector3 origin, ShotHit[] hits)
+        private void ServerImpacts(WeaponDefinition def, IShooter shooter, Vector3 origin, ShotHit[] hits)
         {
-            if (impactImpulse <= 0f && characterImpulse <= 0f) return;
+            if (onImpact == null || onImpact.Count == 0) return;
 
             for (int i = 0; i < hits.Length; i++)
             {
@@ -123,9 +123,19 @@ namespace Hotshot.Combat
 
                 if (ShotQuery.Cast(origin, direction, 0f, distance + 0.1f, shooter.HitMask, shooter.Root, shooter.Vehicle, out RaycastHit hit))
                 {
-                    // Stopping power falls off with range like damage.
-                    float falloff = def.damage.amount > 0f ? def.damage.At(distance) / def.damage.amount : 1f;
-                    ImpactPhysics.Push(hit.collider, hit.point, direction, impactImpulse, characterImpulse * falloff);
+                    ImpactEffect.ServerApplyAll(onImpact, new Impact
+                    {
+                        Weapon = def,
+                        Point = hit.point,
+                        Normal = hit.normal,
+                        Direction = direction,
+                        Collider = hit.collider,
+                        // Stopping power falls off with range like damage.
+                        Falloff = def.damage.amount > 0f ? def.damage.At(distance) / def.damage.amount : 1f,
+                        Mask = shooter.HitMask,
+                        AttackerClientId = shooter.OwnerClientId,
+                        Attacker = shooter.Root,
+                    });
                 }
             }
         }

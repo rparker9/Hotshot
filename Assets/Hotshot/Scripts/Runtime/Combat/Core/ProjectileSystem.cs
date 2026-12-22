@@ -1,9 +1,7 @@
 using System.Collections.Generic;
-using Unity.Netcode;
 using UnityEngine;
 using Hotshot.Audio;
 using Hotshot.Core;
-using Hotshot.World;
 
 namespace Hotshot.Combat
 {
@@ -53,17 +51,6 @@ namespace Hotshot.Combat
         }
 
         private readonly List<Projectile> _active = new();
-        private Collider[] _overlap = new Collider[128];   // grows when a blast catches more
-
-        /// <summary>Where a blast reaches something: its nearest collider to the centre.</summary>
-        private struct Reach
-        {
-            public float Distance;
-            public Vector3 Point;
-            public Hitbox Hitbox;   // damage only
-        }
-        private readonly Dictionary<Health, Reach> _hurt = new();
-        private readonly Dictionary<IWorldBody, Reach> _pushed = new();
 
         public void Spawn(WeaponDefinition def, ProjectileShot shot, Vector3 origin, Vector3 direction, int mask,
                           Transform ignoreShooter, Transform ignoreVehicle, ulong attackerClientId, bool authoritative,
@@ -129,7 +116,7 @@ namespace Hotshot.Combat
                                 p.IgnoreShooter, p.IgnoreVehicle, out RaycastHit hit))
             {
                 p.Position = hit.point;
-                Impact(p, hit);
+                Land(p, hit);
                 return true;
             }
 
@@ -139,19 +126,30 @@ namespace Hotshot.Combat
             return p.Age >= p.Shot.lifetime;
         }
 
-        private void Impact(Projectile p, RaycastHit hit)
+        private void Land(Projectile p, RaycastHit hit)
         {
             if (p.Authoritative)
             {
-                ApplyDamage(p, hit);
-                ServerLeaveBehind(p, hit);
+                if (p.Shot.hitDamage) ServerHitDamage(p, hit);
+                ImpactEffect.ServerApplyAll(p.Shot.onImpact, new Impact
+                {
+                    Weapon = p.Def,
+                    Point = hit.point,
+                    Normal = hit.normal,
+                    Direction = p.Velocity.normalized,
+                    Collider = hit.collider,
+                    Falloff = 1f,
+                    Mask = p.Mask,
+                    AttackerClientId = p.AttackerClientId,
+                    Attacker = p.IgnoreShooter,
+                });
                 return;
             }
 
             // Cosmetic copy (every machine, host included): effects only. A body hit directly shows its own impact
-            // and flinches; an explosion shows the weapon's (the server knocks down whoever it catches).
+            // and flinches; a shell whose blast does the damage shows the weapon's (the server knocks down whoever it catches).
             IHitReactor body = null;
-            if (p.Shot.explosionRadius <= 0f && hit.collider.TryGetComponent(out Hitbox hitbox))
+            if (p.Shot.hitDamage && hit.collider.TryGetComponent(out Hitbox hitbox))
             {
                 body = HitReactions.Of(hitbox);
                 body?.Flinch(hit.point, p.Velocity.normalized, HitReactions.Strength(p.Def.damage.amount * hitbox.Multiplier));
@@ -159,115 +157,19 @@ namespace Hotshot.Combat
             HitReactions.PlayImpact(body, p.Def.fx.impact, p.Def.sound.impact, hit.point, hit.normal, withSound: true);
         }
 
-        private static readonly RaycastHit[] _below = new RaycastHit[16];
-
-        /// <summary>SERVER: the form's Spawn On Impact (a gravity well), where it landed.</summary>
-        private static void ServerLeaveBehind(Projectile p, RaycastHit hit)
+        /// <summary>SERVER: the weapon's Damage to what it hit directly, with its hitbox's multiplier.</summary>
+        private static void ServerHitDamage(Projectile p, RaycastHit hit)
         {
-            if (p.Shot.spawnOnImpact == null) return;
-            Vector3 at = p.Shot.spawnOnGround ? GroundBelow(hit.point + hit.normal * 0.1f) : hit.point + hit.normal * 0.1f;
-            NetworkObject left = Instantiate(p.Shot.spawnOnImpact, at, Quaternion.identity);
-            left.Spawn(destroyWithScene: true);
-        }
-
-        /// <summary>The first ground straight below (not a body: a prop, the vehicle, a character), or the point itself.</summary>
-        private static Vector3 GroundBelow(Vector3 from)
-        {
-            const float Reach = 10f;   // m
-            int count = Physics.RaycastNonAlloc(from, Vector3.down, _below, Reach, ~0, QueryTriggerInteraction.Ignore);
-            float nearest = float.MaxValue;
-            Vector3 ground = from;
-            for (int i = 0; i < count; i++)
+            if (!hit.collider.TryGetComponent(out Hitbox hitbox) || hitbox.Owner == null || !hitbox.Owner.DamagedByPlayers) return;
+            hitbox.Owner.ServerApplyDamage(new DamageInfo
             {
-                RaycastHit below = _below[i];
-                if (below.distance >= nearest || WorldBodies.Of(below.collider) != null) continue;
-                nearest = below.distance;
-                ground = below.point;
-            }
-            return ground;
-        }
-
-        private void ApplyDamage(Projectile p, RaycastHit hit)
-        {
-            Vector3 direction = p.Velocity.normalized;
-
-            if (p.Shot.explosionRadius <= 0f)
-            {
-                ImpactPhysics.Push(hit.collider, hit.point, direction, p.Shot.impactImpulse, p.Shot.characterImpulse);
-
-                if (hit.collider.TryGetComponent(out Hitbox hitbox) && hitbox.Owner != null && hitbox.Owner.DamagedByPlayers)
-                {
-                    hitbox.Owner.ServerApplyDamage(new DamageInfo
-                    {
-                        Amount = p.Def.damage.amount * hitbox.Multiplier,
-                        Point = hit.point,
-                        Direction = direction,
-                        AttackerClientId = p.AttackerClientId,
-                        Hitbox = hitbox,
-                        Attacker = p.IgnoreShooter,
-                    });
-                }
-                return;
-            }
-
-            Explode(p, hit.point);
-        }
-
-        /// <summary>
-        /// SERVER: each body caught is pushed once, for its mass, and knocked down, whether or not it takes damage; each
-        /// Health is hurt once. Both by whichever part of it is closest to the centre. No hitbox multipliers.
-        /// </summary>
-        private void Explode(Projectile p, Vector3 center)
-        {
-            float radius = p.Shot.explosionRadius;
-            int count;
-            while ((count = Physics.OverlapSphereNonAlloc(center, radius, _overlap, p.Mask, QueryTriggerInteraction.Ignore)) == _overlap.Length)
-                _overlap = new Collider[_overlap.Length * 2];   // full: there may be more
-
-            _hurt.Clear();
-            _pushed.Clear();
-            for (int i = 0; i < count; i++)
-            {
-                IWorldBody body = WorldBodies.Of(_overlap[i]);
-                Health health = _overlap[i].TryGetComponent(out Hitbox hitbox) ? hitbox.Owner : null;
-                if (body == null && health == null) continue;   // the ground, a wall
-
-                Vector3 point = _overlap[i].ClosestPoint(center);
-                var reach = new Reach { Distance = Vector3.Distance(center, point), Point = point, Hitbox = hitbox };
-                if (body != null) KeepNearest(_pushed, body, reach);
-                if (health != null) KeepNearest(_hurt, health, reach);
-            }
-
-            if (p.Shot.blastLaunchSpeed > 0f)
-                foreach ((IWorldBody body, Reach reach) in _pushed)
-                {
-                    Vector3 away = Vector3.ProjectOnPlane(body.Center - center, Vector3.up);
-                    away = away.sqrMagnitude > 1e-4f ? away.normalized : Vector3.zero;   // right on top: straight up
-                    body.ServerPush(p.Shot.BlastImpulse(away, Falloff(reach, radius), body.Mass), reach.Point,
-                                    ForceMode.Impulse, knockDown: true);
-                }
-
-            foreach ((Health health, Reach reach) in _hurt)
-            {
-                if (!health.DamagedByPlayers) continue;
-                health.ServerApplyDamage(new DamageInfo
-                {
-                    Amount = p.Def.damage.amount * Falloff(reach, radius),
-                    Point = center,
-                    Direction = (health.transform.position - center).normalized,
-                    AttackerClientId = p.AttackerClientId,
-                    Hitbox = reach.Hitbox,
-                    Attacker = p.IgnoreShooter,
-                });
-            }
-        }
-
-        /// <summary>1 at the centre, 0 at the edge.</summary>
-        private static float Falloff(in Reach reach, float radius) => 1f - Mathf.Clamp01(reach.Distance / radius);
-
-        private static void KeepNearest<T>(Dictionary<T, Reach> reached, T what, in Reach reach)
-        {
-            if (!reached.TryGetValue(what, out Reach nearest) || reach.Distance < nearest.Distance) reached[what] = reach;
+                Amount = p.Def.damage.amount * hitbox.Multiplier,
+                Point = hit.point,
+                Direction = p.Velocity.normalized,
+                AttackerClientId = p.AttackerClientId,
+                Hitbox = hitbox,
+                Attacker = p.IgnoreShooter,
+            });
         }
 
         private void UpdateVisual(Projectile p)

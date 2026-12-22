@@ -48,9 +48,9 @@ MonoBehaviour:
       m_PostInfinity: 2
       m_RotationOrder: 4
   recoil:
-    pitch: 19
-    yaw: 6
-    returnSpeed: 4
+    pitch: 15
+    yaw: 4
+    returnSpeed: 12
   punch:
     fov: 5
     shake: 1.2
@@ -60,21 +60,21 @@ MonoBehaviour:
     joltFrequency: 6
     joltDamping: 0.4
   holding:
-    hipPosition: {x: 0.07, y: -0.32, z: 0.11}
+    hipPosition: {x: 0.18, y: -0.34, z: 0.12}
     hipRotation: {x: 0, y: 0, z: 0}
     adsSightPosition: {x: 0, y: -0.04, z: 0.2}
   sway:
-    amount: 0.1
-    max: 5
+    amount: 0.2
+    max: 7
     smoothing: 8
     adsSteadiness: 0.25
   kick:
-    pitch: 10
-    yaw: 1.5
-    roll: 4
-    back: 0.15
-    frequency: 3.5
-    damping: 0.1
+    pitch: 9
+    yaw: 1.2
+    roll: 3
+    back: 0.1
+    frequency: 3.6
+    damping: 0.4
   fx:
     tracer: {fileID: 0}
     muzzleFlash: {fileID: 4989447846221461375, guid: 020396ab33cb20a47a0927a738dcbea3, type: 3}
