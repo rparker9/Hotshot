@@ -12,43 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9c68b9b789f43224eb6b1b9473aff7a6, type: 3}
   m_Name: Launcher
   m_EditorClassIdentifier: Assembly-CSharp::WeaponDefinition
-  kind: 1
-  pelletsPerShot: 1
-  spreadDegrees: 0.3
-  hipSpreadMultiplier: 2.5
-  impactImpulse: 20
-  characterImpulse: 0
-  coneLength: 0
-  coneAngle: 30
-  coneAspect: 1
-  coneSpeed: 7
-  coneLift: 1.5
-  coneKnocksDown: 0
+  shot:
+    rid: 1000
   selfLaunchHeight: 0
-  waveMaterial: {fileID: 0}
-  waveDustMaterial: {fileID: 0}
-  waveDust:
-    density: 0.5
-    sizeMin: 0.3
-    sizeMax: 1.4
-    bigPuffs: 0.3
-    growth: 1.8
-    lifetime: 1.4
-    burstSpeed: 12
-    drag: 4
-    grit: 0.6
-  waveSweepTime: 0.25
-  projectileSpeed: 45
-  gravityScale: 0.3
-  projectileRadius: 0.1
-  lifetime: 20
-  explosionRadius: 3.5
-  blastLaunchSpeed: 10
-  blastLift: 5
-  maxBlastSpeed: 20
-  spawnOnImpact: {fileID: 0}
-  spawnOnGround: 0
-  projectileVisual: {fileID: 4515641805778659328, guid: 323f1839fcd32ca49bf3edd59a157f4b, type: 3}
   modelPrefab: {fileID: -2096274912089651938, guid: 502ddd943ec7d564b8a897025c4e18a1, type: 3}
   firing:
     automatic: 0
@@ -119,3 +85,25 @@ MonoBehaviour:
   sound:
     fire: {fileID: 11400000, guid: a9efd67e1f8998a4e96a7744a2687ab8, type: 2}
     impact: {fileID: 11400000, guid: 556a2b977f57ac9478344e77ddcea235, type: 2}
+  references:
+    version: 2
+    RefIds:
+    - rid: 1000
+      type: {class: ProjectileShot, ns: Hotshot.Combat, asm: Hotshot.Combat}
+      data:
+        pellets: 1
+        spreadDegrees: 0.3
+        hipSpreadMultiplier: 2.5
+        impactImpulse: 20
+        characterImpulse: 0
+        speed: 45
+        gravityScale: 0.3
+        radius: 0.1
+        lifetime: 20
+        visual: {fileID: 4515641805778659328, guid: 323f1839fcd32ca49bf3edd59a157f4b, type: 3}
+        explosionRadius: 3.5
+        blastLaunchSpeed: 10
+        blastLift: 5
+        maxBlastSpeed: 20
+        spawnOnImpact: {fileID: 0}
+        spawnOnGround: 0

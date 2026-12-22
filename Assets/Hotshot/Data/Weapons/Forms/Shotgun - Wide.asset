@@ -12,21 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9c68b9b789f43224eb6b1b9473aff7a6, type: 3}
   m_Name: Shotgun - Wide
   m_EditorClassIdentifier: Assembly-CSharp::WeaponDefinition
-  kind: 0
-  pelletsPerShot: 12
-  spreadDegrees: 5
-  hipSpreadMultiplier: 1.5
-  impactImpulse: 5
-  characterImpulse: 60
-  projectileSpeed: 60
-  gravityScale: 1
-  projectileRadius: 0.05
-  lifetime: 5
-  explosionRadius: 0
-  blastLaunchSpeed: 0
-  blastLift: 4
-  maxBlastSpeed: 20
-  projectileVisual: {fileID: 0}
+  shot:
+    rid: 1000
   modelPrefab: {fileID: -2096274912089651938, guid: 502ddd943ec7d564b8a897025c4e18a1, type: 3}
   firing:
     automatic: 0
@@ -97,3 +84,22 @@ MonoBehaviour:
   sound:
     fire: {fileID: 11400000, guid: ca446fb77b6e88041b04576f7099be1a, type: 2}
     impact: {fileID: 11400000, guid: 556a2b977f57ac9478344e77ddcea235, type: 2}
+  references:
+    version: 2
+    RefIds:
+    - rid: 1000
+      type: {class: HitscanShot, ns: Hotshot.Combat, asm: Hotshot.Combat}
+      data:
+        pellets: 12
+        spreadDegrees: 5
+        hipSpreadMultiplier: 1.5
+        impactImpulse: 5
+        characterImpulse: 60
+        cone:
+          length: 0
+          angle: 30
+          aspect: 1
+          speed: 7
+          lift: 1.5
+          knocksDown: 0
+          maxSpeed: 20

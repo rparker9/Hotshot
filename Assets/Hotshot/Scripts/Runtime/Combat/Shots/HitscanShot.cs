@@ -1,0 +1,145 @@
+using System;
+using UnityEngine;
+
+namespace Hotshot.Combat
+{
+    /// <summary>
+    /// Instant rays, one per pellet, out to the weapon's Range: "client-reported, server-validated". The shooter traces
+    /// and says what each pellet hit; the server checks each claim is plausible (in range, near the hitbox, no wall in
+    /// the way) and applies its damage, re-casts to shove what's really there, and runs the force cone. It trusts
+    /// clients more than a competitive shooter would, which is fine for co-op.
+    /// </summary>
+    [Serializable]
+    public sealed class HitscanShot : PelletShot
+    {
+        [Tooltip("Optional cone of force with each shot, hit by a pellet or not. Length 0 = none.")]
+        public ForceConeSettings cone = new();
+
+        public override ShotPayload OwnerFire(WeaponDefinition def, IShooter shooter, Vector3 origin, Vector3 way)
+        {
+            var hits = new ShotHit[pellets];
+            for (int i = 0; i < hits.Length; i++)
+                hits[i] = Trace(def, shooter, origin, Spread(way, shooter.IsAiming));
+
+            shooter.ShowHits(hits);
+            return new ShotPayload { Origin = origin, Way = way, Hits = hits };
+        }
+
+        public override bool ServerCheck(WeaponDefinition def, ref ShotPayload shot) =>
+            shot.Hits != null && PelletCountOk(shot.Hits.Length);
+
+        public override void ServerFire(WeaponDefinition def, IShooter shooter, ref ShotPayload shot)
+        {
+            ShotHit[] hits = shot.Hits;
+            for (int i = 0; i < hits.Length; i++)
+            {
+                if (!hits[i].HitTarget) continue;
+                if (!hits[i].Target.TryGet(out Unity.Netcode.NetworkObject target) || !target.TryGetComponent(out Health health)) continue;
+                if (TryGetHitDamage(def, shooter, shot.Origin, hits[i], health, out DamageInfo damage))
+                    health.ServerApplyDamage(damage);
+            }
+
+            ServerPushHitBodies(def, shooter, shot.Origin, hits);
+            ForceCone.ServerApply(def, cone, shooter, shot.Origin, AverageWay(shot.Origin, hits), hurts: false);
+        }
+
+        public override void Present(WeaponDefinition def, IShooter shooter, in ShotPayload shot)
+        {
+            if (shot.Hits != null) shooter.ShowHits(shot.Hits);
+        }
+
+        /// <summary>One pellet's ray: what it hit, or its end at Range.</summary>
+        private static ShotHit Trace(WeaponDefinition def, IShooter shooter, Vector3 origin, Vector3 direction)
+        {
+            float range = def.damage.range;
+            var shot = new ShotHit { Point = origin + direction * range, Normal = -direction };
+            if (!ShotQuery.Cast(origin, direction, 0f, range, shooter.HitMask, shooter.Root, shooter.Vehicle, out RaycastHit hit))
+                return shot;
+
+            shot.HitSurface = true;
+            shot.Point = hit.point;
+            shot.Normal = hit.normal;
+
+            if (hit.collider.TryGetComponent(out Hitbox hitbox) && hitbox.Owner != null && hitbox.Owner.NetworkObject != null)
+            {
+                shot.HitTarget = true;
+                shot.Target = hitbox.Owner.NetworkObject;
+                shot.HitboxIndex = (byte)hitbox.Index;
+            }
+            return shot;
+        }
+
+        /// <summary>
+        /// SERVER: checks a claimed hit on a target and works out its damage. False = don't apply anything.
+        /// The shooter sees targets slightly in the past, so the hitbox gets some slack; no shooting through walls.
+        /// </summary>
+        private static bool TryGetHitDamage(WeaponDefinition def, IShooter shooter, Vector3 origin, in ShotHit hit,
+                                            Health health, out DamageInfo damage)
+        {
+            damage = default;
+            if (!health.DamagedByPlayers || health.IsDead) return false;
+            if (!health.TryGetHitbox(hit.HitboxIndex, out Hitbox hitbox)) return false;
+
+            float tolerance = shooter.HitTolerance;
+            Vector3 toHit = hit.Point - origin;
+            float distance = toHit.magnitude;
+            if (!(distance >= 0.01f && distance <= def.damage.range + tolerance)) return false;   // also rejects NaN
+
+            Vector3 closest = hitbox.Collider.ClosestPoint(hit.Point);
+            float slack = tolerance + hitbox.ExtraTolerance;
+            if (!((closest - hit.Point).sqrMagnitude <= slack * slack)) return false;
+
+            Vector3 direction = toHit / distance;
+            if (ShotQuery.Cast(origin, direction, 0f, distance - 0.1f, shooter.LineOfSightBlockers, shooter.Root,
+                               shooter.Vehicle, out _)) return false;
+
+            damage = new DamageInfo
+            {
+                Amount = def.damage.At(distance) * hitbox.Multiplier,
+                Point = hit.Point,
+                Direction = direction,
+                AttackerClientId = shooter.OwnerClientId,
+                Hitbox = hitbox,
+                Attacker = shooter.Root,
+            };
+            return true;
+        }
+
+        /// <summary>
+        /// SERVER: shove whatever the pellets hit. Re-casts toward each reported point, so it pushes what's actually
+        /// there (ignoring the shooter and their vehicle), not whatever the client claims it hit.
+        /// </summary>
+        private void ServerPushHitBodies(WeaponDefinition def, IShooter shooter, Vector3 origin, ShotHit[] hits)
+        {
+            if (impactImpulse <= 0f && characterImpulse <= 0f) return;
+
+            for (int i = 0; i < hits.Length; i++)
+            {
+                if (!hits[i].HitSurface) continue;
+                Vector3 toPoint = hits[i].Point - origin;
+                float distance = toPoint.magnitude;
+                if (!(distance > 0.01f)) continue;   // also rejects NaN
+                Vector3 direction = toPoint / distance;
+
+                if (ShotQuery.Cast(origin, direction, 0f, distance + 0.1f, shooter.HitMask, shooter.Root, shooter.Vehicle, out RaycastHit hit))
+                {
+                    // Stopping power falls off with range like damage.
+                    float falloff = def.damage.amount > 0f ? def.damage.At(distance) / def.damage.amount : 1f;
+                    ImpactPhysics.Push(hit.collider, hit.point, direction, impactImpulse, characterImpulse * falloff);
+                }
+            }
+        }
+
+        /// <summary>The way the shot went: the pellets' average direction (spread evens out).</summary>
+        private static Vector3 AverageWay(Vector3 origin, ShotHit[] hits)
+        {
+            Vector3 sum = Vector3.zero;
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Vector3 toPoint = hits[i].Point - origin;
+                if (toPoint.sqrMagnitude > 1e-4f) sum += toPoint.normalized;
+            }
+            return sum.sqrMagnitude > 1e-6f ? sum.normalized : Vector3.zero;
+        }
+    }
+}

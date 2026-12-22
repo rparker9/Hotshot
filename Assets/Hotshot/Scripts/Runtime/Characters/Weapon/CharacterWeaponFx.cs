@@ -35,15 +35,15 @@ namespace Hotshot.Characters
         private void OnEnable()
         {
             _weapon.Fired += OnFired;
-            _weapon.HitscanShot += OnHitscanShot;
-            _weapon.WaveShot += OnWaveShot;
+            _weapon.HitsShown += OnHitscanShot;
+            _weapon.WaveShown += OnWaveShot;
         }
 
         private void OnDisable()
         {
             _weapon.Fired -= OnFired;
-            _weapon.HitscanShot -= OnHitscanShot;
-            _weapon.WaveShot -= OnWaveShot;
+            _weapon.HitsShown -= OnHitscanShot;
+            _weapon.WaveShown -= OnWaveShot;
         }
 
         private void OnDestroy()
@@ -106,11 +106,11 @@ namespace Hotshot.Characters
         /// <summary>A wave shot: it sweeps out from the shooter's eye along the way it went (the cone that hit).</summary>
         private void OnWaveShot(Vector3 way)
         {
-            WeaponDefinition def = _weapon.Weapon;
-            if (def == null || (def.waveMaterial == null && def.waveDustMaterial == null)) return;   // WeaponDefinition warns
+            if (_weapon.Weapon == null || _weapon.Weapon.shot is not WaveShot wave) return;   // switched away
+            if (wave.material == null && wave.dustMaterial == null) return;   // WaveShot warns
             if (_wave == null) _wave = ConcussionWave.Create($"{name} Wave");
-            _wave.Play(def.waveMaterial, def.waveDustMaterial, def.waveDust, _weapon.EyePosition, way, def.coneLength, def.coneAngle,
-                       def.coneAngle * def.coneAspect, def.waveSweepTime, transform);
+            _wave.Play(wave.material, wave.dustMaterial, wave.dust, _weapon.EyePosition, way, wave.cone.length, wave.cone.angle,
+                       wave.cone.angle * wave.cone.aspect, wave.sweepTime, transform);
         }
 
         /// <summary>The hitbox a hit reports, on this machine's copy of the target (gone if it despawned).</summary>

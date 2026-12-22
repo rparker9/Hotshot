@@ -54,7 +54,7 @@ The stun is only the loss of control. Floating, sparks and twitching belong to w
 
 `ProjectileSystem.Explode`. Each body is pushed once and each `Health` hurt once, by whichever part is closest to the centre.
 
-`Blast Launch Speed` and `Blast Lift` are written for a 70 kg person. Everything else gets the same push for its own mass (`WeaponDefinition.BlastImpulse`), up to `Max Blast Speed` (20 m/s). So at the centre of a 10 m/s blast the truck gets about 0.5 m/s, the biggest claimant about 1 m/s, and a crate hits the cap.
+`Blast Launch Speed` and `Blast Lift` are written for a 70 kg person. Everything else gets the same push for its own mass (`ProjectileShot.BlastImpulse`), up to `Max Blast Speed` (20 m/s). So at the centre of a 10 m/s blast the truck gets about 0.5 m/s, the biggest claimant about 1 m/s, and a crate hits the cap.
 
 ## The zero-g field
 
@@ -73,7 +73,7 @@ Still to do: landing damage for claimants, sound, and a stress test with many bo
 
 ## The gravity well
 
-`World/Fields/GravityWell.cs`, left behind by the Gravity Well form's shell (`Spawn On Impact` on the form: the server spawns that prefab where the projectile lands). A sphere of `Radius` (5 m) whose middle is `Lift` (0: on the ground) above where the shell landed: for `Duration` (1 s), every body whose `Center` is inside is pulled to the middle, whatever it weighs. Then it lets go and it all drops.
+`World/Fields/GravityWell.cs`, left behind by the Gravity Well form's shell (`Spawn On Impact` on the form's Projectile Shot: the server spawns that prefab where the projectile lands). A sphere of `Radius` (5 m) whose middle is `Lift` (0: on the ground) above where the shell landed: for `Duration` (1 s), every body whose `Center` is inside is pulled to the middle, whatever it weighs. Then it lets go and it all drops.
 
 - **Pulling**: each physics step the server eases its velocity toward the middle at `Catch Rate`, with gravity cancelled. The speed wanted is `Pull Per Metre` × the distance, up to `Max Pull Speed` (15 m/s): a rush from the edge, slow near the middle, so things clump in a tumbling pile instead of flying through.
 - **Stunned** throughout (characters go limp), and for `Stun After` (1 s) once out or when it ends. No damage of its own: a limp body slammed into the pile takes impact damage.

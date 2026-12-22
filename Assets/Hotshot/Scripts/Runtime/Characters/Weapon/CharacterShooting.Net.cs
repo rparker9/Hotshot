@@ -46,7 +46,7 @@ namespace Hotshot.Characters
 
                 WeaponDefinition def = _loadout.WeaponOf(f);
                 _validators[f] = def != null
-                    ? new ShotValidator(def, originTolerance, hitTolerance, burstAllowance, Time.time)
+                    ? new ShotValidator(def, originTolerance, burstAllowance, Time.time)
                     : null;
             }
         }
@@ -59,94 +59,21 @@ namespace Hotshot.Characters
         // RPCs (server)
         // ============================================================
 
-        [Rpc(SendTo.Server)]
-        private void FireHitscanServerRpc(NetPosition origin, ShotHit[] hits, RpcParams rpcParams = default)
-        {
-            if (!ServerValidateShot(rpcParams.Receive.SenderClientId, origin, hits?.Length ?? 0)) return;
-
-            Transform vehicle = SeatedVehicle();
-            for (int i = 0; i < hits.Length; i++)
-            {
-                if (!hits[i].HitTarget) continue;
-                if (!hits[i].Target.TryGet(out NetworkObject target) || !target.TryGetComponent(out Health health)) continue;
-                if (HandValidator.TryGetHitDamage(origin, hits[i], health, OwnerClientId,
-                                               lineOfSightBlockers, transform, vehicle, out DamageInfo damage))
-                    health.ServerApplyDamage(damage);
-            }
-
-            ServerPushHitBodies(origin, hits, vehicle);
-            ServerForceCone(origin, ShotAim(origin, hits), vehicle, hurts: false);
-            ShotFxClientsRpc(hits);
-        }
-
-        /// <summary>The way the shot went: the pellets' average direction (spread evens out).</summary>
-        private static Vector3 ShotAim(Vector3 origin, ShotHit[] hits)
-        {
-            Vector3 sum = Vector3.zero;
-            for (int i = 0; i < hits.Length; i++)
-            {
-                Vector3 way = hits[i].Point - origin;
-                if (way.sqrMagnitude > 1e-4f) sum += way.normalized;
-            }
-            return sum.sqrMagnitude > 1e-6f ? sum.normalized : Vector3.zero;
-        }
-
         /// <summary>
-        /// Shove whatever physics objects the shot hit. Re-casts on the server toward each reported point, so it
-        /// pushes what's actually there (ignoring us and our vehicle), not whatever the client claims it hit.
+        /// Every shot, whatever its type. The gun in hand's shot type checks the message is well formed for it (a
+        /// switch race can send one type's message to another: it's dropped), then the shot is validated and its round
+        /// spent, then the shot type applies it and it's relayed to everyone else.
         /// </summary>
-        private void ServerPushHitBodies(Vector3 origin, ShotHit[] hits, Transform vehicle)
-        {
-            if (Weapon.impactImpulse <= 0f && Weapon.characterImpulse <= 0f) return;
-
-            for (int i = 0; i < hits.Length; i++)
-            {
-                if (!hits[i].HitSurface) continue;
-                Vector3 toPoint = hits[i].Point - origin;
-                float distance = toPoint.magnitude;
-                if (!(distance > 0.01f)) continue;   // also rejects NaN
-                Vector3 direction = toPoint / distance;
-
-                if (ShotQuery.Cast(origin, direction, 0f, distance + 0.1f, hitMask, transform, vehicle, out RaycastHit hit))
-                {
-                    // Stopping power falls off with range like damage.
-                    float falloff = Weapon.damage.amount > 0f ? Weapon.damage.At(distance) / Weapon.damage.amount : 1f;
-                    ImpactPhysics.Push(hit.collider, hit.point, direction, Weapon.impactImpulse, Weapon.characterImpulse * falloff);
-                }
-            }
-        }
-
-        /// <summary>A wave shot: no pellets, the cone is the shot. The way it went is the shooter's (they aim it).</summary>
         [Rpc(SendTo.Server)]
-        private void FireWaveServerRpc(NetPosition origin, Vector3 way, RpcParams rpcParams = default)
+        private void FireServerRpc(ShotPayload shot, RpcParams rpcParams = default)
         {
-            if (Weapon == null || Weapon.kind != WeaponDefinition.FireKind.Wave) return;   // they switched away
-            if (!(way.sqrMagnitude > 0.5f && way.sqrMagnitude < 1.5f)) return;   // not a direction (also rejects NaN)
-            if (!ServerValidateShot(rpcParams.Receive.SenderClientId, origin, 1)) return;
+            WeaponDefinition def = Weapon;
+            if (def == null || def.shot == null) return;   // they switched away (a missing Shot is logged on fire)
+            if (!def.shot.ServerCheck(def, ref shot)) return;
+            if (!ServerValidateShot(rpcParams.Receive.SenderClientId, shot.Origin)) return;
 
-            way.Normalize();
-            ServerForceCone(origin, way, SeatedVehicle(), hurts: true);
-            WaveFxClientsRpc(way);
-        }
-
-        [Rpc(SendTo.Server)]
-        private void FireProjectileServerRpc(NetPosition origin, Vector3[] dirs, RpcParams rpcParams = default)
-        {
-            ulong sender = rpcParams.Receive.SenderClientId;
-            if (!ServerValidateShot(sender, origin, dirs?.Length ?? 0)) return;
-
-            // The shooter's copy started half a round trip ago: skip ahead to match it.
-            float catchUp = Mathf.Min(HalfRttSeconds(sender), MaxCatchUp);
-            Transform vehicle = SeatedVehicle();
-
-            for (int i = 0; i < dirs.Length; i++)
-            {
-                if (!(dirs[i].sqrMagnitude >= 0.5f)) continue;   // not a real direction (also rejects NaN)
-                ProjectileSystem.Instance.Spawn(Weapon, origin, dirs[i], hitMask, transform, vehicle,
-                                                OwnerClientId, authoritative: true, catchUp, origin);
-            }
-
-            SpawnProjectilesClientsRpc(origin, dirs, catchUp);
+            def.shot.ServerFire(def, this, ref shot);
+            ShotClientsRpc(shot);
         }
 
         // ============================================================
@@ -157,7 +84,7 @@ namespace Hotshot.Characters
         /// Who may shoot, and whether the family has a round, is checked here; whether the shot is plausible is
         /// ShotValidator's job. An accepted shot takes its round from the family's pool.
         /// </summary>
-        private bool ServerValidateShot(ulong sender, Vector3 origin, int pelletCount)
+        private bool ServerValidateShot(ulong sender, Vector3 origin)
         {
             ShotValidator validator = HandValidator;
             if (validator == null || sender != OwnerClientId) return false;
@@ -171,7 +98,7 @@ namespace Hotshot.Characters
                 return false;
             }
 
-            switch (validator.CheckShot(origin, EyePosition, pelletCount, Time.time))
+            switch (validator.CheckShot(origin, EyePosition, Time.time))
             {
                 case ShotValidator.Verdict.Accept:
                     return _loadout.ServerSpendRound(family);
@@ -189,34 +116,10 @@ namespace Hotshot.Characters
 
         // NotOwner = everyone except the shooter (the host included, if the host didn't fire).
         [Rpc(SendTo.NotOwner)]
-        private void ShotFxClientsRpc(ShotHit[] hits)
+        private void ShotClientsRpc(ShotPayload shot)
         {
-            HitscanShot?.Invoke(hits);
-            ShotSide = Random.Range(-1f, 1f);   // looks only: our own roll, not the shooter's
-            Fired?.Invoke();
-        }
-
-        [Rpc(SendTo.NotOwner)]
-        private void WaveFxClientsRpc(Vector3 way)
-        {
-            WaveShot?.Invoke(way);
-            ShotSide = Random.Range(-1f, 1f);   // looks only: our own roll, not the shooter's
-            Fired?.Invoke();
-        }
-
-        [Rpc(SendTo.NotOwner)]
-        private void SpawnProjectilesClientsRpc(NetPosition origin, Vector3[] dirs, float serverCatchUp)
-        {
-            if (Weapon == null) return;   // they switched away before this arrived
-
-            float catchUp = Mathf.Min(serverCatchUp + (IsServer ? 0f : HalfRttSeconds(NetworkManager.ServerClientId)), MaxCatchUp);
-            Vector3 visualStart = MuzzlePosition;
-            Transform vehicle = SeatedVehicle();
-
-            for (int i = 0; i < dirs.Length; i++)
-                ProjectileSystem.Instance.Spawn(Weapon, origin, dirs[i], hitMask, transform, vehicle,
-                                                OwnerClientId, authoritative: false, catchUp, visualStart);
-
+            WeaponDefinition def = Weapon;
+            if (def != null && def.shot != null) def.shot.Present(def, this, shot);   // gone: they switched away before this arrived
             ShotSide = Random.Range(-1f, 1f);   // looks only: our own roll, not the shooter's
             Fired?.Invoke();
         }

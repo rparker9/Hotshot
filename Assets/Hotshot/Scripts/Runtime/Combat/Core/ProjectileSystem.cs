@@ -39,6 +39,7 @@ namespace Hotshot.Combat
         private sealed class Projectile
         {
             public WeaponDefinition Def;
+            public ProjectileShot Shot;
             public Vector3 Position;
             public Vector3 Velocity;
             public float Age;
@@ -64,15 +65,16 @@ namespace Hotshot.Combat
         private readonly Dictionary<Health, Reach> _hurt = new();
         private readonly Dictionary<IWorldBody, Reach> _pushed = new();
 
-        public void Spawn(WeaponDefinition def, Vector3 origin, Vector3 direction, int mask,
+        public void Spawn(WeaponDefinition def, ProjectileShot shot, Vector3 origin, Vector3 direction, int mask,
                           Transform ignoreShooter, Transform ignoreVehicle, ulong attackerClientId, bool authoritative,
                           float catchUp, Vector3 visualStart)
         {
             var p = new Projectile
             {
                 Def = def,
+                Shot = shot,
                 Position = origin,
-                Velocity = direction.normalized * def.projectileSpeed,
+                Velocity = direction.normalized * shot.speed,
                 Mask = mask,
                 IgnoreShooter = ignoreShooter,
                 IgnoreVehicle = ignoreVehicle,
@@ -81,9 +83,9 @@ namespace Hotshot.Combat
                 VisualOffset = visualStart - origin,
             };
 
-            if (!authoritative && def.projectileVisual != null)
-                p.Visual = FxPool.Play(def.projectileVisual, visualStart, Quaternion.LookRotation(p.Velocity),
-                                       life: def.lifetime + 1f, waitsForRelease: true).transform;   // released when it lands; the life is a backstop
+            if (!authoritative && shot.visual != null)
+                p.Visual = FxPool.Play(shot.visual, visualStart, Quaternion.LookRotation(p.Velocity),
+                                       life: shot.lifetime + 1f, waitsForRelease: true).transform;   // released when it lands; the life is a backstop
 
             // Fast-forward to make up for network delay, so this copy lines up with the shooter's.
             if (catchUp > 0f && Step(p, catchUp))
@@ -117,13 +119,13 @@ namespace Hotshot.Combat
         /// <summary>Advances one step. Returns true when the projectile is finished (hit or expired).</summary>
         private bool Step(Projectile p, float dt)
         {
-            Vector3 gravity = Physics.gravity * p.Def.gravityScale;
+            Vector3 gravity = Physics.gravity * p.Shot.gravityScale;
             Vector3 next = p.Position + p.Velocity * dt + 0.5f * dt * dt * gravity;
             Vector3 delta = next - p.Position;
             float length = delta.magnitude;
 
             if (length > 0f &&
-                ShotQuery.Cast(p.Position, delta / length, p.Def.projectileRadius, length, p.Mask,
+                ShotQuery.Cast(p.Position, delta / length, p.Shot.radius, length, p.Mask,
                                 p.IgnoreShooter, p.IgnoreVehicle, out RaycastHit hit))
             {
                 p.Position = hit.point;
@@ -134,7 +136,7 @@ namespace Hotshot.Combat
             p.Position = next;
             p.Velocity += gravity * dt;
             p.Age += dt;
-            return p.Age >= p.Def.lifetime;
+            return p.Age >= p.Shot.lifetime;
         }
 
         private void Impact(Projectile p, RaycastHit hit)
@@ -149,7 +151,7 @@ namespace Hotshot.Combat
             // Cosmetic copy (every machine, host included): effects only. A body hit directly shows its own impact
             // and flinches; an explosion shows the weapon's (the server knocks down whoever it catches).
             IHitReactor body = null;
-            if (p.Def.explosionRadius <= 0f && hit.collider.TryGetComponent(out Hitbox hitbox))
+            if (p.Shot.explosionRadius <= 0f && hit.collider.TryGetComponent(out Hitbox hitbox))
             {
                 body = HitReactions.Of(hitbox);
                 body?.Flinch(hit.point, p.Velocity.normalized, HitReactions.Strength(p.Def.damage.amount * hitbox.Multiplier));
@@ -162,9 +164,9 @@ namespace Hotshot.Combat
         /// <summary>SERVER: the form's Spawn On Impact (a gravity well), where it landed.</summary>
         private static void ServerLeaveBehind(Projectile p, RaycastHit hit)
         {
-            if (p.Def.spawnOnImpact == null) return;
-            Vector3 at = p.Def.spawnOnGround ? GroundBelow(hit.point + hit.normal * 0.1f) : hit.point + hit.normal * 0.1f;
-            NetworkObject left = Instantiate(p.Def.spawnOnImpact, at, Quaternion.identity);
+            if (p.Shot.spawnOnImpact == null) return;
+            Vector3 at = p.Shot.spawnOnGround ? GroundBelow(hit.point + hit.normal * 0.1f) : hit.point + hit.normal * 0.1f;
+            NetworkObject left = Instantiate(p.Shot.spawnOnImpact, at, Quaternion.identity);
             left.Spawn(destroyWithScene: true);
         }
 
@@ -189,9 +191,9 @@ namespace Hotshot.Combat
         {
             Vector3 direction = p.Velocity.normalized;
 
-            if (p.Def.explosionRadius <= 0f)
+            if (p.Shot.explosionRadius <= 0f)
             {
-                ImpactPhysics.Push(hit.collider, hit.point, direction, p.Def.impactImpulse, p.Def.characterImpulse);
+                ImpactPhysics.Push(hit.collider, hit.point, direction, p.Shot.impactImpulse, p.Shot.characterImpulse);
 
                 if (hit.collider.TryGetComponent(out Hitbox hitbox) && hitbox.Owner != null && hitbox.Owner.DamagedByPlayers)
                 {
@@ -217,7 +219,7 @@ namespace Hotshot.Combat
         /// </summary>
         private void Explode(Projectile p, Vector3 center)
         {
-            float radius = p.Def.explosionRadius;
+            float radius = p.Shot.explosionRadius;
             int count;
             while ((count = Physics.OverlapSphereNonAlloc(center, radius, _overlap, p.Mask, QueryTriggerInteraction.Ignore)) == _overlap.Length)
                 _overlap = new Collider[_overlap.Length * 2];   // full: there may be more
@@ -236,12 +238,12 @@ namespace Hotshot.Combat
                 if (health != null) KeepNearest(_hurt, health, reach);
             }
 
-            if (p.Def.blastLaunchSpeed > 0f)
+            if (p.Shot.blastLaunchSpeed > 0f)
                 foreach ((IWorldBody body, Reach reach) in _pushed)
                 {
                     Vector3 away = Vector3.ProjectOnPlane(body.Center - center, Vector3.up);
                     away = away.sqrMagnitude > 1e-4f ? away.normalized : Vector3.zero;   // right on top: straight up
-                    body.ServerPush(p.Def.BlastImpulse(away, Falloff(reach, radius), body.Mass), reach.Point,
+                    body.ServerPush(p.Shot.BlastImpulse(away, Falloff(reach, radius), body.Mass), reach.Point,
                                     ForceMode.Impulse, knockDown: true);
                 }
 

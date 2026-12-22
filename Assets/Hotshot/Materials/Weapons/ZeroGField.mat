@@ -96,6 +96,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _AddPrecomputedVelocity: 0
+    - _Age: 0
     - _AlphaClip: 0
     - _AlphaToMask: 0
     - _BandSpacing: 2.5
@@ -103,11 +104,16 @@ Material:
     - _Bands: 0.12
     - _BaseGlow: 0.5
     - _BaseHeight: 1.5
+    - _Below: 2
     - _Blend: 0
     - _BlendModePreserveSpecular: 1
     - _BumpScale: 1
+    - _Burst: 3
+    - _BurstSpeed: 18
+    - _BurstWidth: 0.4
     - _ClearCoatMask: 0
     - _ClearCoatSmoothness: 0
+    - _ClimbSpeed: 3
     - _Cull: 2
     - _Cutoff: 0.5
     - _DetailAlbedoMapScale: 1
@@ -116,25 +122,32 @@ Material:
     - _DstBlendAlpha: 0
     - _Edge: 0.6
     - _EdgePower: 3
+    - _EdgeWidth: 0.12
     - _EnvironmentReflections: 1
     - _Fade: 1
     - _GlossMapScale: 0
     - _Glossiness: 0
     - _GlossyReflections: 0
+    - _Height: 30
     - _Metallic: 0
     - _OcclusionStrength: 1
     - _Parallax: 0.005
     - _QueueOffset: 0
+    - _Radius: 6
     - _ReceiveShadows: 1
+    - _Rings: 0.6
     - _ScreenSpaceReflections: 1
     - _ScreenSpaceReflectionsContributeTransparent: 1
     - _Smoothness: 0.5
     - _SmoothnessTextureChannel: 0
+    - _Spacing: 2
     - _SpecularHighlights: 1
+    - _Speed: 3
     - _SrcBlend: 1
     - _SrcBlendAlpha: 1
     - _Surface: 0
     - _Wall: 0.06
+    - _Width: 0.6
     - _WorkflowMode: 1
     - _XRMotionVectorsPass: 1
     - _ZWrite: 1

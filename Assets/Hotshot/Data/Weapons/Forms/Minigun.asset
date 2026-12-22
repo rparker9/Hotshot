@@ -82,40 +82,25 @@ MonoBehaviour:
   sound:
     fire: {fileID: 11400000, guid: f3c68f94ab55c9743aba2fe94478c5db, type: 2}
     impact: {fileID: 11400000, guid: 556a2b977f57ac9478344e77ddcea235, type: 2}
-  kind: 0
-  pelletsPerShot: 1
-  spreadDegrees: 1.15
-  hipSpreadMultiplier: 1.5
-  impactImpulse: 5
-  characterImpulse: 12
-  coneLength: 0
-  coneAngle: 30
-  coneAspect: 1
-  coneSpeed: 7
-  coneLift: 1.5
-  coneKnocksDown: 0
+  shot:
+    rid: 1000
   selfLaunchHeight: 0
-  waveMaterial: {fileID: 0}
-  waveDustMaterial: {fileID: 0}
-  waveDust:
-    density: 0.5
-    sizeMin: 0.3
-    sizeMax: 1.4
-    bigPuffs: 0.3
-    growth: 1.8
-    lifetime: 1.4
-    burstSpeed: 12
-    drag: 4
-    grit: 0.6
-  waveSweepTime: 0.25
-  projectileSpeed: 60
-  gravityScale: 1
-  projectileRadius: 0.05
-  lifetime: 5
-  explosionRadius: 0
-  blastLaunchSpeed: 0
-  blastLift: 4
-  maxBlastSpeed: 20
-  spawnOnImpact: {fileID: 0}
-  spawnOnGround: 0
-  projectileVisual: {fileID: 0}
+  references:
+    version: 2
+    RefIds:
+    - rid: 1000
+      type: {class: HitscanShot, ns: Hotshot.Combat, asm: Hotshot.Combat}
+      data:
+        pellets: 1
+        spreadDegrees: 1.15
+        hipSpreadMultiplier: 1.5
+        impactImpulse: 5
+        characterImpulse: 12
+        cone:
+          length: 0
+          angle: 30
+          aspect: 1
+          speed: 7
+          lift: 1.5
+          knocksDown: 0
+          maxSpeed: 20

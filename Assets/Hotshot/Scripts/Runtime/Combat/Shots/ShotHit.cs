@@ -1,8 +1,8 @@
-using Unity.Netcode;
+﻿using Unity.Netcode;
 using UnityEngine;
 using Hotshot.Core;
 
-namespace Hotshot.Characters
+namespace Hotshot.Combat
 {
     /// <summary>One hitscan result: client -> server (for damage) and server -> others (for FX).
     /// Point is a scene position here and absolute on the wire (NetPosition).</summary>

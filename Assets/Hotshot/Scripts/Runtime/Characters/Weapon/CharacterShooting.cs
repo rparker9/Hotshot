@@ -11,17 +11,16 @@ namespace Hotshot.Characters
     /// The character's gun in hand: the mod gun family CharacterLoadout says is in hand (on its current form), or
     /// none. Lives on the character root; its brain's intent comes in through CharacterControl.
     ///
-    /// Owner:  trigger -> predicted ammo/cooldown -> trace or spawn locally (instant feedback) -> RPC to server.
-    /// Server: checks sender and seat here, then ShotValidator checks origin, fire rate, ammo and hits
-    ///         -> applies damage -> RPC to others so they see the shot.
+    /// What a shot is (rays, projectiles, a wave) is the form's shot type (WeaponDefinition.shot, Combat/Shots); this
+    /// does what every shot has, the same for every type:
+    /// Owner:  trigger -> predicted ammo/cooldown -> the shot type traces or spawns locally (instant feedback)
+    ///         -> FireServerRpc with its ShotPayload.
+    /// Server: the shot type checks the message, then sender and mode here, ShotValidator origin and fire rate, and
+    ///         the pool -> the shot type applies it -> ShotClientsRpc so everyone else sees it.
     /// Every machine raises the events below; CharacterWeaponFx and CharacterWeaponPose turn them into flashes, tracers and kick.
     ///
-    /// Hitscan is "client-reported, server-validated", the same idea as CharacterInteraction's reach check:
-    /// the shooter says what it hit and the server checks the claim is plausible (near the hitbox,
-    /// no wall in the way). It trusts clients more than a competitive shooter would, which is fine for co-op.
-    ///
     /// Shooting is on foot only for now (CharacterMode.CanShoot: seated, the gun is put away). It fires from the
-    /// hip or aimed down sights; from the hip the spread is wider (the form's Hip Spread Multiplier), and while
+    /// hip or aimed down sights; from the hip the spread is wider (the shot's Hip Spread Multiplier), and while
     /// the gun is still coming up to aim it doesn't fire at all.
     /// While seated, every cast ignores the vehicle you're in, since your eye is inside it.
     ///
@@ -29,7 +28,7 @@ namespace Hotshot.Characters
     /// server spends it when it accepts the shot, so the synced pool is the truth; the owner shows the synced pool
     /// minus its own shots the server hasn't counted yet, so the number drops the moment you fire.
     ///
-    /// The server checks each family's shots with its own ShotValidator (fire rate, pellets, hits), rebuilt when
+    /// The server checks each family's shots with its own ShotValidator (origin, fire rate), rebuilt when
     /// the family's Serial changes (a new form). Switching families, or morphing the one in hand to another form,
     /// puts the old form away before drawing the new one.
     /// </summary>
@@ -95,10 +94,10 @@ namespace Hotshot.Characters
         public float ShotSide { get; private set; }
 
         /// <summary>A hitscan shot's results, for tracers and impacts. Raised alongside Fired (before it).</summary>
-        public event Action<ShotHit[]> HitscanShot;
+        public event Action<ShotHit[]> HitsShown;
 
         /// <summary>A wave shot went out (every machine): the way it went (length 1), for its look.</summary>
-        public event Action<Vector3> WaveShot;
+        public event Action<Vector3> WaveShown;
 
         // ---- For the HUD (owner) ----
         /// <summary>The weapon in hand, or null (holstered). Every machine.</summary>
@@ -193,6 +192,14 @@ namespace Hotshot.Characters
                 return;
             }
 
+            if (Weapon.shot == null)
+            {
+                _semiAutoLatched = true;   // one error per pull
+                Debug.LogError($"[CharacterShooting] {name}: {Weapon.name} has no Shot, so it can't fire. " +
+                               "Pick a shot type in that WeaponDefinition's Shot dropdown.", Weapon);
+                return;
+            }
+
             if (!Weapon.firing.automatic) _semiAutoLatched = true;
             _nextFireTime = Time.time + Weapon.firing.interval;
             _uncounted[hand]++;
@@ -276,35 +283,10 @@ namespace Hotshot.Characters
         {
             Vector3 origin = EyePosition;
             Vector3 baseDir = (GetAimPoint() - origin).normalized;
-            Transform vehicle = SeatedVehicle();
-            int count = Weapon.pelletsPerShot;
 
-            if (Weapon.kind == WeaponDefinition.FireKind.Wave)
-            {
-                WaveShot?.Invoke(baseDir);
-                FireWaveServerRpc(origin, baseDir);
-            }
-            else if (Weapon.kind == WeaponDefinition.FireKind.Hitscan)
-            {
-                var hits = new ShotHit[count];
-                for (int i = 0; i < count; i++)
-                    hits[i] = TraceHitscan(origin, ApplySpread(baseDir), vehicle);
-
-                HitscanShot?.Invoke(hits);
-                FireHitscanServerRpc(origin, hits);
-            }
-            else
-            {
-                var dirs = new Vector3[count];
-                Vector3 visualStart = MuzzlePosition;
-                for (int i = 0; i < count; i++)
-                {
-                    dirs[i] = ApplySpread(baseDir);
-                    ProjectileSystem.Instance.Spawn(Weapon, origin, dirs[i], hitMask, transform, vehicle,
-                                                    OwnerClientId, authoritative: false, catchUp: 0f, visualStart);
-                }
-                FireProjectileServerRpc(origin, dirs);
-            }
+            // The shot type traces or spawns locally and shows it at once; the server checks it and tells the rest.
+            ShotPayload shot = Weapon.shot.OwnerFire(Weapon, this, origin, baseDir);
+            FireServerRpc(shot);
 
             // One roll for this shot's left/right: the camera recoil and the held gun's kick go the same way.
             ShotSide = Random.Range(-1f, 1f);
@@ -338,39 +320,12 @@ namespace Hotshot.Characters
             return view.position + forward * Weapon.damage.range;
         }
 
-        private Vector3 ApplySpread(Vector3 direction)
-        {
-            float spread = Weapon.spreadDegrees * (IsAiming ? 1f : Weapon.hipSpreadMultiplier);
-            if (spread <= 0f) return direction;
-            Vector2 r = Random.insideUnitCircle * Mathf.Tan(Mathf.Min(spread, 60f) * Mathf.Deg2Rad);
-            return (Quaternion.LookRotation(direction) * new Vector3(r.x, r.y, 1f)).normalized;
-        }
-
-        private ShotHit TraceHitscan(Vector3 origin, Vector3 direction, Transform vehicle)
-        {
-            var shot = new ShotHit { Point = origin + direction * Weapon.damage.range, Normal = -direction };
-            if (!ShotQuery.Cast(origin, direction, 0f, Weapon.damage.range, hitMask, transform, vehicle, out RaycastHit hit))
-                return shot;
-
-            shot.HitSurface = true;
-            shot.Point = hit.point;
-            shot.Normal = hit.normal;
-
-            if (hit.collider.TryGetComponent(out Hitbox hitbox) && hitbox.Owner != null && hitbox.Owner.NetworkObject != null)
-            {
-                shot.HitTarget = true;
-                shot.Target = hitbox.Owner.NetworkObject;
-                shot.HitboxIndex = (byte)hitbox.Index;
-            }
-            return shot;
-        }
-
         // ============================================================
         // HELPERS
         // ============================================================
 
         /// <summary>Where shots visually start on this machine (the muzzle you see), for projectile visuals.</summary>
-        private Vector3 MuzzlePosition => _fx != null ? _fx.MuzzlePosition : EyePosition;
+        public Vector3 MuzzlePosition => _fx != null ? _fx.MuzzlePosition : EyePosition;
 
         /// <summary>Where shots start: the eye. Exists on every machine (the view uses it to aim the body's gun).</summary>
         public Vector3 EyePosition => eye.Position;
