@@ -1,30 +1,44 @@
 using UnityEngine;
+using Hotshot.Core;
 
 namespace Hotshot.Combat
 {
     /// <summary>
-    /// The held gun's kick (CharacterWeaponPose, every body): each shot adds to a target that fades back to zero,
-    /// and the current value eases toward the target (same easing as the camera recoil).
-    /// Up = degrees the gun tips up (CharacterWeaponPose scales it and adds a push back).
+    /// The held gun's kick (CharacterWeaponPose, every body): two springs, kicked each shot, that snap out and settle.
+    ///   - Turn (degrees): x = up, y = right (negative = left), z = roll (random either way). Weapon's Kick Pitch,
+    ///     Kick Yaw (which way: the shot's ShotSide), Kick Roll; springs at Kick Frequency / Kick Damping.
+    ///   - Back (metres, toward the shooter): Kick Back, at Kick Frequency × Back Speed-up, so the gun comes back
+    ///     into the shoulder before the muzzle rises.
+    /// Each kick's numbers are where one shot alone peaks; quick shots add up, the turn capped at Max Turn.
     /// </summary>
     public sealed class WeaponKick
     {
-        private float _target;
-        private float _current;
+        private DampedSpring _turn;
+        private DampedSpring _back;
 
-        public float Up => _current;
+        public Vector3 Turn => _turn.Value;
+        public float Back => _back.Value.x;
 
-        public void Add(WeaponDefinition def) => _target += def.kickUp;
-
-        public void Update(WeaponDefinition def, float dt)
+        /// <summary>One shot. Side (-1..1): which way and how far it turns, as a share of the weapon's Kick Yaw.</summary>
+        public void Add(WeaponDefinition def, float side, float backSpeedup)
         {
-            if (_target == 0f && _current == 0f) return;
+            var peak = new Vector3(def.kickPitch, def.kickYaw * side, def.kickRoll * Random.Range(-1f, 1f));
+            _turn.Kick(peak, def.kickFrequency, def.kickDamping);
+            _back.Kick(new Vector3(def.kickBack, 0f, 0f), def.kickFrequency * backSpeedup, def.kickDamping);
+        }
 
-            _target *= Mathf.Exp(-def.kickReturnSpeed * dt);
-            _current = Mathf.Lerp(_current, _target, 1f - Mathf.Exp(-def.kickSnappiness * dt));
+        public void Update(WeaponDefinition def, float dt, float backSpeedup, float maxTurn)
+        {
+            _turn.Step(dt, def.kickFrequency, def.kickDamping);
+            _turn.Clamp(maxTurn);
+            _back.Step(dt, def.kickFrequency * backSpeedup, def.kickDamping);
+        }
 
-            if (Mathf.Abs(_target) < 1e-4f && Mathf.Abs(_current) < 1e-4f)
-                _target = _current = 0f;
+        /// <summary>Stop dead (the body went limp).</summary>
+        public void Reset()
+        {
+            _turn.Reset();
+            _back.Reset();
         }
     }
 }

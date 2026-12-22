@@ -310,7 +310,7 @@ MonoBehaviour:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
-  useOcclusion: 0
+  useOcclusion: 1
   environmentOcclusion: 0
   occlusionRadius: 0.1
   sampleCount: 32
@@ -782,7 +782,7 @@ MonoBehaviour:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
-  useOcclusion: 0
+  useOcclusion: 1
   environmentOcclusion: 0
   occlusionRadius: 0.1
   sampleCount: 32
@@ -1255,7 +1255,7 @@ MonoBehaviour:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
-  useOcclusion: 0
+  useOcclusion: 1
   environmentOcclusion: 0
   occlusionRadius: 0.1
   sampleCount: 32
@@ -1828,6 +1828,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Hotshot.Combat::Hotshot.Combat.Hitbox
   damageMultiplier: 1
+  part: 0
 --- !u!1 &2970718264526421447
 GameObject:
   m_ObjectHideFlags: 0
@@ -2075,6 +2076,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Hotshot.Combat::Hotshot.Combat.Hitbox
   damageMultiplier: 1
+  part: 0
 --- !u!1 &3430703773991628202
 GameObject:
   m_ObjectHideFlags: 0
@@ -3284,7 +3286,7 @@ MonoBehaviour:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
-  useOcclusion: 0
+  useOcclusion: 1
   environmentOcclusion: 0
   occlusionRadius: 0.1
   sampleCount: 32
@@ -3420,6 +3422,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Hotshot.Combat::Hotshot.Combat.Hitbox
   damageMultiplier: 1
+  part: 0
 --- !u!1 &5655199159944086811
 GameObject:
   m_ObjectHideFlags: 0
@@ -3864,6 +3867,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Hotshot.Combat::Hotshot.Combat.Hitbox
   damageMultiplier: 1
+  part: 0
 --- !u!1 &7152942385847203552
 GameObject:
   m_ObjectHideFlags: 0
@@ -4277,6 +4281,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Hotshot.Combat::Hotshot.Combat.Hitbox
   damageMultiplier: 1
+  part: 0
 --- !u!1 &8041018133489016657
 GameObject:
   m_ObjectHideFlags: 0
@@ -4436,6 +4441,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Hotshot.Combat::Hotshot.Combat.Hitbox
   damageMultiplier: 1
+  part: 0
 --- !u!1 &8367460612899933093
 GameObject:
   m_ObjectHideFlags: 0

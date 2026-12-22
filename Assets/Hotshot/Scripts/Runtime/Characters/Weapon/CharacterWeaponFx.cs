@@ -6,7 +6,7 @@ using Hotshot.Core;
 namespace Hotshot.Characters
 {
     /// <summary>
-    /// What a shot looks and sounds like: muzzle flash, gunshot, tracers and impacts.
+    /// What a shot looks and sounds like: muzzle flash, gunshot, tracers and impacts, a wave form's front.
     /// Runs on every machine.
     /// Driven by CharacterShooting's events; nothing here affects where shots go or what they hit.
     ///
@@ -22,6 +22,7 @@ namespace Hotshot.Characters
         private Transform _muzzle;
 
         private CharacterRoot _player;
+        private ConcussionWave _wave;   // made at the first wave shot, replayed for each
 
         private const int ImpactSoundsPerShot = 3;   // a shotgun's pellets land together: a few sounds, not one each
 
@@ -35,12 +36,19 @@ namespace Hotshot.Characters
         {
             _weapon.Fired += OnFired;
             _weapon.HitscanShot += OnHitscanShot;
+            _weapon.WaveShot += OnWaveShot;
         }
 
         private void OnDisable()
         {
             _weapon.Fired -= OnFired;
             _weapon.HitscanShot -= OnHitscanShot;
+            _weapon.WaveShot -= OnWaveShot;
+        }
+
+        private void OnDestroy()
+        {
+            if (_wave != null) Destroy(_wave.gameObject);
         }
 
         // ============================================================
@@ -93,6 +101,16 @@ namespace Hotshot.Characters
                                             withSound: sounds < ImpactSoundsPerShot))
                     sounds++;
             }
+        }
+
+        /// <summary>A wave shot: it sweeps out from the shooter's eye along the way it went (the cone that hit).</summary>
+        private void OnWaveShot(Vector3 way)
+        {
+            WeaponDefinition def = _weapon.Weapon;
+            if (def == null || (def.waveMaterial == null && def.waveDustMaterial == null)) return;   // WeaponDefinition warns
+            if (_wave == null) _wave = ConcussionWave.Create($"{name} Wave");
+            _wave.Play(def.waveMaterial, def.waveDustMaterial, def.waveDust, _weapon.EyePosition, way, def.coneLength, def.coneAngle,
+                       def.coneAngle * def.coneAspect, def.waveSweepTime, transform);
         }
 
         /// <summary>The hitbox a hit reports, on this machine's copy of the target (gone if it despawned).</summary>

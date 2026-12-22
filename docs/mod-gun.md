@@ -32,7 +32,7 @@ Force and mass are built: see `world-bodies.md`. The rest isn't yet.
 
 Families: **Shotgun** (power and area, short range and slow), **Rifle** (power and range, poor ammo efficiency, needs precise aim), **Minigun** (rate of fire and range, low power and ammo efficiency; crowd control, strong enemies, chaos), **Launcher** (power, destruction and chaos, high ammo cost).
 
-- **Concusser:** multi-pellet blast of force.
+- **Concusser:** multi-pellet blast of force. Built (Shotgun's base): no pellets, a wide flat cone (like Jak 3's Scatter Gun) that hurts and shoves everything in it, swept out as a red wave that flashes on what it passes through and kicks up dust, a camera punch, and in the air a kick that throws you 1.5 m up from a shot at your feet (`character-system.md`).
 - **Dragon's Breath:** short cone of fire or ice; the player cycles between them, like the Omni Lobber. Ice blows targets away and freezes them solid mid-fall.
 - **Barb Spitter:** barbed spikes that hurt and stick in anything (ground, walls, claimants). Stuck barbs give off scent, drawing claimants into a spike field.
 - **Tri-Lancer:** three-round burst with a 2x scope and laser trails. The dependable baseline.

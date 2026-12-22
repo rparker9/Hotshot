@@ -38,11 +38,9 @@ namespace Hotshot.Characters
         [SerializeField, Min(0f)] private float seatViewSmoothing = 0.03f;
 
         [Header("Recoil")]
-        [Tooltip("How fast the aim moves into a kick. Higher = punchier.")]
+        [Tooltip("How fast the aim moves into a kick. Higher = punchier. How fast it settles back is the weapon's " +
+                 "Recoil Return Speed.")]
         [SerializeField] private float recoilSnappiness = 25f;
-        [Tooltip("How fast the aim settles back after a kick. 0 = never (the kick stays). Pulling the mouse against the " +
-                 "kick counts as settling back, so it never pulls past where you've aimed.")]
-        [SerializeField] private float recoilReturnSpeed = 8f;
 
         private float _yaw;
         private float _pitch;
@@ -61,6 +59,7 @@ namespace Hotshot.Characters
         // (less whatever you've pulled back yourself).
         private Vector2 _kickPending;
         private Vector2 _kickOwed;
+        private float _recoilReturnSpeed;   // the last kick's (its weapon's Recoil Return Speed); 0 = the kick stays
 
         // ============================================================
         // READ
@@ -196,12 +195,14 @@ namespace Hotshot.Characters
         }
 
         /// <summary>
-        /// Kick the aim (weapon recoil). Negative pitch = up. The kick eases in over a few frames and settles back
-        /// (Recoil Return Speed), less whatever you pull back yourself.
+        /// Kick the aim (weapon recoil). Negative pitch = up. The kick eases in over a few frames and settles back at
+        /// returnSpeed (the weapon's Recoil Return Speed; 0 = it stays), less whatever you pull back yourself.
+        /// Everything still owed settles at the latest kick's speed (switching guns mid-settle carries it over).
         /// </summary>
-        public void AddRecoil(float pitchRecoil, float yawRecoil)
+        public void AddRecoil(float pitchRecoil, float yawRecoil, float returnSpeed)
         {
             _kickPending += new Vector2(pitchRecoil, yawRecoil);
+            _recoilReturnSpeed = Mathf.Max(0f, returnSpeed);
         }
 
         // ============================================================
@@ -238,12 +239,12 @@ namespace Hotshot.Characters
             Vector2 step = _kickPending * (1f - Mathf.Exp(-recoilSnappiness * dt));
             _kickPending -= step;
             Vector2 moved = Turn(step);
-            if (recoilReturnSpeed > 0f) _kickOwed += moved;
+            if (_recoilReturnSpeed > 0f) _kickOwed += moved;
 
             // Settling back.
-            if (recoilReturnSpeed > 0f)
+            if (_recoilReturnSpeed > 0f)
             {
-                Vector2 back = _kickOwed * (1f - Mathf.Exp(-recoilReturnSpeed * dt));
+                Vector2 back = _kickOwed * (1f - Mathf.Exp(-_recoilReturnSpeed * dt));
                 _kickOwed -= back;
                 Turn(-back);
             }

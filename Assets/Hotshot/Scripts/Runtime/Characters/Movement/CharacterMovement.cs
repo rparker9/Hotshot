@@ -65,6 +65,7 @@ namespace Hotshot.Characters
         // Sprint: Shift held while moving forward for sprintDelay seconds
         private float _sprintHoldTime;
         private Vector3 _shove;            // owner: a stagger's shove, added on the next physics step
+        private Vector3 _launch;           // owner: a gun's kick (OwnerLaunch), added on the next physics step
         private float _staggerUntil;       // owner: Time.time the stagger ends
         private bool _sprinting;
 
@@ -219,6 +220,8 @@ namespace Hotshot.Characters
                 _shove = Vector3.zero;
             }
             bool staggered = IsStaggered;
+            Vector3 launch = grounded ? Vector3.zero : _launch;   // a gun's kick only throws us in the air
+            _launch = Vector3.zero;
 
             // Our own velocity (the platform's motion isn't in it: we're moved with the platform by position).
             Vector3 self = currentVelocity;
@@ -255,6 +258,15 @@ namespace Hotshot.Characters
             else
             {
                 vertical += settings.gravity * deltaTime;
+            }
+
+            // A gun's kick, in the air: on top of everything else. Upward, it stops a fall, so each shot straight down
+            // throws us the same height.
+            if (launch != Vector3.zero)
+            {
+                horizontal += Vector3.ProjectOnPlane(launch, up);
+                float lift = Vector3.Dot(launch, up);
+                vertical = lift > 0f ? Mathf.Max(vertical, 0f) + lift : vertical + lift;
             }
 
             if (!grounded) _airVerticalSpeed = vertical;

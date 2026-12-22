@@ -155,6 +155,17 @@ namespace Hotshot.Characters
             OwnerShove(velocity, seconds);
         }
 
+        /// <summary>
+        /// OWNER: a gun's kick: thrown along this way (length 1), as fast as it takes to rise Height straight up against
+        /// gravity. Added on the next physics step if we're in the air then (on the ground it's dropped), with full
+        /// control (it isn't a stagger).
+        /// </summary>
+        public void OwnerLaunch(Vector3 way, float height)
+        {
+            if (!IsOwner || settings == null) return;
+            _launch += way.normalized * Mathf.Sqrt(2f * Mathf.Abs(settings.gravity) * height);
+        }
+
         private void OwnerShove(Vector3 velocity, float seconds)
         {
             if (!IsActive) return;   // down or seated by the time it arrived

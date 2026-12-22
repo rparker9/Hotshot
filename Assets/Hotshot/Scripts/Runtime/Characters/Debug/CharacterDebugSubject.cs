@@ -23,6 +23,7 @@ namespace Hotshot.Characters
         private readonly CharacterRagdoll _ragdoll;
         private readonly Health _health;
         private readonly CharacterLoadout _loadout;
+        private readonly CharacterWeaponPose _pose;
 
         public CharacterDebugSubject(CharacterRoot root)
         {
@@ -30,6 +31,7 @@ namespace Hotshot.Characters
             _ragdoll = root.GetComponent<CharacterRagdoll>();
             _health = root.GetComponent<Health>();
             _loadout = root.GetComponent<CharacterLoadout>();
+            _pose = root.GetComponent<CharacterWeaponPose>();
         }
 
         public string DebugKind => "Characters";
@@ -93,6 +95,7 @@ namespace Hotshot.Characters
                 WeaponDefinition weapon = _loadout.InHandWeapon;
                 sheet.Row("In hand", weapon != null ? weapon.name : "holstered");
                 if (weapon != null) sheet.Row("Ammo", $"{_loadout.Ammo(_loadout.InHand)}");
+                KickRows(sheet);
             }
 
             if (_ragdoll != null)
@@ -107,6 +110,20 @@ namespace Hotshot.Characters
                 sheet.Button("Refill ammo", _loadout.ServerRefill, hostOnly: true);
                 sheet.Button("All forms", _loadout.ServerUnlockAll, hostOnly: true);
             }
+        }
+
+        /// <summary>The held gun's kick right now (this machine's springs), and your camera's jolt (yours only).</summary>
+        private void KickRows(DebugSheet sheet)
+        {
+            if (_pose != null)
+            {
+                Vector3 turn = _pose.KickTurn;
+                sheet.Row("Kick", $"up {turn.x:0.0}°  right {turn.y:0.0}°  roll {turn.z:0.0}°  back {_pose.KickBack * 100f:0.0} cm");
+            }
+
+            ICharacterView view = _root.IsLocal ? _root.View : null;
+            if (view != null && view.ViewTransform != null)
+                sheet.Row("Jolt", $"{Quaternion.Angle(view.ViewTransform.rotation, view.AimView.rotation):0.00}° (shots ignore it)");
         }
 
         private string Doing()

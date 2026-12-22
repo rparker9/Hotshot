@@ -88,8 +88,17 @@ namespace Hotshot.Characters
         /// on everyone else when the server relays it.</summary>
         public event Action Fired;
 
+        /// <summary>
+        /// The last shot's left/right, -1..1 (as a share of Recoil Yaw and Kick Yaw), set just before Fired. The
+        /// owner's camera recoil uses the same roll; other machines roll their own (looks only, not synced).
+        /// </summary>
+        public float ShotSide { get; private set; }
+
         /// <summary>A hitscan shot's results, for tracers and impacts. Raised alongside Fired (before it).</summary>
         public event Action<ShotHit[]> HitscanShot;
+
+        /// <summary>A wave shot went out (every machine): the way it went (length 1), for its look.</summary>
+        public event Action<Vector3> WaveShot;
 
         // ---- For the HUD (owner) ----
         /// <summary>The weapon in hand, or null (holstered). Every machine.</summary>
@@ -270,7 +279,12 @@ namespace Hotshot.Characters
             Transform vehicle = SeatedVehicle();
             int count = Weapon.pelletsPerShot;
 
-            if (Weapon.kind == WeaponDefinition.FireKind.Hitscan)
+            if (Weapon.kind == WeaponDefinition.FireKind.Wave)
+            {
+                WaveShot?.Invoke(baseDir);
+                FireWaveServerRpc(origin, baseDir);
+            }
+            else if (Weapon.kind == WeaponDefinition.FireKind.Hitscan)
             {
                 var hits = new ShotHit[count];
                 for (int i = 0; i < count; i++)
@@ -292,21 +306,29 @@ namespace Hotshot.Characters
                 FireProjectileServerRpc(origin, dirs);
             }
 
+            // One roll for this shot's left/right: the camera recoil and the held gun's kick go the same way.
+            ShotSide = Random.Range(-1f, 1f);
             Fired?.Invoke();
+            OwnerKick(baseDir);
 
             if (_aim != null)
-                _aim.AddRecoil(-Weapon.recoilPitch, Random.Range(-Weapon.recoilYaw, Weapon.recoilYaw));
+                _aim.AddRecoil(-Weapon.recoilPitch, Weapon.recoilYaw * ShotSide, Weapon.recoilReturnSpeed);
         }
 
         /// <summary>
         /// The point under the crosshair. Shots go from the eye to this point, so they still land
-        /// on the crosshair if the camera is ever offset from the eye.
+        /// on the crosshair if the camera is ever offset from the eye. The camera's jolt doesn't count (AimView).
         /// </summary>
         private Vector3 GetAimPoint()
         {
-            Transform view = _camera != null && _camera.ViewTransform != null
-                ? _camera.ViewTransform
-                : eye != null ? eye.transform : transform;
+            Pose view;
+            if (_camera != null && _camera.ViewTransform != null)
+                view = _camera.AimView;
+            else
+            {
+                Transform from = eye != null ? eye.transform : transform;
+                view = new Pose(from.position, from.rotation);
+            }
             Vector3 forward = view.forward;
 
             if (ShotQuery.Cast(view.position, forward, 0f, Weapon.range, hitMask, transform, SeatedVehicle(), out RaycastHit hit) &&

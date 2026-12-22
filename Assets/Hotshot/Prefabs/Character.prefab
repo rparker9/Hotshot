@@ -528,7 +528,7 @@ MonoBehaviour:
   lookSmoothing: 50
   seatViewSmoothing: 0.03
   recoilSnappiness: 25
-  recoilReturnSpeed: 15
+  recoilReturnSpeed: 12
 --- !u!114 &3831143557451726574
 MonoBehaviour:
   m_ObjectHideFlags: 0

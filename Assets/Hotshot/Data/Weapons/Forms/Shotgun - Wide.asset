@@ -17,9 +17,10 @@ MonoBehaviour:
   fireInterval: 0.5
   pelletsPerShot: 12
   spreadDegrees: 5
-  hipSpreadMultiplier: 2.5
+  hipSpreadMultiplier: 1.5
   recoilPitch: 12
   recoilYaw: 4
+  recoilReturnSpeed: 9
   drawTime: 0.2
   damage: 15
   range: 20
@@ -49,6 +50,13 @@ MonoBehaviour:
     m_RotationOrder: 4
   impactImpulse: 5
   characterImpulse: 60
+  punchFov: 3
+  punchShake: 0.4
+  punchTime: 0.2
+  joltPitch: 2
+  joltYaw: 0.7
+  joltFrequency: 7
+  joltDamping: 0.4
   projectileSpeed: 60
   gravityScale: 1
   projectileRadius: 0.05
@@ -62,15 +70,18 @@ MonoBehaviour:
   hipPosition: {x: 0.14, y: -0.35, z: 0.11}
   hipRotation: {x: 0, y: 0, z: 0}
   adsSightPosition: {x: 0, y: -0.04, z: 0.2}
-  adsTime: 0.2
-  adsFovMultiplier: 0.6
-  swayAmount: 0.05
+  adsTime: 0.18
+  adsFovMultiplier: 0.8
+  swayAmount: 0.06
   swayMax: 5
-  swaySmoothing: 8
+  swaySmoothing: 9
   adsSteadiness: 0.25
-  kickUp: 15
-  kickSnappiness: 28
-  kickReturnSpeed: 8
+  kickPitch: 9
+  kickYaw: 1.2
+  kickRoll: 3
+  kickBack: 0.06
+  kickFrequency: 5
+  kickDamping: 0.4
   tracerPrefab: {fileID: 5009966377432985916, guid: 42adb1d07dd78c449ae89f60b74f15d5, type: 3}
   muzzleFlashPrefab: {fileID: 4989447846221461375, guid: 020396ab33cb20a47a0927a738dcbea3, type: 3}
   impactPrefab: {fileID: 100006, guid: 9e95c7b2183a4f345aaf86846f8f1918, type: 3}

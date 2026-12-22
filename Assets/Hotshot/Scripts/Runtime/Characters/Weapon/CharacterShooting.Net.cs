@@ -75,7 +75,20 @@ namespace Hotshot.Characters
             }
 
             ServerPushHitBodies(origin, hits, vehicle);
+            ServerForceCone(origin, ShotAim(origin, hits), vehicle, hurts: false);
             ShotFxClientsRpc(hits);
+        }
+
+        /// <summary>The way the shot went: the pellets' average direction (spread evens out).</summary>
+        private static Vector3 ShotAim(Vector3 origin, ShotHit[] hits)
+        {
+            Vector3 sum = Vector3.zero;
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Vector3 way = hits[i].Point - origin;
+                if (way.sqrMagnitude > 1e-4f) sum += way.normalized;
+            }
+            return sum.sqrMagnitude > 1e-6f ? sum.normalized : Vector3.zero;
         }
 
         /// <summary>
@@ -101,6 +114,19 @@ namespace Hotshot.Characters
                     ImpactPhysics.Push(hit.collider, hit.point, direction, Weapon.impactImpulse, Weapon.characterImpulse * falloff);
                 }
             }
+        }
+
+        /// <summary>A wave shot: no pellets, the cone is the shot. The way it went is the shooter's (they aim it).</summary>
+        [Rpc(SendTo.Server)]
+        private void FireWaveServerRpc(NetPosition origin, Vector3 way, RpcParams rpcParams = default)
+        {
+            if (Weapon == null || Weapon.kind != WeaponDefinition.FireKind.Wave) return;   // they switched away
+            if (!(way.sqrMagnitude > 0.5f && way.sqrMagnitude < 1.5f)) return;   // not a direction (also rejects NaN)
+            if (!ServerValidateShot(rpcParams.Receive.SenderClientId, origin, 1)) return;
+
+            way.Normalize();
+            ServerForceCone(origin, way, SeatedVehicle(), hurts: true);
+            WaveFxClientsRpc(way);
         }
 
         [Rpc(SendTo.Server)]
@@ -166,6 +192,15 @@ namespace Hotshot.Characters
         private void ShotFxClientsRpc(ShotHit[] hits)
         {
             HitscanShot?.Invoke(hits);
+            ShotSide = Random.Range(-1f, 1f);   // looks only: our own roll, not the shooter's
+            Fired?.Invoke();
+        }
+
+        [Rpc(SendTo.NotOwner)]
+        private void WaveFxClientsRpc(Vector3 way)
+        {
+            WaveShot?.Invoke(way);
+            ShotSide = Random.Range(-1f, 1f);   // looks only: our own roll, not the shooter's
             Fired?.Invoke();
         }
 
@@ -182,6 +217,7 @@ namespace Hotshot.Characters
                 ProjectileSystem.Instance.Spawn(Weapon, origin, dirs[i], hitMask, transform, vehicle,
                                                 OwnerClientId, authoritative: false, catchUp, visualStart);
 
+            ShotSide = Random.Range(-1f, 1f);   // looks only: our own roll, not the shooter's
             Fired?.Invoke();
         }
 

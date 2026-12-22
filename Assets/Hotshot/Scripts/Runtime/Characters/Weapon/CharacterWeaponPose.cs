@@ -66,10 +66,14 @@ namespace Hotshot.Characters
         [SerializeField, Min(0.1f)] private float bobFade = 8f;
 
         [Header("Kick")]
-        [Tooltip("How far the gun comes back per degree of the weapon's Kick Up")]
-        [Unit("m")] [SerializeField, Min(0f)] private float kickBackPerDegree = 0.006f;
-        [Tooltip("How much of the weapon's Kick Up tips the gun up, at the hip and when aiming")]
+        [Tooltip("How much of the weapon's Kick Pitch, Yaw and Roll turns the gun, at the hip and when aiming. " +
+                 "Lower = a steadier gun. Kick Back is always whole: a shouldered gun still comes into the shoulder.")]
         [SerializeField] private Vector2 kickTiltHipAds = new(1f, 0.4f);
+        [Tooltip("How much faster the push back springs than the turn (× the weapon's Kick Frequency). Higher = the gun " +
+                 "hits the shoulder sooner, before the muzzle rises.")]
+        [SerializeField, Range(1f, 4f)] private float kickBackSpeedup = 1.5f;
+        [Tooltip("Most the kick can turn the gun, however fast it fires (quick shots add up).")]
+        [Unit("°")] [SerializeField, Range(1f, 90f)] private float kickMaxTurn = 30f;
 
         private CharacterShooting _shooting;
         private CharacterRoot _player;
@@ -105,6 +109,10 @@ namespace Hotshot.Characters
         public float Ads => Mathf.SmoothStep(0f, 1f, _adsLinear);
         /// <summary>Out and aiming (the synced state), with the shown gun.</summary>
         public bool IsAimingShown => _out > 0f && _shown == _shooting.Weapon && _shooting.IsAiming && _shooting.IsArmed;
+        /// <summary>The kick's turn right now (degrees: x up, y right, z roll), before the hip/aiming scale. Debug panel.</summary>
+        internal Vector3 KickTurn => _kick.Turn;
+        /// <summary>The kick's push back right now (m). Debug panel.</summary>
+        internal float KickBack => _kick.Back;
 
         // ============================================================
         // LIFECYCLE
@@ -146,7 +154,7 @@ namespace Hotshot.Characters
 
         private void OnFired()
         {
-            if (_shown != null) _kick.Add(_shown);
+            if (_shown != null) _kick.Add(_shown, _shooting.ShotSide, kickBackSpeedup);
         }
 
         // ============================================================
@@ -208,6 +216,7 @@ namespace Hotshot.Characters
             if (_model != null) _model.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
             _blend = 0f;
             _hasLastAim = false;
+            _kick.Reset();
         }
 
         /// <summary>Per-frame presentation. CharacterRoot calls this, in its frame order.</summary>
@@ -240,7 +249,7 @@ namespace Hotshot.Characters
             if (model != _sightModel) MeasureSight(model);
 
             Pose eye = new(_sightline.EyePosition, _sightline.AimRotation);
-            _kick.Update(def, dt);
+            _kick.Update(def, dt, kickBackSpeedup, kickMaxTurn);
             UpdateSway(def, eye.rotation, dt);
             UpdateBob(dt);
             bool sprinting = !_player.IsSeated && _player.IsSprinting && !_shooting.IsAiming;
@@ -288,9 +297,10 @@ namespace Hotshot.Characters
             float steady = Mathf.Lerp(1f, def.adsSteadiness, ads);
             rot = Quaternion.Euler(_sway.x * steady, _sway.y * steady, 0f) * rot;
 
-            float tilt = _kick.Up * Mathf.Lerp(kickTiltHipAds.x, kickTiltHipAds.y, ads);
-            rot = Quaternion.Euler(-tilt, 0f, 0f) * rot;
-            pos.z -= _kick.Up * kickBackPerDegree;
+            // Kick: turned (up = negative pitch), then pushed back toward the eyes.
+            Vector3 turn = _kick.Turn * Mathf.Lerp(kickTiltHipAds.x, kickTiltHipAds.y, ads);
+            rot = Quaternion.Euler(-turn.x, turn.y, turn.z) * rot;
+            pos.z -= _kick.Back;
 
             return new Pose(eye.position + eye.rotation * pos, eye.rotation * rot);
         }

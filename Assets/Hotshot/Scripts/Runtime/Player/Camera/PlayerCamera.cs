@@ -70,6 +70,11 @@ namespace Hotshot.Player
 
         // ---- ICharacterView (how shared character code reaches your camera) ----
         public Transform ViewTransform => _ready && playerCamera != null ? playerCamera.transform : null;
+        // The jolt is the last turn added to the camera, so taking it back off leaves the view as aimed. While
+        // blending views it's mixed in with the blend, so this is close, not exact (and the jolt is a degree or two).
+        public Pose AimView => ViewTransform != null
+            ? new Pose(playerCamera.transform.position, playerCamera.transform.rotation * Quaternion.Inverse(_joltApplied))
+            : Pose.identity;
         void ICharacterView.LateTick() => LateTick();
 
         /// <summary>Third person, or still blending between views.</summary>
@@ -120,6 +125,7 @@ namespace Hotshot.Player
             _ready = true;
 
             EnableSpeed();
+            BindPunch();
         }
 
         private void OnDisable()
@@ -127,6 +133,7 @@ namespace Hotshot.Player
             if (!_ready) return;
             ShowHead();
             DisableSpeed();
+            UnbindPunch();
             // The camera object goes with the player; only the scene's fallback camera needs turning back on.
             if (_fallbackCamera == null) _fallbackCamera = GameObject.FindGameObjectWithTag(FallbackCameraTag);
             if (_fallbackCamera != null) _fallbackCamera.SetActive(true);
@@ -214,9 +221,11 @@ namespace Hotshot.Player
             if (!_ready) return;
             float dt = Time.deltaTime;
             UpdateSpeed(dt);
+            float punchFov = Punch(dt, out Quaternion punchShake);
 
             Transform cam = playerCamera.transform;
             float ads = AimAmount(out Vector2 sightSlide);
+            Quaternion jolt = StepJolt(dt, ads);
 
             // Where the camera should be this frame.
             Vector3 targetPos;
@@ -225,11 +234,15 @@ namespace Hotshot.Player
             {
                 ThirdPersonPose(out targetPos, out targetRot);
                 ads = 0f;
+                punchFov = 0f;   // first person only
+                jolt = Quaternion.identity;
             }
             else
             {
                 FirstPersonPose(cam, sightSlide * ads, out targetPos, out targetRot);
+                targetRot *= punchShake * jolt;
             }
+            _joltApplied = jolt;
 
             if (_blendProgress < 1f)
             {
@@ -240,7 +253,7 @@ namespace Hotshot.Player
             }
 
             cam.SetPositionAndRotation(targetPos, targetRot);
-            float fov = (_baseFov + _driveFov) * Mathf.Lerp(1f, CurrentAdsFov(), ads);
+            float fov = (_baseFov + _driveFov + punchFov) * Mathf.Lerp(1f, CurrentAdsFov(), ads);
             playerCamera.fieldOfView = Mathf.Clamp(fov, 1f, 170f);
 
             HideHead();   // TODO(head): stopgap, your shadow has no head (PlayerCamera.Head.cs)

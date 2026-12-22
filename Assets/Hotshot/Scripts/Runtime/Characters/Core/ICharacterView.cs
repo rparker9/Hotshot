@@ -11,9 +11,14 @@ namespace Hotshot.Characters
     /// </summary>
     public interface ICharacterView
     {
-        /// <summary>Where you see from this frame (the camera), or null before it's set up. Shots aim at what's under
-        /// its crosshair; the interaction prompt picks what it looks toward.</summary>
+        /// <summary>Where you see from this frame (the camera), or null before it's set up. The interaction prompt
+        /// picks what it looks toward; shots aim from AimView.</summary>
         Transform ViewTransform { get; }
+
+        /// <summary>Where shots aim from this frame: the camera without its jolt (a gun's Jolt Pitch / Jolt Yaw only
+        /// moves what you see, never where you hit). Punch and speed shake are still in it. Pose.identity before the
+        /// camera is set up (check ViewTransform).</summary>
+        Pose AimView { get; }
 
         /// <summary>Third person around a focus point, pulled in if something's in the way. Call every frame while
         /// it should be active. cut: switch instantly instead of blending. ignore / ignoreRoot: colliders that
