@@ -24,9 +24,6 @@ namespace Hotshot.Characters
         float IShooter.CatchUpFrom(float serverCatchUp) =>
             Mathf.Min(serverCatchUp + (IsServer ? 0f : HalfRttSeconds(NetworkManager.ServerClientId)), MaxCatchUp);
 
-        void IShooter.ShowHits(ShotHit[] hits) => HitsShown?.Invoke(hits);
-        void IShooter.ShowWave(Vector3 way) => WaveShown?.Invoke(way);
-
         /// <summary>OWNER: the form's kick, thrown back against the shot, as it fires. Not seated, not while down.</summary>
         private void OwnerKick(Vector3 shot)
         {

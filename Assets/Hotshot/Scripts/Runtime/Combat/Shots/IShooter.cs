@@ -28,15 +28,12 @@ namespace Hotshot.Combat
         bool IsAiming { get; }
         /// <summary>Where shots visually start on this machine: the muzzle you see.</summary>
         Vector3 MuzzlePosition { get; }
+        /// <summary>The shooter's eye as this machine sees it (where a wave's look starts).</summary>
+        Vector3 EyePosition { get; }
 
         /// <summary>SERVER: how far behind the shooter's own copy a projectile spawned now would be (s, capped).</summary>
         float ServerCatchUp();
         /// <summary>Others: how far to fast-forward a relayed projectile, given the server's catch-up (s, capped).</summary>
         float CatchUpFrom(float serverCatchUp);
-
-        /// <summary>Show hitscan results (tracers, impacts, flinches).</summary>
-        void ShowHits(ShotHit[] hits);
-        /// <summary>Show a wave going out this way (length 1), from the shooter's eye.</summary>
-        void ShowWave(Vector3 way);
     }
 }

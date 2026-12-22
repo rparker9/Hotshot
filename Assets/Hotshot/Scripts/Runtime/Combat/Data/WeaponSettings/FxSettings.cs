@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Hotshot.Combat
 {
-    /// <summary>A gun's effects (WeaponDefinition.fx; CharacterWeaponFx and ProjectileSystem, every machine,
+    /// <summary>A gun's effects (WeaponDefinition.fx; CharacterWeaponFx, the shot types and ProjectileSystem, every machine,
     /// cosmetic and local only). Played from the FX pool.</summary>
     [Serializable]
     public sealed class FxSettings

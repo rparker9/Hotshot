@@ -10,7 +10,7 @@ namespace Hotshot.Combat
     ///     fading trail, and a flash where it passes through surfaces (one volume, the Hotshot/Concussion Wave shader);
     ///   - dust kicked up where the cone meets the ground or walls, thrown along the shot as the wave gets there
     ///     (particles, the Hotshot/Dust shader).
-    /// Looks only. Each character's CharacterWeaponFx keeps one and replays it per shot.
+    /// Looks only. One per shooter (Of), replayed for each of their shots (WaveShot); it goes when the shooter does.
     /// </summary>
     public sealed class ConcussionWave : MonoBehaviour
     {
@@ -47,6 +47,19 @@ namespace Hotshot.Combat
         private WaveDust _settings;
         private Vector3 _way;
         private float _length, _time, _tail, _halfWide, _age = -1f;
+        private Transform _owner;
+
+        private static readonly Dictionary<Transform, ConcussionWave> _byShooter = new();
+
+        /// <summary>This shooter's wave, made the first time they fire one.</summary>
+        public static ConcussionWave Of(Transform shooter)
+        {
+            if (_byShooter.TryGetValue(shooter, out ConcussionWave wave) && wave != null) return wave;
+            wave = Create($"{shooter.name} Wave");
+            wave._owner = shooter;
+            _byShooter[shooter] = wave;
+            return wave;
+        }
 
         public static ConcussionWave Create(string label)
         {
@@ -103,12 +116,19 @@ namespace Hotshot.Combat
 
         private void OnDestroy()
         {
+            if (_owner is not null && _byShooter.TryGetValue(_owner, out ConcussionWave mine) && mine == this)
+                _byShooter.Remove(_owner);
             if (_dust != null) Destroy(_dust.gameObject);
             if (_grit != null) Destroy(_grit.gameObject);
         }
 
         private void Update()
         {
+            if (_owner is not null && _owner == null)   // the shooter is gone (despawned, scene unloaded)
+            {
+                Destroy(gameObject);
+                return;
+            }
             if (_age < 0f) return;
             _age += Time.deltaTime;
             Show();

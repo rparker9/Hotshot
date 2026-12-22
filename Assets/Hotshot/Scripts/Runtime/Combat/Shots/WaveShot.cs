@@ -31,7 +31,7 @@ namespace Hotshot.Combat
 
         public override ShotPayload OwnerFire(WeaponDefinition def, IShooter shooter, Vector3 origin, Vector3 way)
         {
-            shooter.ShowWave(way);
+            Show(shooter, way);
             return new ShotPayload { Origin = origin, Way = way };
         }
 
@@ -45,8 +45,15 @@ namespace Hotshot.Combat
         public override void ServerFire(WeaponDefinition def, IShooter shooter, ref ShotPayload shot) =>
             ForceCone.ServerApply(def, cone, shooter, shot.Origin, shot.Way, hurts: true);
 
-        public override void Present(WeaponDefinition def, IShooter shooter, in ShotPayload shot) =>
-            shooter.ShowWave(shot.Way);
+        public override void Present(WeaponDefinition def, IShooter shooter, in ShotPayload shot) => Show(shooter, shot.Way);
+
+        /// <summary>The wave sweeping out from the shooter's eye (as this machine sees it) along the way it went.</summary>
+        private void Show(IShooter shooter, Vector3 way)
+        {
+            if (material == null && dustMaterial == null) return;   // Validate warns
+            ConcussionWave.Of(shooter.Root).Play(material, dustMaterial, dust, shooter.EyePosition, way, cone.length, cone.angle,
+                                                 cone.angle * cone.aspect, sweepTime, shooter.Root);
+        }
 
         public override void Validate(WeaponDefinition def)
         {

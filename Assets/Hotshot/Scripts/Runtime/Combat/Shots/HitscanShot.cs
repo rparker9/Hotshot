@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using Hotshot.Core;
 
 namespace Hotshot.Combat
 {
@@ -21,7 +22,7 @@ namespace Hotshot.Combat
             for (int i = 0; i < hits.Length; i++)
                 hits[i] = Trace(def, shooter, origin, Spread(way, shooter.IsAiming));
 
-            shooter.ShowHits(hits);
+            Show(def, shooter, hits);
             return new ShotPayload { Origin = origin, Way = way, Hits = hits };
         }
 
@@ -45,7 +46,47 @@ namespace Hotshot.Combat
 
         public override void Present(WeaponDefinition def, IShooter shooter, in ShotPayload shot)
         {
-            if (shot.Hits != null) shooter.ShowHits(shot.Hits);
+            if (shot.Hits != null) Show(def, shooter, shot.Hits);
+        }
+
+        private const int ImpactSoundsPerShot = 3;   // a shotgun's pellets land together: a few sounds, not one each
+
+        /// <summary>
+        /// Tracers from the muzzle this machine sees, and impacts: a body hit shows its own impact and flinches;
+        /// anything else gets the weapon's impact.
+        /// </summary>
+        private static void Show(WeaponDefinition def, IShooter shooter, ShotHit[] hits)
+        {
+            Vector3 from = shooter.MuzzlePosition;
+            int sounds = 0;
+
+            for (int i = 0; i < hits.Length; i++)
+            {
+                if (def.fx.tracer != null)
+                    FxPool.Play(def.fx.tracer, from, Quaternion.identity).Init(from, hits[i].Point);
+
+                if (!hits[i].HitSurface)
+                    continue;
+
+                IHitReactor body = null;
+                if (hits[i].HitTarget && TryGetHitbox(hits[i], out Hitbox hitbox))
+                {
+                    body = HitReactions.Of(hitbox);
+                    body?.Flinch(hits[i].Point, (hits[i].Point - from).normalized,
+                                 HitReactions.Strength(def.damage.amount * hitbox.Multiplier));
+                }
+                if (HitReactions.PlayImpact(body, def.fx.impact, def.sound.impact, hits[i].Point, hits[i].Normal,
+                                            withSound: sounds < ImpactSoundsPerShot))
+                    sounds++;
+            }
+        }
+
+        /// <summary>The hitbox a hit reports, on this machine's copy of the target (gone if it despawned).</summary>
+        private static bool TryGetHitbox(in ShotHit hit, out Hitbox hitbox)
+        {
+            hitbox = null;
+            return hit.Target.TryGet(out Unity.Netcode.NetworkObject target) && target != null &&
+                   target.TryGetComponent(out Health health) && health.TryGetHitbox(hit.HitboxIndex, out hitbox);
         }
 
         /// <summary>One pellet's ray: what it hit, or its end at Range.</summary>

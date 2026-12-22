@@ -17,7 +17,8 @@ namespace Hotshot.Characters
     ///         -> FireServerRpc with its ShotPayload.
     /// Server: the shot type checks the message, then sender and mode here, ShotValidator origin and fire rate, and
     ///         the pool -> the shot type applies it -> ShotClientsRpc so everyone else sees it.
-    /// Every machine raises the events below; CharacterWeaponFx and CharacterWeaponPose turn them into flashes, tracers and kick.
+    /// Every machine raises Fired; CharacterWeaponFx and CharacterWeaponPose turn it into a flash, a gunshot and kick. The
+    /// shot type shows the rest (tracers, impacts, a wave, projectiles).
     ///
     /// Shooting is on foot only for now (CharacterMode.CanShoot: seated, the gun is put away). It fires from the
     /// hip or aimed down sights; from the hip the spread is wider (the shot's Hip Spread Multiplier), and while
@@ -62,7 +63,7 @@ namespace Hotshot.Characters
         private CharacterRoot _player;
         private CharacterLoadout _loadout;
         private CharacterRiding _riding;
-        private CharacterWeaponFx _fx;   // optional: without it, shots work but show no flash/tracer/impact
+        private CharacterWeaponFx _fx;   // optional: without it, shots work but show no flash or gunshot, and start at the eye
         private CharacterAim _aim;          // owner: recoil kicks it
         private ICharacterView _camera;  // a person's: shots aim at what's under its crosshair (null for an NPC)
 
@@ -92,12 +93,6 @@ namespace Hotshot.Characters
         /// owner's camera recoil uses the same roll; other machines roll their own (looks only, not synced).
         /// </summary>
         public float ShotSide { get; private set; }
-
-        /// <summary>A hitscan shot's results, for tracers and impacts. Raised alongside Fired (before it).</summary>
-        public event Action<ShotHit[]> HitsShown;
-
-        /// <summary>A wave shot went out (every machine): the way it went (length 1), for its look.</summary>
-        public event Action<Vector3> WaveShown;
 
         // ---- For the HUD (owner) ----
         /// <summary>The weapon in hand, or null (holstered). Every machine.</summary>
@@ -150,7 +145,7 @@ namespace Hotshot.Characters
             _riding = GetComponent<CharacterRiding>();
             _fx = GetComponent<CharacterWeaponFx>();
             if (_fx == null)
-                Debug.LogWarning($"{name}: no CharacterWeaponFx; shots will have no flash, tracers or impacts.", this);
+                Debug.LogWarning($"{name}: no CharacterWeaponFx; shots will have no muzzle flash or gunshot, and tracers and projectiles start at the eye.", this);
             _aim = GetComponent<CharacterAim>();
             _camera = GetComponent<ICharacterView>();
             if (eye == null)

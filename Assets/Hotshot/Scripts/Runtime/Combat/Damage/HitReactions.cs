@@ -5,7 +5,7 @@ using Hotshot.Core;
 namespace Hotshot.Combat
 {
     /// <summary>
-    /// EVERY MACHINE, cosmetic: what a hit looks like, shared by every weapon path (hitscan in CharacterWeaponFx,
+    /// EVERY MACHINE, cosmetic: what a hit looks like, shared by every weapon path (hitscan in HitscanShot,
     /// projectiles in ProjectileSystem). A body (IHitReactor) shows its own impact and flinches; anything else gets
     /// the weapon's world impact.
     /// </summary>
