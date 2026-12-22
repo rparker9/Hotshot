@@ -108,4 +108,4 @@ MonoBehaviour:
   muzzleFlashPrefab: {fileID: 4989447846221461375, guid: 020396ab33cb20a47a0927a738dcbea3, type: 3}
   impactPrefab: {fileID: 100006, guid: a49596ebf788acd4ab1281bffea444b1, type: 3}
   fireSound: {fileID: 11400000, guid: a9efd67e1f8998a4e96a7744a2687ab8, type: 2}
-  impactSound: {fileID: 0}
+  impactSound: {fileID: 11400000, guid: 556a2b977f57ac9478344e77ddcea235, type: 2}
