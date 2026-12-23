@@ -76,7 +76,7 @@ The stun is only the loss of control. Floating, sparks and twitching belong to w
   - The living catch fire halfway, and going off costs them `Critical Share` (40%) of their full health. A prop is gone: hidden at once on every machine, despawned half a second later, so the message about the blast arrives first. One placed in the scene is switched off instead of destroyed, or people joining later would still see it.
   - The vehicle uses the heat itself (`IWorldBody.ServerTakeOvercharge`): a burst of boost that costs no nitro, for `Overcharge Damage` (40).
   - The explosion is Combat's `CriticalBlast` (it listens to `Elements.ServerWentCritical`, as World can't see `BlastEffect`): it superheats what's near (`Chain Heat`), then throws and hurts it. Heavier bodies blow bigger (`Blast Growth`).
-  - Looks (`Elements.CriticalLooks.cs`): a glowing, shaking shell (`Hotshot/Superheat`), a light and a rising roar, then `FX_Critical` (the launcher's explosion, scaled to the blast).
+  - Looks (`Elements.CriticalLooks.cs`): a glowing, shaking shell (`Hotshot/Superheat`), a light and a rising roar, then `FX_Critical` (a cartoon fireball, scaled to the blast).
 - **Havoc** (`Elements.Havoc.cs`; from a `HavocCore`, below, or the `havoc` command): `ServerHavoc` makes a body's gravity go wild. Snatched off the ground, it falls at `Havoc Pull` (35 m/s²) up to `Havoc Speed` (12 m/s), another way every 0.25 to 0.55 s, stunned throughout.
   - The way is random, but about a third of the time it's at another body within `Havoc Reach`, and a third at a wall. High up under open sky it never falls further up.
   - Crashes do the damage. Characters and vehicles have their own (`IWorldBody.HurtsItselfCrashing`); a claimant takes `Crash Damage` (15) per m/s it loses at once above `Crash Start` (4). Only havoc does this: a claimant falling any other way still takes none.
@@ -90,7 +90,7 @@ Still to do: sound; other things lighting fires (boost exhaust, explosions, lase
 
 ## Blasts
 
-`BlastEffect` (`Combat/Impacts`), in a shot's On Impact list (the Launcher's). Each body is pushed once and each `Health` hurt once, by whichever part is closest to the centre.
+`BlastEffect` (`Combat/Impacts`), in a shot's On Impact list (no form has one now; `CriticalBlast` uses it for things going critical). Each body is pushed once and each `Health` hurt once, by whichever part is closest to the centre.
 
 `Launch Speed` and `Lift` are written for a 70 kg person. Everything else gets the same push for its own mass (`BlastEffect.Impulse`), up to `Max Speed` (20 m/s). So at the centre of a 10 m/s blast the truck gets about 0.5 m/s, the biggest claimant about 1 m/s, and a crate hits the cap.
 

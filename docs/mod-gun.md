@@ -61,7 +61,6 @@ Every gun has a different use. Every Minigun form fires slowly at first and spin
   - Caught in it yourself, you're limp, as in a knockdown, and thrown about until it's over, then get up. The crashes from your own core hurt but don't kill you outright.
   - Friends and loose props are thrown too. The vehicle lurches and skids, but isn't flung around like a crate.
 - **Dark's other two:** the Zero-G Shell will become a slow, drifting orb that swallows what it passes and carries it along, floating (not built: it's still lobbed). Only the Gravity Well stays lobbed. The gun itself: claws around a straining dark core, shared by all three (needs a model).
-- **Launcher:** a lobbed shell that explodes. Built, but Havoc has replaced it: no family has it any more (its form is still in `Data/Weapons/Forms`).
 - **Vineshot** (not built): a hookshot like Zelda's. It pulls you to things that are fixed or heavier than you, and lighter, loose things to you. The vine is stretchy, like a rubber band. It can also tie two things together like a physics rope, and it takes health from the target and gives it to the user.
 
 ## Special form (later, speculative)
