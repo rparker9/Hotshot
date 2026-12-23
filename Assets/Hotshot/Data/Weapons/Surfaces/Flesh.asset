@@ -12,5 +12,5 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 74828279c581433cbfd6f8532fc624bb, type: 3}
   m_Name: Flesh
   m_EditorClassIdentifier: Hotshot.Combat::Hotshot.Combat.SurfaceFx
-  impactPrefab: {fileID: 100002, guid: 3b1513bcb86426b4795879be6a128ed7, type: 3}
+  impactPrefab: {fileID: 3461329277442297966, guid: 347700cda96560943b54d769c2f3be4b, type: 3}
   impactSound: {fileID: 11400000, guid: 2e087f2952cf4bfa82db1af8c5956e8e, type: 2}

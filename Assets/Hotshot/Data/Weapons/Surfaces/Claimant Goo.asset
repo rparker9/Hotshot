@@ -12,5 +12,5 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 74828279c581433cbfd6f8532fc624bb, type: 3}
   m_Name: Claimant Goo
   m_EditorClassIdentifier: Hotshot.Combat::Hotshot.Combat.SurfaceFx
-  impactPrefab: {fileID: 100002, guid: 3b1513bcb86426b4795879be6a128ed7, type: 3}
+  impactPrefab: {fileID: 6869967600909175534, guid: e19d47f1d0147f64e84fe449587fd22b, type: 3}
   impactSound: {fileID: 11400000, guid: ba533408822b4fb48a0ba57e19937334, type: 2}

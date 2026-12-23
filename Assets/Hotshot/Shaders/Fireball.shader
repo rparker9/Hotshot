@@ -1,7 +1,7 @@
 // A chunky cartoon blob (particles: an explosion's fire, chunks and smoke), no texture. Each particle is a puffy ball of
 // billows with hard colour bands, hot in the middle to rim at the edge; as it ages it cools and holes eat through it, so
 // it breaks up instead of fading. It covers what's behind it, so overlapping blobs read as one lumpy cloud.
-// Lit 0 = it glows (fire), 1 = it takes the sun and sky (smoke).
+// Lit 0 = it glows (fire), 1 = it takes the sun and sky (smoke). Shine adds a wet highlight (goo).
 // The particle system must send the custom streams UV (xy), StableRandom.x (z), AgePercent (w), all in TEXCOORD0, like
 // Hotshot/Dust. Fades where it meets the ground (needs Depth Texture). HDR colours here are linear.
 Shader "Hotshot/Fireball"
@@ -21,6 +21,7 @@ Shader "Hotshot/Fireball"
         _Roll ("Roll (how much the billows churn over its life)", Range(0, 3)) = 0.7
         _BreakFrom ("Breaks Up From (share of its life)", Range(0, 0.95)) = 0.35
         _Lit ("Lit (0 = glows, 1 = sun and sky)", Range(0, 1)) = 0
+        _Shine ("Shine (wet highlight, 0 = none)", Range(0, 1)) = 0
         _GroundFade ("Ground Fade (m)", Range(0.01, 2)) = 0.25
     }
 
@@ -57,6 +58,7 @@ Shader "Hotshot/Fireball"
                 float _Roll;
                 float _BreakFrom;
                 float _Lit;
+                float _Shine;
                 float _GroundFade;
             CBUFFER_END
 
@@ -135,6 +137,14 @@ Shader "Hotshot/Fireball"
                     Light sun = GetMainLight();
                     float lit = smoothstep(0.35, 0.65, dot(normalWS, sun.direction) * 0.5 + 0.5);   // two tones
                     color *= lerp(half3(1, 1, 1), SampleSH(normalWS) + sun.color * lit * 0.6, _Lit);
+                }
+
+                // A hard cartoon glint, up and to the left, bent by the billows so it isn't the same on every blob.
+                if (_Shine > 0.0)
+                {
+                    float2 glint = from - float2(-0.22, 0.28) + (big - 0.6) * 0.35;
+                    color += (1.0 - smoothstep(0.18, 0.24, length(glint * float2(1.0, 1.5)))) * _Shine
+                           * lerp(half3(1, 1, 1), SampleSH(float3(0, 1, 0)) + GetMainLight().color * 0.5, _Lit);
                 }
 
                 float2 uv = GetNormalizedScreenSpaceUV(input.positionCS);

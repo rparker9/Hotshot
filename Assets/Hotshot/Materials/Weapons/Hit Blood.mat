@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Hit Blood
+  m_Shader: {fileID: 4800000, guid: e2b41b5a83561fe4e8e98675370125b3, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs: []
+    m_Ints: []
+    m_Floats:
+    - _BandSoftness: 0.05
+    - _BillowSize: 1.1
+    - _Billows: 0.4
+    - _BreakFrom: 0.6
+    - _Cooling: 0.15
+    - _GroundFade: 0.03
+    - _HotAt: 0.75
+    - _Lit: 1
+    - _MidAt: 0.36
+    - _Roll: 0.2
+    - _Shine: 0.45
+    m_Colors:
+    - _Cooled: {r: 0.14, g: 0.003, b: 0.004, a: 1}
+    - _Hot: {r: 0.8, g: 0.035, b: 0.025, a: 1}
+    - _Mid: {r: 0.5, g: 0.012, b: 0.012, a: 1}
+    - _Rim: {r: 0.2, g: 0.004, b: 0.006, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1
