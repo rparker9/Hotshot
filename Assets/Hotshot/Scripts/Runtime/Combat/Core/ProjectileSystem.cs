@@ -156,7 +156,7 @@ namespace Hotshot.Combat
                 body?.Flinch(hit.point, p.Velocity.normalized, HitReactions.Strength(p.Def.damage.amount * hitbox.Multiplier));
             }
             HitReactions.PlayImpact(body, p.Def.fx.impact, p.Def.sound.impact, hit.point, hit.normal, withSound: true,
-                                    worldOnBodies: p.Def.fx.impactOnBodies);
+                                    worldOnBodies: p.Def.fx.impactOnBodies, on: hit.collider);
         }
 
         /// <summary>SERVER: the weapon's Damage to what it hit directly, with its hitbox's multiplier.</summary>

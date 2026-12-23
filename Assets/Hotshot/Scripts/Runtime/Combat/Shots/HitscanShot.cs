@@ -75,10 +75,28 @@ namespace Hotshot.Combat
                     body?.Flinch(hits[i].Point, (hits[i].Point - from).normalized,
                                  HitReactions.Strength(def.damage.amount * hitbox.Multiplier));
                 }
-                if (HitReactions.PlayImpact(body, def.fx.impact, def.sound.impact, hits[i].Point, hits[i].Normal,
-                                            withSound: sounds < ImpactSoundsPerShot, worldOnBodies: def.fx.impactOnBodies))
+                Vector3 point = hits[i].Point, normal = hits[i].Normal;
+                Collider on = body == null ? FindMoving(shooter, ref point, ref normal) : null;
+                if (HitReactions.PlayImpact(body, def.fx.impact, def.sound.impact, point, normal,
+                                            withSound: sounds < ImpactSoundsPerShot, worldOnBodies: def.fx.impactOnBodies, on: on))
                     sounds++;
             }
+        }
+
+        /// <summary>
+        /// The moving thing (a crate, the truck) at a reported hit, so its impact can move with it; null for the ground or a
+        /// wall. The message doesn't say what was hit, so each machine looks for itself, and puts the hit on its own copy's
+        /// surface, which may be a little way off. Further off than this reaches (something fast, on a slow connection):
+        /// not found, and the impact stays where it was reported.
+        /// </summary>
+        private static Collider FindMoving(IShooter shooter, ref Vector3 point, ref Vector3 normal)
+        {
+            const float Reach = 0.3f;   // m, either side of the surface
+            if (!ShotQuery.Cast(point + normal * Reach, -normal, 0f, Reach * 2f, shooter.HitMask, shooter.Root, shooter.Vehicle,
+                                out RaycastHit hit) || hit.collider.attachedRigidbody == null) return null;
+            point = hit.point;
+            normal = hit.normal;
+            return hit.collider;
         }
 
         /// <summary>The hitbox a hit reports, on this machine's copy of the target (gone if it despawned).</summary>

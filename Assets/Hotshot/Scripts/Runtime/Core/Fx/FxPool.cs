@@ -9,13 +9,14 @@ namespace Hotshot.Core
     /// destroying one every time. Local and cosmetic: nothing here is networked.
     ///
     ///   FxPool.Play(prefab, position, rotation[, parent][, life])   takes an idle copy, or makes one
+    ///   FxPool.Follow(instance, target)                             moves with something, without being its child
     ///   FxPool.Release(instance)                                    back to the pool now (a projectile that landed)
     ///   FxPool.ReleaseAfter(instance, seconds)                      back after a while (a tracer)
     ///
     /// An effect goes back to the pool by itself when:
     ///   - its particle systems have all finished (each system's Stop Action is set to None: the pool decides), unless
     ///     it was played to wait for its release (a projectile's visual, whose smoke may stop before it lands);
-    ///   - its parent switched off (a gun holstered mid-flash) or it was released;
+    ///   - its parent, or what it follows, switched off (a gun holstered mid-flash) or it was released;
     ///   - its life ran out. No life given: 10 s, with a warning (a looping effect, or a non-particle one nobody released).
     /// Its parent destroyed mid-effect (a gun model swapped) takes the copy with it; the pool just makes another.
     /// At most MaxPerPrefab copies of one prefab play at once: past that the oldest is cut short and reused.
@@ -47,6 +48,10 @@ namespace Hotshot.Core
             public bool LifeGiven;             // a life was asked for: running out is expected, no warning
             public bool WaitsForRelease;       // finished particles don't end it: only a release or its life
             public bool Out;
+            public bool Follows;               // moves with Target, held at this place on it
+            public Transform Target;
+            public Vector3 TargetPosition;
+            public Quaternion TargetRotation;
         }
 
         private static readonly Dictionary<GameObject, Pool> s_pools = new();
@@ -104,6 +109,21 @@ namespace Hotshot.Core
             if (prefab == null) return null;
             GameObject go = Play(prefab.gameObject, position, rotation, parent, life);
             return go.GetComponent<T>();
+        }
+
+        /// <summary>
+        /// Keep a playing effect where it is on something that moves (a bullet hole on the truck), until it's back in the
+        /// pool. Not a child of it: its scale doesn't stretch the effect, and destroying it doesn't destroy the copy (it
+        /// goes back to the pool).
+        /// </summary>
+        public static void Follow(GameObject instance, Transform target)
+        {
+            if (instance == null || target == null) return;
+            if (!s_entries.TryGetValue(instance, out Entry entry) || !entry.Out) return;
+            entry.Follows = true;
+            entry.Target = target;
+            entry.TargetPosition = target.InverseTransformPoint(instance.transform.position);
+            entry.TargetRotation = Quaternion.Inverse(target.rotation) * instance.transform.rotation;
         }
 
         /// <summary>Back to the pool now. Not from the pool: destroyed.</summary>
@@ -216,6 +236,8 @@ namespace Hotshot.Core
         {
             if (playingIndex >= 0) s_playing.RemoveAt(playingIndex);
             entry.Out = false;
+            entry.Follows = false;
+            entry.Target = null;
             entry.Pool.Playing--;
             if (entry.Go == null) { Lose(entry); return; }
 
@@ -266,6 +288,23 @@ namespace Hotshot.Core
             }
         }
 
+        /// <summary>Late every frame (FxPoolRunner), once everything has moved: effects that follow something catch up with it.</summary>
+        internal static void MoveFollowers()
+        {
+            for (int i = s_playing.Count - 1; i >= 0; i--)
+            {
+                Entry entry = s_playing[i];
+                if (!entry.Follows || entry.Go == null) continue;   // Tick forgets the destroyed ones
+                if (entry.Target == null || !entry.Target.gameObject.activeInHierarchy)
+                {
+                    Return(entry, i);
+                    continue;
+                }
+                entry.Go.transform.SetPositionAndRotation(entry.Target.TransformPoint(entry.TargetPosition),
+                                                          entry.Target.rotation * entry.TargetRotation);
+            }
+        }
+
         private static bool AnyAlive(ParticleSystem[] roots)
         {
             foreach (ParticleSystem system in roots)
@@ -311,8 +350,10 @@ namespace Hotshot.Core
 
     /// <summary>Drives FxPool every frame. On the pool's own object; made by FxPool.</summary>
     [AddComponentMenu("")]
+    [DefaultExecutionOrder(200)]   // LateUpdate: after whatever an effect follows has moved
     internal sealed class FxPoolRunner : MonoBehaviour
     {
         private void Update() => FxPool.Tick();
+        private void LateUpdate() => FxPool.MoveFollowers();
     }
 }

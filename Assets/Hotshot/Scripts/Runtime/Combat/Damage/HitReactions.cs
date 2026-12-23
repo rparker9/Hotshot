@@ -28,10 +28,12 @@ namespace Hotshot.Combat
         /// <summary>
         /// The impact at a hit: the body's own if it has one, else the world one; with worldOnBodies, the world one as
         /// well (the body's sound only, so they don't stack). Returns true if it played a sound (callers cap how many
-        /// one shot plays).
+        /// one shot plays). On: what it hit, if known; a world impact on something that moves (a crate, the truck) moves
+        /// with it, bullet hole and all.
         /// </summary>
         public static bool PlayImpact(IHitReactor body, GameObject worldPrefab, SoundDef worldSound, Vector3 point,
-                                      Vector3 normal, bool withSound, bool worldOnBodies = false)
+                                      Vector3 normal, bool withSound, bool worldOnBodies = false,
+                                      Collider on = null)
         {
             SurfaceFx fx = body?.HitFx;
             GameObject prefab = fx != null ? fx.impactPrefab : worldPrefab;
@@ -39,7 +41,10 @@ namespace Hotshot.Combat
 
             Quaternion facing = Quaternion.LookRotation(normal);
             if (prefab != null)
-                FxPool.Play(prefab, point, facing, life: ImpactLife);
+            {
+                GameObject shown = FxPool.Play(prefab, point, facing, life: ImpactLife);
+                if (fx == null && on != null && on.attachedRigidbody != null) FxPool.Follow(shown, on.transform);
+            }
             if (fx != null && worldOnBodies && worldPrefab != null && worldPrefab != prefab)
                 FxPool.Play(worldPrefab, point, facing, life: ImpactLife);
             if (!withSound || sound == null) return false;

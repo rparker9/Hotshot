@@ -103,15 +103,16 @@ Shader "Hotshot/Zero-G Field"
                 float s = out_ + max(up, 0.0) * (_Speed / _ClimbSpeed);
                 float blur = max(fwidth(s), 1e-3);   // keeps far-off rings from shimmering
 
-                // Rings moving outward then up, only those sent out so far, fading in near the middle and out toward the top
+                // Rings moving outward then up, everywhere the burst has passed (so they start with it), fading in near the
+                // middle and out toward the top
+                float burstAt = _Age * _BurstSpeed;
                 float phase = (s - _Age * _Speed) / _Spacing;
                 float nearest = abs(frac(phase + 0.5) - 0.5) * _Spacing;
                 float rings = exp(-nearest / max(_Width, blur)) * _Rings;
-                rings *= step(s, _Age * _Speed) * smoothstep(0.0, 1.0, s) * lerp(1.0, 0.6, out_ / _Radius);
+                rings *= step(s, max(burstAt, _Age * _Speed)) * smoothstep(0.0, 1.0, s) * lerp(1.0, 0.6, out_ / _Radius);
                 rings *= 1.0 - smoothstep(0.6, 1.0, up / _Height);
 
                 // The burst: one bright ring racing out over the ground as it opens
-                float burstAt = _Age * _BurstSpeed;
                 float burst = exp(-abs(s - burstAt) / max(_BurstWidth, blur)) * _Burst * saturate(1.0 - burstAt / (_Radius * 1.2));
 
                 // Where it ends, on the ground

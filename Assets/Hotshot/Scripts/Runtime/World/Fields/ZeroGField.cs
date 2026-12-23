@@ -28,7 +28,6 @@ namespace Hotshot.World
     {
         private const float Below = 2f;          // m the column goes under its origin, for slopes and dips
         private const float TumbleDelay = 0.7f;  // s inside before it gets its spin: off the ground by then
-        private const float FadeInTime = 0.25f;  // s
 
         [Header("Column")]
         [Tooltip("How far it reaches from its middle (m). Higher = catches more.")]
@@ -75,13 +74,14 @@ namespace Hotshot.World
         private float _left;
 
         // Looks
-        private const float RingReach = 1.06f;   // the sphere drawn, next to Radius: its flat faces stay outside the true sphere
         private static readonly int FadeId = Shader.PropertyToID("_Fade");
         private static readonly int RadiusId = Shader.PropertyToID("_Radius");
+        private static readonly int HeightId = Shader.PropertyToID("_Height");
+        private static readonly int BelowId = Shader.PropertyToID("_Below");
         private static readonly int AgeId = Shader.PropertyToID("_Age");
         private Material _rings;
         private ParticleSystem _motes;
-        private float _fade, _age, _moteDue;
+        private float _fade = 1f, _age, _moteDue;   // full from the start: the burst is its brightest moment
 
         private ZeroGDebugSubject _debug;
 
@@ -174,7 +174,7 @@ namespace Hotshot.World
         private void Update()
         {
             _age += Time.deltaTime;
-            _fade = Mathf.MoveTowards(_fade, _ending.Value ? 0f : 1f, Time.deltaTime / (_ending.Value ? fadeOutTime : FadeInTime));
+            if (_ending.Value) _fade = Mathf.MoveTowards(_fade, 0f, Time.deltaTime / fadeOutTime);
             if (_rings != null)
             {
                 _rings.SetFloat(AgeId, _age);
@@ -212,16 +212,21 @@ namespace Hotshot.World
                                "shader and assign it on the prefab.", this);
                 return;
             }
-            GameObject ball = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            ball.name = "Rings";
-            DestroyImmediate(ball.GetComponent<Collider>());   // looks only: nothing may hit it, not even this step
-            ball.transform.SetParent(transform, false);
-            ball.transform.localScale = Vector3.one * (radius * 2f * RingReach);
+            // A box around the column, from Below under the ground to Height over it: the shader works out where the ground
+            // is from the box, so its shape, _Height and _Below must agree.
+            GameObject box = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            box.name = "Rings";
+            DestroyImmediate(box.GetComponent<Collider>());   // looks only: nothing may hit it, not even this step
+            box.transform.SetParent(transform, false);
+            box.transform.localPosition = Vector3.up * ((height - Below) * 0.5f);
+            box.transform.localScale = new Vector3(radius * 2f, height + Below, radius * 2f);
 
             _rings = new Material(material);   // its own copy: each field fades by itself
             _rings.SetFloat(RadiusId, radius);
-            _rings.SetFloat(FadeId, 0f);
-            var shown = ball.GetComponent<MeshRenderer>();
+            _rings.SetFloat(HeightId, height);
+            _rings.SetFloat(BelowId, Below);
+            _rings.SetFloat(FadeId, _fade);
+            var shown = box.GetComponent<MeshRenderer>();
             shown.sharedMaterial = _rings;
             shown.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             shown.receiveShadows = false;
