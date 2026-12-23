@@ -1,10 +1,10 @@
 ﻿<Solution>
+  <Project Path="Hotshot.World.csproj" />
   <Project Path="Hotshot.Characters.csproj" />
   <Project Path="Hotshot.Core.csproj" />
   <Project Path="Hotshot.Level.csproj" />
   <Project Path="Hotshot.Claimants.csproj" />
   <Project Path="Hotshot.Npc.csproj" />
-  <Project Path="Hotshot.World.csproj" />
   <Project Path="Hotshot.Vehicles.csproj" />
   <Project Path="Hotshot.App.csproj" />
   <Project Path="Hotshot.Player.csproj" />
