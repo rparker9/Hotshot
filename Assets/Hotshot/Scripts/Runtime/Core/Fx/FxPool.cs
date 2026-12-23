@@ -27,7 +27,7 @@ namespace Hotshot.Core
         /// <summary>How long an effect may play when no life was given (s) before it's taken back, with a warning.</summary>
         public const float DefaultLife = 10f;
         /// <summary>Most copies of one prefab playing at once.</summary>
-        public const int MaxPerPrefab = 64;
+        public const int MaxPerPrefab = 160;   // four players' homing bolts at once
 
         private sealed class Pool
         {

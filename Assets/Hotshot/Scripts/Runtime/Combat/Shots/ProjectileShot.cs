@@ -24,6 +24,10 @@ namespace Hotshot.Combat
         [Tooltip("What it looks like in flight (pooled). Empty = invisible.")]
         public GameObject visual;
 
+        [Tooltip("Homes on whatever is nearest the crosshair as it's fired, orbiting in; with nothing there it spirals off (the Hornet Drill). " +
+                 "Turn Rate 0 = off: it flies straight. Needs Gravity Scale 0.")]
+        public HomingSettings homing = new();
+
         [Header("Hit")]
         [Tooltip("It does the weapon's Damage to what it hits directly (with hitbox multipliers), and the body hit flinches. " +
                  "Off for shells whose Blast (On Impact) does the damage; on with a Blast as well, both hurt.")]
@@ -33,13 +37,21 @@ namespace Hotshot.Combat
         {
             var dirs = new Vector3[pellets];
             Vector3 visualStart = shooter.MuzzlePosition;
+            Hitbox target = homing.PickTarget(shooter, origin, way);
             for (int i = 0; i < dirs.Length; i++)
             {
                 dirs[i] = Spread(way, shooter.IsAiming);
                 ProjectileSystem.Instance.Spawn(def, this, origin, dirs[i], shooter.HitMask, shooter.Root, shooter.Vehicle,
-                                                shooter.OwnerClientId, authoritative: false, catchUp: 0f, visualStart);
+                                                shooter.OwnerClientId, authoritative: false, catchUp: 0f, visualStart, target);
             }
-            return new ShotPayload { Origin = origin, Way = way, Directions = dirs };
+            var shot = new ShotPayload { Origin = origin, Way = way, Directions = dirs };
+            if (target != null)
+            {
+                shot.HasTarget = true;
+                shot.Target = target.Owner.NetworkObject;
+                shot.TargetPart = (byte)target.Index;
+            }
+            return shot;
         }
 
         public override bool ServerCheck(WeaponDefinition def, ref ShotPayload shot)
@@ -54,9 +66,10 @@ namespace Hotshot.Combat
         {
             // The shooter's copy started half a round trip ago: skip ahead to match it.
             float catchUp = shooter.ServerCatchUp();
+            Hitbox target = homing.FindTarget(shot, shooter);
             for (int i = 0; i < shot.Directions.Length; i++)
                 ProjectileSystem.Instance.Spawn(def, this, shot.Origin, shot.Directions[i], shooter.HitMask, shooter.Root,
-                                                shooter.Vehicle, shooter.OwnerClientId, authoritative: true, catchUp, shot.Origin);
+                                                shooter.Vehicle, shooter.OwnerClientId, authoritative: true, catchUp, shot.Origin, target);
             shot.CatchUp = catchUp;
         }
 
@@ -65,9 +78,10 @@ namespace Hotshot.Combat
             if (shot.Directions == null) return;
             float catchUp = shooter.CatchUpFrom(shot.CatchUp);
             Vector3 visualStart = shooter.MuzzlePosition;
+            Hitbox target = homing.FindTarget(shot, shooter);
             for (int i = 0; i < shot.Directions.Length; i++)
                 ProjectileSystem.Instance.Spawn(def, this, shot.Origin, shot.Directions[i], shooter.HitMask, shooter.Root,
-                                                shooter.Vehicle, shooter.OwnerClientId, authoritative: false, catchUp, visualStart);
+                                                shooter.Vehicle, shooter.OwnerClientId, authoritative: false, catchUp, visualStart, target);
         }
 
         public override void Validate(WeaponDefinition def)
@@ -75,6 +89,9 @@ namespace Hotshot.Combat
             base.Validate(def);
             if (visual == null)
                 Debug.LogWarning($"[WeaponDefinition] {def.name}: fires projectiles but has no Visual, so they're invisible.", def);
+            if (homing.On && gravityScale != 0f)
+                Debug.LogWarning($"[WeaponDefinition] {def.name}: its shot homes, so its Gravity Scale ({gravityScale}) bends the " +
+                                 "orbits and spirals out of shape. Set it to 0.", def);
         }
     }
 }

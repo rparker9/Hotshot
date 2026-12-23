@@ -22,6 +22,10 @@ namespace Hotshot.Combat
         public Vector3[] Directions;
         /// <summary>Hitscan: what each pellet hit. Null for other shot types.</summary>
         public ShotHit[] Hits;
+        /// <summary>Homing projectiles: the shooter picked a target (Target, and which of its hitboxes: TargetPart).</summary>
+        public bool HasTarget;
+        public NetworkObjectReference Target;
+        public byte TargetPart;
         /// <summary>Server → others: how far (s) the server fast-forwarded its projectiles to meet the shooter's.</summary>
         public float CatchUp;
 
@@ -47,6 +51,13 @@ namespace Hotshot.Combat
                 Hits = hits > 0 ? new ShotHit[hits] : null;
             }
             for (int i = 0; i < hits; i++) Hits[i].NetworkSerialize(s);
+
+            s.SerializeValue(ref HasTarget);
+            if (HasTarget)
+            {
+                s.SerializeValue(ref Target);
+                s.SerializeValue(ref TargetPart);
+            }
 
             s.SerializeValue(ref CatchUp);
         }

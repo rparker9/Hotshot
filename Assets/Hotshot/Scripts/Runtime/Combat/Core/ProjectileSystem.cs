@@ -12,7 +12,8 @@ namespace Hotshot.Combat
     ///  - Authoritative (server only): invisible, deals damage.
     ///  - Cosmetic (every client, host included): visible, only plays impact FX.
     /// Both start from the same origin and direction, so they fly the same arc. They can disagree
-    /// slightly against moving targets, which only affects FX, never damage.
+    /// slightly against moving targets, which only affects FX, never damage. A homing shot's copies each fly to
+    /// their own machine's copy of its target (HomingFlight).
     /// </summary>
     public sealed class ProjectileSystem : MonoBehaviour
     {
@@ -46,6 +47,7 @@ namespace Hotshot.Combat
             public Transform IgnoreVehicle;
             public ulong AttackerClientId;
             public bool Authoritative;
+            public HomingFlight Homing;   // steers it; null = flies straight
             public Transform Visual;
             public Vector3 VisualOffset;
         }
@@ -54,7 +56,7 @@ namespace Hotshot.Combat
 
         public void Spawn(WeaponDefinition def, ProjectileShot shot, Vector3 origin, Vector3 direction, int mask,
                           Transform ignoreShooter, Transform ignoreVehicle, ulong attackerClientId, bool authoritative,
-                          float catchUp, Vector3 visualStart)
+                          float catchUp, Vector3 visualStart, Hitbox target = null)
         {
             var p = new Projectile
             {
@@ -70,13 +72,20 @@ namespace Hotshot.Combat
                 VisualOffset = visualStart - origin,
             };
 
+            float life = shot.lifetime;
+            if (shot.homing.On)
+            {
+                p.Homing = new HomingFlight(shot.homing, origin, direction.normalized, shot.speed, shot.lifetime, target);
+                life = p.Homing.Life;
+            }
+
             if (!authoritative && shot.visual != null)
                 p.Visual = FxPool.Play(shot.visual, visualStart, Quaternion.LookRotation(p.Velocity),
-                                       life: shot.lifetime + 1f, waitsForRelease: true).transform;   // released when it lands; the life is a backstop
+                                       life: life + 1f, waitsForRelease: true).transform;   // released when it lands; the life is a backstop
             if (p.Visual != null) ShowBolt(p.Visual, true);   // hidden if this copy last ended with its trail fading
 
             // Fast-forward to make up for network delay, so this copy lines up with the shooter's.
-            if (catchUp > 0f && Step(p, catchUp))
+            if (catchUp > 0f && Advance(p, catchUp))
             {
                 Kill(p);
                 return;
@@ -92,7 +101,7 @@ namespace Hotshot.Combat
             for (int i = _active.Count - 1; i >= 0; i--)
             {
                 Projectile p = _active[i];
-                if (Step(p, dt))
+                if (Advance(p, dt))
                 {
                     Kill(p);
                     _active.RemoveAt(i);
@@ -102,6 +111,20 @@ namespace Hotshot.Combat
                     UpdateVisual(p);
                 }
             }
+        }
+
+        /// <summary>Moves it on by dt: in one step, or short ones if it homes. Returns true when it's finished.</summary>
+        private bool Advance(Projectile p, float dt)
+        {
+            if (p.Homing == null) return Step(p, dt);
+            while (dt > 1e-5f)   // not the crumbs left by rounding
+            {
+                float step = Mathf.Min(dt, p.Homing.MaxStep);
+                dt -= step;
+                p.Velocity = p.Homing.Next(p.Position, p.Velocity, p.Age, step);
+                if (Step(p, step)) return true;
+            }
+            return false;
         }
 
         /// <summary>Advances one step. Returns true when the projectile is finished (hit or expired).</summary>
@@ -124,7 +147,7 @@ namespace Hotshot.Combat
             p.Position = next;
             p.Velocity += gravity * dt;
             p.Age += dt;
-            return p.Age >= p.Shot.lifetime;
+            return p.Age >= (p.Homing != null ? p.Homing.Life : p.Shot.lifetime);
         }
 
         private void Land(Projectile p, RaycastHit hit)
