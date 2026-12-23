@@ -5,18 +5,24 @@ using Hotshot.Core;
 
 namespace Hotshot.World
 {
-    /// <summary>wet [x y z] [seconds]: soaks what's there. spawn metalbox: something metal to shock.</summary>
+    /// <summary>wet, ignite: soak or light what's there. spawn metalbox: something metal to shock.</summary>
     public static class ElementsConsole
     {
         /// <summary>How near the point counts (m), for wet and shock.</summary>
         public const float Reach = 2f;
 
-        private static Collider[] _overlap = new Collider[64];
-
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Register()
         {
             ConsoleCommands.AddSpawn("metalbox", SpawnMetalBox);
+            ConsoleCommands.Add(new ConsoleCommand
+            {
+                Name = "ignite", OnHost = true, Summary = "Sets fire to what's there",
+                Args = new[] { ConsoleArg.Choice("ground", () => new[] { "ground" }, optional: true), ConsoleArg.Position(optional: true) },
+                Details = "The thing nearest the point (your crosshair if left out), within 2 m. With ground: a fire on the ground there.",
+                Examples = new[] { "ignite", "ignite ~ ~1 ~", "ignite ground", "ignite ground ^ ^-1.6 ^4" },
+                Run = Ignite,
+            });
             ConsoleCommands.Add(new ConsoleCommand
             {
                 Name = "wet", OnHost = true, Summary = "Soaks what's there",
@@ -36,18 +42,35 @@ namespace Hotshot.World
             });
         }
 
+        private static void Ignite(ConsoleCall call)
+        {
+            bool ground = call.Peek == "ground";
+            if (ground) call.Next("ground");
+            Vector3 at = call.PositionOrCrosshair();
+            call.End();
+            Elements mine = call.Me != null ? call.Me.TargetObject.GetComponent<Elements>() : null;
+            var lighter = new Elements.Lighter(call.Me != null ? call.Me.TargetObject.OwnerClientId : 0,
+                                               call.Me != null ? call.Me.TargetObject.transform : null);
+            if (ground)
+            {
+                if (mine == null) throw new ConsoleError("you have no player with an Elements to light it");
+                if (WaterZone.Covers(at, 0f)) throw new ConsoleError("that's under water");
+                mine.ServerLightGround(at, Vector3.up, lighter);
+                call.Say("lit the ground");
+                return;
+            }
+            Elements first = Near(at)[0];
+            string name = first.name.Replace("(Clone)", "");
+            if (first.ServerIgnite(lighter)) call.Say($"lit {name}");
+            else throw new ConsoleError($"{name} won't burn: " + (first.IsMetal ? "it's metal" : first.IsWet ? "it's wet"
+                                        : first.IsBurning ? "it's burning already" : "it burnt a moment ago"));
+        }
+
         /// <summary>HOST: every body within Reach of a point, nearest first. None is a ConsoleError.</summary>
         public static List<Elements> Near(Vector3 at)
         {
-            int count;
-            while ((count = Physics.OverlapSphereNonAlloc(at, Reach, _overlap, ~0, QueryTriggerInteraction.Ignore)) == _overlap.Length)
-                _overlap = new Collider[_overlap.Length * 2];   // full: there may be more
             var near = new List<Elements>();
-            for (int i = 0; i < count; i++)
-            {
-                Elements elements = Elements.Of(_overlap[i]);
-                if (elements != null && !elements.IsInside && !near.Contains(elements)) near.Add(elements);
-            }
+            Elements.Near(at, Reach, near);
             if (near.Count == 0) throw new ConsoleError($"nothing within {Reach:0} m of there");
             near.Sort((a, b) => (a.Surface(at) - at).sqrMagnitude.CompareTo((b.Surface(at) - at).sqrMagnitude));
             return near;

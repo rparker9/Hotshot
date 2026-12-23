@@ -52,16 +52,23 @@ The stun is only the loss of control. Floating, sparks and twitching belong to w
 
 ## Elements
 
-`World/Elements/Elements.cs`, on every prefab with an `IWorldBody`: what it's made of (`Metal`), and what's happening to it (wet, shocked), worked out on the server and synced as one byte. The rules and effects they share are in `Data/World/Elements` (`ElementSettings`). `Elements.Of(collider)` finds one.
+`World/Elements/Elements.cs`, on every prefab with an `IWorldBody`: what it's made of (`Metal`), and what's happening to it (wet, shocked, burning), worked out on the server and synced as one byte. The rules and effects they share are in `Data/World/Elements` (`ElementSettings`). `Elements.Of(collider)` finds one.
 
 - **Wet**: for `Wet Time` (10 s) after it leaves a `WaterZone` (a box with no collider, going down from its origin at the surface; a generated level makes one for its water), or from `ServerWet`.
 - **Charge**: `ServerCharge` adds to it, and it drains at `Charge Drain`. At `Charge To Stun` (100 for a person, 150 a claimant, 300 the vehicle) it's stunned for `Shock Time` (1.5 s), then can't be charged for `Shock Rest` (3 s). A character takes a little longer to get back up.
 - **Arcs**: anything electric calls `ArcStrike.Server` (Combat): damage and charge to the first body, then on through the nearest others (`ArcChain`), less each jump. It reaches `Arc Reach` (5 m), or `Conductor Reach` (10 m) to metal and wet things, which it prefers; the ground and walls block it.
+- **Fire** (`Elements.Fire.cs`): `ServerHeat` builds up in a body and drains at `Heat Drain`; at `Heat To Burn` (100 for a person, 150 a claimant, 30 a wooden box) it catches. `ServerIgnite` lights it at once; an arc does that to anything `Flammable`.
+  - It burns for `Burn Time` (6 s) at `Burn Damage` (5 a second, through `IElementHurt`: World can't see Combat's `Health`). Whoever started a fire gets the credit as it spreads.
+  - It heats bodies within `Spread Reach` (2 m) with nothing solid between, and leaves a fire on the ground where it caught and every `Ground Fire Gap` (1.2 m).
+  - Then it can't catch again for `Burn Rest` (3 s), or `Charred Rest` (30 s) if it's flammable, so a pile of crates burns through once.
+  - Getting wet or into the truck puts it out, and wet things don't heat up. Metal never burns: heat does it `Scorch` damage.
+  - A burning claimant is quickly terrified (`Fear From Fire` on its profile), so it flees, unless it's hungry and aggressive enough to stand it.
+- **Fires on the ground** (`GroundFire`): not bodies and not NetworkObjects. The server sends where one starts, each machine shows its own for `Ground Fire Time` (5 s), and the server heats what stands in it, whoever lit it included; only a burning body's own trail spares that body. At most `Max Ground Fires` (40), oldest out first. None under water. Someone joining doesn't see those already burning.
 - **Seated people** are out of reach (`IWorldBody.IsInside`): the vehicle takes it.
-- **Looks** (every machine): wet things drip, and shine if their materials have a Smoothness (the vehicle's paint and claimants may not). Shocked ones have small arcs crawling over them. The server sends the list of bodies an arc went through, and each machine draws the lightning (`ArcBolt`) between its own copies.
-- **Testing**: `wet`, `shock` and `spawn metalbox` in the console; F3 shows each body's elements.
+- **Looks** (every machine): wet things drip, and shine if their materials have a Smoothness (the vehicle's paint and claimants may not). Shocked ones have small arcs crawling over them. Burning ones are covered in flames (`Flames`: each lick starts somewhere on its colliders), with a puff of steam when water puts them out. The server sends the list of bodies an arc went through, and each machine draws the lightning (`ArcBolt`) between its own copies.
+- **Testing**: `wet`, `shock`, `ignite` and `spawn metalbox` in the console; F3 shows each body's elements.
 
-Still to do: sound, and arcs lighting fires (with fire).
+Still to do: sound; other things lighting fires (boost exhaust, explosions, lasers); a wooden box burning away.
 
 ## Blasts
 
@@ -116,12 +123,12 @@ Pushes run on the server only. Other machines see the result through whatever al
 
 ## Not built yet
 
-- **More elements** (fire, then ice), on `Elements`. Ground and walls have no body, so patches on them need their own system.
+- **Ice**, on `Elements`.
 - **Scent**: its own component with a registry like `Organic.All`, since barbs and decoys smell but aren't food. `ClaimantSenses` reads it, and following a scent that isn't food needs a new urge.
 - **Nudging a standing character** without knocking them down.
 
 ## Adding a loose prop
 
-1. `NetworkObject`, `PropBody` and `Elements` (Settings: `Data/World/Elements`; `Metal` if it is) on the root.
+1. `NetworkObject`, `PropBody` and `Elements` (Settings: `Data/World/Elements`; `Metal` or `Flammable` if it is) on the root.
 2. One Rigidbody: `NetworkTransform` + `NetworkRigidbody`. Several, jointed: `PropPoseSync`.
 3. Register it in `DefaultNetworkPrefabs`.

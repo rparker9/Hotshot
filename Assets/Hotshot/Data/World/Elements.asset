@@ -18,9 +18,25 @@ MonoBehaviour:
   chargeDrain: 20
   arcReach: 5
   conductorReach: 10
+  burnTime: 6
+  burnDamage: 5
+  burnRest: 3
+  charredRest: 30
+  heatDrain: 20
+  spreadReach: 2
+  spreadHeat: 40
+  scorch: 0.02
+  groundFireTime: 5
+  groundFireRadius: 0.8
+  groundFireHeat: 60
+  groundFireGap: 1.2
+  maxGroundFires: 40
   arc: {fileID: 4893823541789758640, guid: 4a829100ac4f3e9489fc9edebc0a2144, type: 3}
   zap: {fileID: 1321323254386610740, guid: 10233df87f0817d46a350b3214e96501, type: 3}
   dripMaterial: {fileID: 2100000, guid: 41f35a535a23a4c479fd3922cdafae22, type: 2}
   dripsPerSecond: 24
   wetSmoothness: 0.9
   crawlsPerSecond: 24
+  burning: {fileID: 194649361555032282, guid: a86856b33ca785f49955e0d55907f8ab, type: 3}
+  groundFire: {fileID: 4491983137274973368, guid: deadd1c141f2a5441a791728519b94f1, type: 3}
+  steam: {fileID: 7828123231683091004, guid: 5b61b4c6e558e2e4c87980b5665f94e4, type: 3}

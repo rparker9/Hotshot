@@ -10,16 +10,17 @@ namespace Hotshot.World
     /// What the elements do to one body: beside the IWorldBody of a prop, the vehicle, a claimant, a character. What it's
     /// made of (metal) is set here; what's happening to it (wet, shocked) is worked out on the SERVER and synced.
     ///   - Wet: from water (WaterZone) or ServerWet. Dries by itself.
+    ///   - Heat, and burning: Elements.Fire.cs.
     ///   - Charge: arcs add to it (ServerCharge) and it drains away. Full: the body is stunned (IWorldBody.ServerStun), then
     ///     can't be charged for a while, so a fast gun can't hold anyone down.
-    /// Damage isn't here: whatever makes the arc deals it (Combat's ArcStrike). Someone seated in a vehicle is out of reach.
+    /// An arc's damage isn't here: whatever makes it deals it (Combat's ArcStrike). Someone seated in a vehicle is out of reach.
     /// Elements.Looks.cs shows it.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed partial class Elements : NetBehaviour
     {
         [Flags]
-        private enum State : byte { Wet = 1, Shocked = 2 }
+        private enum State : byte { Wet = 1, Shocked = 2, Burning = 4 }
 
         private const float WaterCheck = 0.25f;   // s between looks for water
         private const float WaterDepth = 0.1f;    // m it has to be in to get wet
@@ -68,8 +69,11 @@ namespace Hotshot.World
 
         public override void OnNetworkSpawn()
         {
+            _state.OnValueChanged += OnStateChanged;
             if (enabled && _body is PropBody) DebugSubjects.Add(this, new ElementsDebugSubject(this));   // the others show it on their own sheet
         }
+
+        public override void OnNetworkDespawn() => _state.OnValueChanged -= OnStateChanged;
 
         /// <summary>The Elements of the body this collider is part of; null for the ground and walls. A body without one says so once.</summary>
         public static Elements Of(Collider collider)
@@ -91,6 +95,7 @@ namespace Hotshot.World
         {
             if (!RequireServer() || !enabled || IsInside) return;
             _wetUntil = Mathf.Max(_wetUntil, Time.time + seconds);
+            PutOut();
             Sync();
         }
 
@@ -117,6 +122,9 @@ namespace Hotshot.World
                 _waterDue = Time.time + WaterCheck;
                 if (!IsInside && WaterZone.Any && WaterZone.Covers(Bottom(), WaterDepth)) ServerWet(settings.wetTime);
             }
+            if (!enabled) return;
+            Burn();
+            GroundFire.ServerTick(settings);
             Sync();
         }
 
@@ -125,8 +133,49 @@ namespace Hotshot.World
             State now = 0;
             if (Time.time < _wetUntil) now |= State.Wet;
             if (Time.time < _shockedUntil) now |= State.Shocked;
+            if (IsAlight) now |= State.Burning;
             if (_state.Value != (byte)now) _state.Value = (byte)now;
         }
+
+        // ============================================================
+        // FINDING OTHERS
+        // ============================================================
+
+        private const float BodySize = 4f;   // m a body can reach out from its middle (the truck): widens searches only
+
+        private static Collider[] _overlap = new Collider[128];
+        private static RaycastHit[] _between = new RaycastHit[32];
+
+        /// <summary>Every body within reach of a point, into your list (cleared first). Not people inside a vehicle.</summary>
+        public static void Near(Vector3 at, float reach, List<Elements> into)
+        {
+            into.Clear();
+            int count;
+            while ((count = Physics.OverlapSphereNonAlloc(at, reach, _overlap, ~0, QueryTriggerInteraction.Ignore)) == _overlap.Length)
+                _overlap = new Collider[_overlap.Length * 2];   // full: there may be more
+            for (int i = 0; i < count; i++)
+            {
+                Elements elements = Of(_overlap[i]);
+                if (elements != null && !elements.IsInside && !into.Contains(elements)) into.Add(elements);
+            }
+        }
+
+        /// <summary>The ground or a wall is between two points. Bodies don't count.</summary>
+        public static bool Blocked(Vector3 from, Vector3 to)
+        {
+            Vector3 way = to - from;
+            float length = way.magnitude;
+            if (length < 0.01f) return false;
+            int count;
+            while ((count = Physics.RaycastNonAlloc(from, way / length, _between, length, ~0, QueryTriggerInteraction.Ignore)) == _between.Length)
+                _between = new RaycastHit[_between.Length * 2];
+            for (int i = 0; i < count; i++)
+                if (WorldBodies.Of(_between[i].collider) == null) return true;
+            return false;
+        }
+
+        /// <summary>For searches from a body's middle: this much further than from its surface.</summary>
+        internal static float SearchMargin => BodySize;
 
         // ============================================================
         // ITS SHAPE (every machine)
@@ -171,6 +220,21 @@ namespace Hotshot.World
             return best;
         }
 
+        /// <summary>How big it is, next to a person (1): its longest side.</summary>
+        private float Size()
+        {
+            bool any = false;
+            Bounds all = default;
+            foreach (Collider part in Shape())
+            {
+                if (!Usable(part)) continue;
+                if (any) all.Encapsulate(part.bounds);
+                else all = part.bounds;
+                any = true;
+            }
+            return any ? Mathf.Max(all.size.x, all.size.y, all.size.z) / 1.8f : 1f;
+        }
+
         /// <summary>Its lowest point, under its middle.</summary>
         private Vector3 Bottom()
         {
@@ -187,13 +251,17 @@ namespace Hotshot.World
         /// <summary>Its row on a debug sheet (F3).</summary>
         public void DebugRows(DebugSheet sheet)
         {
-            string text = IsShocked ? "SHOCKED" : IsWet ? "wet" : "-";
-            if (IsShocked && IsWet) text += ", wet";
+            string text = (IsShocked ? "SHOCKED " : "") + (IsBurning ? "BURNING " : "") + (IsWet ? "wet" : "");
+            if (text.Length == 0) text = "-";
             if (metal) text += "  (metal)";
+            else if (flammable) text += "  (flammable)";
             if (IsServer && enabled)
                 text += Time.time < _restUntil && !IsShocked ? $"  can't be charged for {_restUntil - Time.time:0.0}s"
                                                             : $"  charge {Charge:0} / {chargeToStun:0}";
-            sheet.Row("Elements", text, IsShocked ? DebugStyle.Warn : (Color?)null);
+            sheet.Row("Elements", text, IsShocked || IsBurning ? DebugStyle.Warn : (Color?)null);
+            if (IsServer && enabled && !metal)
+                sheet.Row("Heat", IsAlight ? $"burns for {_burnUntil - Time.time:0.0}s"
+                                : Time.time < _coolUntil ? $"can't catch for {_coolUntil - Time.time:0.0}s" : $"{Heat:0} / {heatToBurn:0}");
         }
 
         // With domain reload off, statics survive between plays.

@@ -33,7 +33,13 @@ namespace Hotshot.Claimants
         /// <summary>Lost this share of its health. Fright takes the edge off its hunger.</summary>
         public void Hurt(float share)
         {
-            float fright = Mathf.Min(1f - fear, _mood.fearFromDamage * share);
+            Frightened(_mood.fearFromDamage * share);
+        }
+
+        /// <summary>Something frightened it this much, without hurting it as such (being on fire).</summary>
+        public void Frightened(float amount)
+        {
+            float fright = Mathf.Min(1f - fear, amount);
             fear += fright;
             hunger = Mathf.Clamp01(hunger - _mood.hungerLostToFear * fright);
         }

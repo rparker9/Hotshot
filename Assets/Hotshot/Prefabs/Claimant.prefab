@@ -212,6 +212,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Hotshot.World::Hotshot.World.Elements
   ShowTopMostFoldoutHeaderGroup: 1
+  flammable: 0
+  heatToBurn: 150
   settings: {fileID: 11400000, guid: 06de1d35c65b4e746a42a58373500994, type: 2}
   metal: 0
   chargeToStun: 150

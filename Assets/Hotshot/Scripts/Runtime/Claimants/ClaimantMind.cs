@@ -27,6 +27,7 @@ namespace Hotshot.Claimants
         private float[] _wants;
         private bool _wasHolding;
         private float _nextThought;
+        private Hotshot.World.Elements _elements;
 
         public ClaimantProfile Profile { get; private set; }
         public ClaimantMotor Motor { get; private set; }
@@ -62,6 +63,7 @@ namespace Hotshot.Claimants
             Biomass = GetComponent<ClaimantBiomass>();
             Wounds = GetComponent<ClaimantWounds>();
             Profile = Motor.Profile;
+            _elements = GetComponent<Hotshot.World.Elements>();   // missing: Elements.Of says so
 
             feelings.Begin(Profile);
             Temper = new ClaimantTemper(Profile);
@@ -125,6 +127,7 @@ namespace Hotshot.Claimants
 
             // How it feels about it.
             feelings.Tick(gettingAway: Motor.OnGround && Distance > LeftBehind, dt);
+            if (_elements != null && _elements.IsBurning) feelings.Frightened(Profile.mood.fearFromFire * dt);
             Senses.Tick();
             Temper.Tick(Motor.Here, Motor.IsHolding, dt);
             Routes.Tick(dt);

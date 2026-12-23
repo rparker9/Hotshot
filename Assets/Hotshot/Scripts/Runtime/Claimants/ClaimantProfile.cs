@@ -237,6 +237,8 @@ namespace Hotshot.Claimants
             [Header("Fear (0 calm .. 1 terrified)")]
             [Tooltip("How much losing health frightens it. 4 = losing a quarter of its health at once terrifies it.")]
             [Min(0f)] public float fearFromDamage = 4f;
+            [Tooltip("How fast being on fire frightens it, a second. 1.5 = terrified in under a second.")]
+            [Min(0f)] public float fearFromFire = 1.5f;
             [Tooltip("How long a full fright takes to wear off.")]
             [Unit("s")][Min(0.1f)] public float fearFadeTime = 7f;
             [Tooltip("How much hunger a full fright takes away.")]

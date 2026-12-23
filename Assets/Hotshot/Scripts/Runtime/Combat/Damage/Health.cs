@@ -2,6 +2,7 @@ using System;
 using Unity.Netcode;
 using UnityEngine;
 using Hotshot.Core;
+using Hotshot.World;
 
 namespace Hotshot.Combat
 {
@@ -25,7 +26,7 @@ namespace Hotshot.Combat
     /// the same on every machine for the same prefab, so an index is safe to send in an RPC.
     /// </summary>
     [DisallowMultipleComponent]
-    public sealed class Health : NetBehaviour
+    public sealed class Health : NetBehaviour, IElementHurt
     {
         [SerializeField, Min(1f)] private float maxHealth = 100f;
         [Tooltip("Turn off on the Player prefab to disable friendly fire")]
@@ -116,5 +117,16 @@ namespace Hotshot.Combat
             _current.Value = Mathf.Max(0f, _current.Value - info.Amount);
             Damaged?.Invoke(info);
         }
+
+        /// <summary>SERVER: fire (Elements).</summary>
+        void IElementHurt.ServerElementHurt(float amount, Vector3 point, ulong attackerClientId, Transform attacker) =>
+            ServerApplyDamage(new DamageInfo
+            {
+                Amount = amount,
+                Point = point,
+                Direction = Vector3.zero,   // no way through: it leaves no bullet hole in the truck
+                AttackerClientId = attackerClientId,
+                Attacker = attacker,
+            });
     }
 }

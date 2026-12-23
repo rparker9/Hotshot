@@ -6,7 +6,7 @@ namespace Hotshot.Combat
 {
     /// <summary>
     /// SERVER: electricity hits a body and jumps on through others (World's ArcChain): each is hurt and charged, less with
-    /// every jump, and every machine sees the lightning. Everything electric goes through here.
+    /// every jump, flammable things catch fire, and every machine sees the lightning. Everything electric goes through here.
     /// </summary>
     public static class ArcStrike
     {
@@ -25,6 +25,7 @@ namespace Hotshot.Combat
             foreach (Elements body in chain)
             {
                 body.ServerCharge(charge * share);
+                if (body.IsFlammable) body.ServerIgnite(new Elements.Lighter(attackerClientId, attacker));
                 if (body.TryGetComponent(out Health health) && health.DamagedByPlayers)
                     health.ServerApplyDamage(new DamageInfo
                     {

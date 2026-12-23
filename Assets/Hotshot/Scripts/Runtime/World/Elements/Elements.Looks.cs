@@ -6,7 +6,8 @@ using Hotshot.Core;
 namespace Hotshot.World
 {
     /// <summary>
-    /// How it looks, on every machine: wet things drip and shine, shocked ones have small arcs crawling over them, and
+    /// How it looks, on every machine: wet things drip and shine, shocked ones have small arcs crawling over them,
+    /// burning ones are covered in flames (and steam as water puts them out), and
     /// lightning jumps between bodies. The server sends which bodies an arc went through; each machine draws it between its
     /// own copies of them.
     /// </summary>
@@ -80,6 +81,32 @@ namespace Hotshot.World
             if (!IsSpawned) return;
             if (IsWet || _soaked > 0f) ShowWet();
             if (IsShocked) Crawl();
+            if (IsBurning || _blaze > 0f) ShowBurning();
+        }
+
+        private Flames _flames;
+        private System.Func<Vector3> _somewhere;
+        private float _blaze, _size;   // blaze: 0 out to 1, eased
+
+        private void ShowBurning()
+        {
+            if (settings.burning == null) return;   // ElementSettings' OnValidate says so
+            if (_blaze <= 0f) _size = Size();
+            _blaze = Mathf.MoveTowards(_blaze, IsBurning ? 1f : 0f, Time.deltaTime / (IsBurning ? 0.25f : 0.5f));
+            if (_flames == null)
+            {
+                _flames = Instantiate(settings.burning, transform, false);
+                _somewhere = Somewhere;
+            }
+            _flames.Burn(_blaze, _size, _somewhere);
+            _flames.Glow(Center + Vector3.up * 0.5f, _blaze);
+        }
+
+        /// <summary>Every machine. Water put it out: a puff of steam.</summary>
+        private void OnStateChanged(byte before, byte now)
+        {
+            bool doused = ((State)before & State.Burning) != 0 && ((State)now & State.Burning) == 0 && ((State)now & State.Wet) != 0;
+            if (doused && enabled && settings.steam != null) FxPool.Play(settings.steam, Center, Quaternion.identity, life: ZapLife);
         }
 
         private void Crawl()

@@ -77,6 +77,7 @@ Examples: `knockdown @l`, `remove @e[type=claimant]`, `tp @p @s`, `give @e[type=
 | `knockdown` | `knockdown <targets>` | Knocks them off their feet |
 | `stun` | `stun <targets> [seconds]` | Takes away their control for a while |
 | `wet` | `wet [x y z] [seconds]` | Soaks what's there |
+| `ignite` | `ignite [ground] [x y z]` | Sets fire to what's there |
 | `shock` | `shock [x y z] [charge]` | Lightning that jumps between things |
 | `tp` | `tp <targets> <x y z \| target>` | Moves them |
 | `flip` | `flip <targets>` | Rights vehicles |
@@ -181,6 +182,18 @@ Soaks everything within 2 m of the point for 1 to 300 seconds (10 if left out), 
 wet
 wet ~ ~1 ~
 wet ^ ^ ^5 60
+```
+
+### ignite
+
+`ignite [ground] [x y z]`
+
+Sets fire to the thing nearest the point, within 2 m; says so if it won't burn (metal, wet, or burnt a moment ago). With `ground`, it leaves a fire on the ground there instead. Host only.
+
+```
+ignite
+ignite ~ ~1 ~
+ignite ground
 ```
 
 ### shock
