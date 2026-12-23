@@ -159,7 +159,6 @@ namespace Hotshot.Characters
             if (_shown == null) return;
             _kick.Add(_shown, _shooting.ShotSide, kickBackSpeedup);
             _firingUntil = Time.time + _shown.firing.Lasting;
-            if (_model != null) _model.OnFired(_shown, _player.IsLocal);
         }
 
         // ============================================================

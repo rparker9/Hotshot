@@ -22,20 +22,10 @@ namespace Hotshot.Combat
         [Tooltip("The point that lines up with your eye when aiming (rear sight, or a scope's eyepiece). The " +
                  "weapon's ADS Sight Position says where it sits; the camera slides onto its line.")]
         [SerializeField] private Transform sight;
-        [Tooltip("The parts that spin and spark while it fires (the Arc Chainer's rings). Empty = none.")]
-        [SerializeField] private WeaponCoils coils;
 
         public Transform Muzzle => muzzle;
         public Transform LeftHandGrip => leftHandGrip;
         public Transform Sight => sight;
-        public bool HasCoils => coils != null;
-
-        /// <summary>One shot from this gun, on every machine.</summary>
-        /// <param name="local">It's your own gun.</param>
-        public void OnFired(WeaponDefinition def, bool local)
-        {
-            if (coils != null) coils.OnFired(def, local);
-        }
 
         /// <summary>Spawn a copy under a parent, zeroed, with colliders off.</summary>
         public static WeaponModel Spawn(WeaponModel prefab, Transform parent)

@@ -20,6 +20,8 @@ namespace Hotshot.Combat
         private const float ThrashSpeed = 2.6f;
         private const float Crawl = 0.8f;         // m: how far it wanders over a target
         private const float Leave = 0.5f;         // share of the length it leaves along the barrel for
+        private const float LightRange = 2.5f, LightAhead = 0.05f;   // m
+        private static readonly Color LightColor = new(0.35f, 0.65f, 1f);
         private const float SpitLife = 0.09f, ForkLife = 0.08f;
 
         private static readonly Dictionary<Transform, HeldArc> s_byShooter = new();
@@ -30,6 +32,7 @@ namespace Hotshot.Combat
         private WeaponDefinition _def;
         private Elements _target;
         private ArcStream _stream;
+        private Light _light;
         private Vector3 _way, _slip;   // way: where the loose end points, trailing the aim. Slip: what's left of a leap
         private Vector3 _scorched = Vector3.positiveInfinity;
         private bool _leaps;
@@ -63,6 +66,13 @@ namespace Hotshot.Combat
             arc = new GameObject($"{shooter.name} Arc").AddComponent<HeldArc>();
             arc._root = shooter;
             arc._seed = Random.value * 100f;
+            arc._light = new GameObject("Light").AddComponent<Light>();
+            arc._light.transform.SetParent(arc.transform, false);
+            arc._light.type = LightType.Point;
+            arc._light.color = LightColor;
+            arc._light.range = LightRange;
+            arc._light.shadows = LightShadows.None;
+            arc._light.enabled = false;
             s_byShooter[shooter] = arc;
             return arc;
         }
@@ -107,6 +117,7 @@ namespace Hotshot.Combat
             if (_level <= 0f)
             {
                 _stream.Hide();
+                _light.enabled = false;
                 _target = null;
                 return;
             }
@@ -115,6 +126,9 @@ namespace Hotshot.Combat
             Vector3 from = _shooter.MuzzlePosition;
             float length = Vector3.Distance(from, End);
             _stream.Draw(from, _shooter.AimDirection * (length * Leave), End, _shot.width, _shot.writhe, _level, Lands);
+            _light.enabled = _shot.light > 0f;
+            _light.intensity = _shot.light * _level * Random.Range(0.6f, 1f);
+            _light.transform.position = from + _shooter.AimDirection * LightAhead;
             if (Firing) Spit(from, dt);
         }
 

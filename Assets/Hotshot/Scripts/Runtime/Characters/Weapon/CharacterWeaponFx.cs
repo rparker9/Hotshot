@@ -6,7 +6,7 @@ using Hotshot.Core;
 namespace Hotshot.Characters
 {
     /// <summary>
-    /// What every shot looks and sounds like at the gun: muzzle flash and gunshot. Runs on every machine, driven by
+    /// What every shot looks and sounds like at the gun: muzzle flash, gunshot, and a hum while it keeps firing. Runs on every machine, driven by
     /// CharacterShooting.Fired; nothing here affects where shots go or what they hit. What a shot looks like past the
     /// muzzle (tracers, impacts, a wave, projectiles) is its shot type's (Present), which reads MuzzlePosition here.
     ///
@@ -23,6 +23,11 @@ namespace Hotshot.Characters
 
         private CharacterRoot _player;
 
+        private const float HumIn = 0.1f, HumOut = 0.3f;   // s
+        private AudioSource _hum;                          // made by the first gun with a Loop sound
+        private SoundDef _humSound;
+        private float _humVolume, _humLevel, _humUntil;
+
         private void Awake()
         {
             _weapon = GetComponent<CharacterShooting>();
@@ -37,6 +42,8 @@ namespace Hotshot.Characters
         private void OnDisable()
         {
             _weapon.Fired -= OnFired;
+            _humLevel = _humUntil = 0f;
+            if (_hum != null) _hum.Stop();
         }
 
         // ============================================================
@@ -60,6 +67,40 @@ namespace Hotshot.Characters
         {
             PlayMuzzleFlash();
             PlayFromGun(_weapon.Weapon != null ? _weapon.Weapon.sound.fire : null);
+            KeepHumming(_weapon.Weapon);
+        }
+
+        /// <summary>One shot: start the gun's Loop sound, or keep it on (Firing.Lasting after each shot). 2D for your own, like its shots.</summary>
+        private void KeepHumming(WeaponDefinition gun)
+        {
+            if (gun == null || gun.sound.loop == null) return;   // WeaponDefinition warns about missing sounds
+            if (gun.sound.loop != _humSound)
+            {
+                _humSound = gun.sound.loop;
+                if (_hum == null)
+                {
+                    _hum = new GameObject("Gun Hum").AddComponent<AudioSource>();
+                    _hum.transform.SetParent(transform, false);
+                    _hum.playOnAwake = false;
+                    _hum.dopplerLevel = 0f;
+                }
+                _hum.Stop();
+                _humLevel = 0f;
+                _humVolume = _humSound.SetUpLoop(_hum, spatial: _player == null || !_player.IsLocal) ? _hum.volume : 0f;   // SoundDef logged why
+                _hum.volume = 0f;
+            }
+            if (_humVolume > 0f) _humUntil = Time.time + gun.firing.Lasting;
+        }
+
+        private void LateUpdate()
+        {
+            if (_hum == null) return;
+            bool on = Time.time < _humUntil && _weapon.Weapon != null && _weapon.Weapon.sound.loop == _humSound;
+            _humLevel = Mathf.MoveTowards(_humLevel, on ? 1f : 0f, Time.deltaTime / (on ? HumIn : HumOut));
+            _hum.volume = _humVolume * _humLevel;
+            _hum.transform.position = MuzzlePosition;
+            if (_humLevel > 0f && !_hum.isPlaying) _hum.Play();
+            else if (_humLevel <= 0f && _hum.isPlaying) _hum.Stop();
         }
 
         /// <summary>

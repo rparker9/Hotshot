@@ -61,11 +61,8 @@ namespace Hotshot.Combat
                 Debug.LogWarning($"[WeaponDefinition] {name}: its burst ({firing.burstCount} rounds, {firing.BurstSpan:0.##} s) " +
                                  $"doesn't fit inside Firing > Interval ({firing.interval:0.##} s). Raise Interval or lower " +
                                  "Burst Count / Burst Interval, or the server will refuse rounds.", this);
-            bool coils = modelPrefab != null && modelPrefab.HasCoils;
-            if (sound.loop != null && !coils)
-                Debug.LogWarning($"[WeaponDefinition] {name}: has a Loop sound, but its gun model has no Coils to play it. Assign Coils on the model's WeaponModel, or clear Loop.", this);
             if (sound.fire == null && sound.loop == null)
-                Debug.LogWarning($"[WeaponDefinition] {name}: no {(coils ? "Loop sound, so its coils hum silently" : "Fire Sound, so its shots are silent")}.", this);
+                Debug.LogWarning($"[WeaponDefinition] {name}: no Fire Sound or Loop, so its shots are silent.", this);
             if (sound.impact == null)
                 Debug.LogWarning($"[WeaponDefinition] {name}: no Impact Sound, so its hits are silent.", this);
         }

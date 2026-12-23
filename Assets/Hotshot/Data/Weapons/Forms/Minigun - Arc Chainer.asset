@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9c68b9b789f43224eb6b1b9473aff7a6, type: 3}
   m_Name: Minigun - Arc Chainer
   m_EditorClassIdentifier: Assembly-CSharp::WeaponDefinition
-  modelPrefab: {fileID: 1255626875385058642, guid: af86a517a35c2914b9248b0365da8eeb, type: 3}
+  modelPrefab: {fileID: -2096274912089651938, guid: 502ddd943ec7d564b8a897025c4e18a1, type: 3}
   firing:
     automatic: 1
     interval: 0.12

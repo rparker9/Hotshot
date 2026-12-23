@@ -51,6 +51,8 @@ namespace Hotshot.Combat
         [Range(0f, 60f)] public float forks = 18f;
         [Tooltip("Small arcs spitting off the muzzle, per shot (spread evenly between shots).")]
         [Range(0, 8)] public int crackle = 2;
+        [Tooltip("How bright the flickering light at the muzzle gets. 0 = none.")]
+        [Min(0f)] public float light = 4.5f;
         [Tooltip("Burnt onto what the loose end touches (Prefabs/Weapons/FX_Scorch). It faces +Z into the surface.")]
         public GameObject scorch;
 
