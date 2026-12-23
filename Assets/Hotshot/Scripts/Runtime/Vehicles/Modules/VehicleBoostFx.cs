@@ -98,7 +98,14 @@ namespace Hotshot.Vehicles
             _flameLeft = flameTime;
             for (int i = 0; i < _flames.Length; i++)
             {
-                if (_flames[i] != null) { _flames[i].Play(true); continue; }
+                if (_flames[i] != null)
+                {
+                    // From the top, so a burst chained onto a flame still burning kicks again (Play alone does nothing to one
+                    // that's playing). What's already in the air stays.
+                    _flames[i].Stop(true, ParticleSystemStopBehavior.StopEmitting);
+                    _flames[i].Play(true);
+                    continue;
+                }
                 if (exhaustPoints[i] != null && !_warnedGone)
                 {
                     _warnedGone = true;
