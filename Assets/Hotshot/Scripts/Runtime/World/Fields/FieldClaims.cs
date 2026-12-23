@@ -5,7 +5,7 @@ namespace Hotshot.World
 {
     /// <summary>
     /// SERVER: which bodies a field has already moved this physics step. Fields don't add up: two in one place (two zero-g
-    /// fields, a gravity well inside a zero-g field) move each body once, whichever gets to it first.
+    /// orbs, a gravity well inside one) move each body once, whichever gets to it first.
     /// </summary>
     public static class FieldClaims
     {

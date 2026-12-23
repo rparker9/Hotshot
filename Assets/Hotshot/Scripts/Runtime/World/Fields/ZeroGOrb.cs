@@ -14,7 +14,7 @@ namespace Hotshot.World
     /// doesn't know a crate from a truck. It's let through the ground and walls all but its heart. Whoever fired it (or the
     /// vehicle they sit in) isn't caught until they've been outside it once. Fields don't add up (FieldClaims).
     /// The others see it through its NetworkTransform, and what it carries through their own sync. ZeroGOrb.Looks.cs shows it.
-    /// Needs: a NetworkObject, a NetworkTransform, a Material and a Mote Material.
+    /// Needs: a NetworkObject, a NetworkTransform, a Material, a Ring Material and a Mote Material.
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(NetworkObject))]
@@ -64,6 +64,7 @@ namespace Hotshot.World
         }
 
         private readonly NetworkVariable<bool> _ending = new(false);
+        private readonly NetworkVariable<Vector3> _wall = new();   // the way the wall that stopped it faces; zero = none has
 
         private static Collider[] _overlap = new Collider[128];
         private static readonly HashSet<IWorldBody> Touched = new();
@@ -123,7 +124,11 @@ namespace Hotshot.World
             if (!turns) return at;
             Vector3 along = Vector3.ProjectOnPlane(_way, hit.normal);
             if (hit.normal.y >= Floor && along.sqrMagnitude > 0.01f) _way = along.normalized;
-            else _blocked = true;
+            else
+            {
+                _blocked = true;
+                _wall.Value = hit.normal;
+            }
             return at;
         }
 

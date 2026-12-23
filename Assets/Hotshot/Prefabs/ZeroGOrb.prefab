@@ -46,14 +46,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 3266703928
+  GlobalObjectIdHash: 1315224199
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
   Ownership: 1
   AlwaysReplicateAsRoot: 0
   SynchronizeTransform: 1
-  m_InScenePlaced: 1
+  m_InScenePlaced: 0
   ActiveSceneSynchronization: 0
   SceneMigrationSynchronization: 0
   SpawnWithObservers: 1
@@ -121,9 +121,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Hotshot.World::Hotshot.World.ZeroGOrb
   ShowTopMostFoldoutHeaderGroup: 1
   material: {fileID: 2100000, guid: fb758d4a8ca2b5d4db8a3eceed98afb0, type: 2}
+  ringMaterial: {fileID: 2100000, guid: 02bf4b96024e2404c85eba9d00598f5c, type: 2}
   moteMaterial: {fileID: 2100000, guid: 1303cb4f8f20b7b4d83e8ce59e4259ee, type: 2}
   motesPerSecond: 40
-  burst: {fileID: 5576623995156418185, guid: 001f394ace02aa043985a78febc62e6d, type: 3}
+  burst: {fileID: 188450386348004469, guid: c2f0d71a8bb6f76479494dad764c3286, type: 3}
   glow: 4
   radius: 3
   growTime: 0.7

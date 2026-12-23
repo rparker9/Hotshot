@@ -86,11 +86,11 @@ MonoBehaviour:
     damping: 0.4
     tremble: 0
   fx:
-    tracer: {fileID: 5009966377432985916, guid: 42adb1d07dd78c449ae89f60b74f15d5, type: 3}
+    tracer: {fileID: 0}
     muzzleFlash: {fileID: 6940587179602648976, guid: 2fa5ce564deeb6b4a8d4c3ce2e5caaf7, type: 3}
     charge: {fileID: 0}
-    impact: {fileID: 5576623995156418185, guid: 001f394ace02aa043985a78febc62e6d, type: 3}
-    impactOnBodies: 1
+    impact: {fileID: 0}
+    impactOnBodies: 0
   sound:
     fire: {fileID: 11400000, guid: a9efd67e1f8998a4e96a7744a2687ab8, type: 2}
     loop: {fileID: 0}

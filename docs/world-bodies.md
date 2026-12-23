@@ -81,7 +81,7 @@ The stun is only the loss of control. Floating, sparks and twitching belong to w
   - The way is random, but about a third of the time it's at another body within `Havoc Reach`, and a third at a wall. High up under open sky it never falls further up.
   - Crashes do the damage. Characters and vehicles have their own (`IWorldBody.HurtsItselfCrashing`); a claimant takes `Crash Damage` (15) per m/s it loses at once above `Crash Start` (4). Only havoc does this: a claimant falling any other way still takes none.
   - The vehicle (`TooBigToThrow`) is only shoved from side to side and twisted, and its driver keeps control.
-  - Inside a zero-g field or gravity well, the field moves it (`FieldClaims`).
+  - Inside a zero-g orb or gravity well, the field moves it (`FieldClaims`).
 - **Seated people** are out of reach (`IWorldBody.IsInside`): the vehicle takes it.
 - **Looks** (every machine): wet things drip, and shine if their materials have a Smoothness (the vehicle's paint and claimants may not). Shocked ones have small arcs crawling over them. Burning ones are covered in flames (`Flames`: each lick starts somewhere on its colliders), with a puff of steam when water puts them out. Frozen ones get a frosty shell (`Hotshot/Frost`, on a copy of each renderer), long icicles that all point the way the cold blew, and cold mist (`Elements.IceLooks.cs`), and shards as they thaw. The server sends the list of bodies an arc went through, and each machine draws the lightning between its own copies: one-off flashes (`ArcBolt`), or for a stream gun (`jumpsOnly`) steady lines (`ArcLink`, drawn by `ArcStream`) that each new hit keeps on a little longer than the last two were apart.
 - **Testing**: `wet`, `shock`, `ignite`, `freeze`, `superheat`, `havoc` and `spawn metalbox` in the console; F3 shows each body's elements.
@@ -94,33 +94,24 @@ Still to do: sound; other things lighting fires (boost exhaust, explosions, lase
 
 `Launch Speed` and `Lift` are written for a 70 kg person. Everything else gets the same push for its own mass (`BlastEffect.Impulse`), up to `Max Speed` (20 m/s). So at the centre of a 10 m/s blast the truck gets about 0.5 m/s, the biggest claimant about 1 m/s, and a crate hits the cap.
 
-## The zero-g field
-
-`World/Fields/ZeroGField.cs`, from `spawn zerog` (it was the Zero-G Shell's; the form now fires the orb, below). A tall column: for `Duration` (6 s, so things rise about 9 m and land under the knockdown speed), every body whose `Center` is inside rises at `Rise Speed` (1.5 m/s), whatever it weighs. Then it all drops.
-
-- **Catching**: each physics step the server eases its velocity to straight up at `Rise Speed`, at `Catch Rate`, with gravity cancelled. So late or fast arrivals are slowed and caught too; very fast ones can coast out the far side.
-- **Stunned** throughout, and for `Stun After` (1 s) once out or when the field ends, so nothing saves itself on the way down.
-- **Tumble**: a slow random spin after 0.7 s inside, once it's off the ground.
-- **Overlapping fields** don't add up: one of them moves each body (`FieldClaims`, shared by every field).
-- **Seated people** stay in their seats and float with the vehicle.
-- **Networking**: the field is a NetworkObject with one synced bool (fading out). What floats uses its own sync.
-- **Looks** (every machine, nothing sent): the column itself is invisible. The `Hotshot/Zero-G Field` shader draws cyan rings rushing outward over the ground from where it landed (the first a bright burst, with the others already running behind it), then climbing anything standing in the column, walls and floating things, at `Climb Speed` (faster than they spread, so they pass what floats), with a faint ring at its edge on the ground. It draws on a box around the column, finding the surface from the depth texture; it works out where the ground is from the box, so the box, `_Height` and `_Below` must agree (`ZeroGField.BuildLooks`). `Mote Material` (the Gravity Well Spark shader, cyan) draws particles rising inside, `Motes Per Second`. It fades over `Fade Out Time` before it lets go: the warning.
-- **Testing**: `spawn zerog` in the console; F3 shows its time left and how many bodies it holds.
-
-Still to do: landing damage for claimants, sound, and a stress test with many bodies.
-
 ## The zero-g orb
 
-`World/Fields/ZeroGOrb.cs`, fired by the Zero-G form (`ZeroGShot`); a first version, replacing the lobbed shell and its column (the field above, still there for `spawn zerog` until the orb is settled). A bubble of `Radius` (3 m) that drifts along the aim at `Drift Speed` (4 m/s) for `Duration` (6 s) and carries off what it touches.
+`World/Fields/ZeroGOrb.cs`, fired by the Zero-G form (`ZeroGShot`). A bubble of `Radius` (3 m) that drifts along the aim at `Drift Speed` (4 m/s) for `Duration` (6 s) and carries off what it touches.
 
 - **Moving**: it leaves the gun at `Launch Speed` (12 m/s), slowing as it swells over `Grow Time` (0.7 s). It goes through bodies, and through the world all but its `Heart` (0.7 m): ground turns it along itself, a wall stops it for good, and it hovers there. While it holds something it climbs at `Climb Speed` (1 m/s), up to a ceiling. The server moves it; no Rigidbody or collider, so shots go through.
 - **Carrying**: any body that touches it and is in sight of its middle, whatever it weighs, the truck included. Stunned, gravity cancelled, it's eased (`Catch Rate`) to the orb's motion and drawn (`Gather`) to where it was caught, no further out than `Hang` of the radius. People in a seat go with the truck. One field at a time (`FieldClaims`).
 - **The shooter**, or the vehicle they're seated in, isn't caught until they've been outside it once.
 - **The end**: it flickers for 0.75 s, bursts, and everything falls, stunned for `Stun After` (1 s) more.
-- **Networking**: a NetworkObject with a `NetworkTransform` and one synced bool (flickering). The server spawns it, so the shooter sees it leave a round trip after firing.
+- **Networking**: a NetworkObject with a `NetworkTransform` and two synced values: flickering, and the way the wall that stopped it faces (for its looks). The server spawns it, so the shooter sees it leave a round trip after firing.
+- **Looks** (`ZeroGOrb.Looks.cs`, every machine), violet like the rest of Dark:
+  - The bubble: `Hotshot/Zero-G Orb` (`ZeroGOrb` material) on a sphere made in code. A bright edge, a sliding sheen, and what's behind it bent most at the edge (opaque and depth textures, as the gravity well), so other see-through effects behind its edge are hidden.
+  - Swallowing: it bulges toward each new thing and a ripple runs round, bigger for heavier things (4 at once). Each machine looks for itself at what touches it; the shooter makes one too as it leaves the gun.
+  - At a wall it presses flat against it and settles. Before the end it shivers and flickers faster and faster, then `FX_Zero-G Burst`: a pop and drops off its skin that fall. That's made for a 3 m radius.
+  - Below: `Hotshot/Zero-G Rings` (`ZeroGRings` material), rings spreading over the ground under it, gone by 12 m up.
+  - Motes inside, more of them the more it carries, and a light.
 - **Testing**: `spawn orb` in the console (it drifts away from you); F3 shows its time left and what it carries.
 
-Still to do: its real looks (bending what's behind it, rings on the ground below, ripples as it swallows something) and sound.
+Still to do: sound, landing damage for claimants, and a stress test with many bodies.
 
 ## The gravity well
 
@@ -129,7 +120,7 @@ Still to do: its real looks (bending what's behind it, rings on the ground below
 - **Pulling**: each physics step the server eases its velocity toward the middle at `Catch Rate`, with gravity cancelled. The speed wanted is `Pull Per Metre` × the distance, up to `Max Pull Speed` (15 m/s): a rush from the edge, slow near the middle, so things clump in a tumbling pile instead of flying through.
 - **Stunned** throughout (characters go limp), and for `Stun After` (1 s) once out or when it ends. No damage of its own: a limp body slammed into the pile takes impact damage.
 - **Tumble**: a random spin of `Tumble` once, as it's caught.
-- **Overlapping fields** don't add up (`FieldClaims`): a well inside a zero-g field, or two wells, move each body once.
+- **Overlapping fields** don't add up (`FieldClaims`): a well inside a zero-g orb, or two wells, move each body once.
 - **Networking**: a NetworkObject, nothing else synced. What it moves uses its own sync.
 - **Looks** (`GravityWellView`, every machine, nothing sent): violet pulses of `Pulse Time` rush in until it lets go, the first the brightest, then it thins out over `Fade Out Time`.
   - `Hotshot/Gravity Well` shader: ring, dark centre, haze and warp in one pass on a sphere. It reads the surface from the depth texture, so the ring lies on any ground or wall, and bends the opaque texture. Both must be on in the URP asset (they're off in `Mobile_RPAsset`).
