@@ -7,13 +7,12 @@ Material:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: MuzzleFlash Glow
-  m_Shader: {fileID: 4800000, guid: b1a42b93935160644b8189bacbb5ffd8, type: 3}
+  m_Name: Concusser Burst
+  m_Shader: {fileID: 4800000, guid: e2b41b5a83561fe4e8e98675370125b3, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
-  m_InvalidKeywords:
-  - _ADDITIVE_ON
+  m_InvalidKeywords: []
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 0
   m_DoubleSidedGI: 0
@@ -26,10 +25,21 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _Additive: 1
-    - _Lumps: 0
-    - _Sharpness: 1.5
+    - _BandSoftness: 0.05
+    - _BillowSize: 1.2
+    - _Billows: 0.6
+    - _BreakFrom: 0.4
+    - _Cooling: 0.6
+    - _GroundFade: 0.08
+    - _HotAt: 0.8
+    - _Lit: 0
+    - _MidAt: 0.42
+    - _Roll: 0.5
+    - _Shine: 0
     m_Colors:
-    - _Color: {r: 2.5, g: 2.5, b: 2.5, a: 1}
+    - _Cooled: {r: 0.9, g: 0.03, b: 0.01, a: 1}
+    - _Hot: {r: 4, g: 2.2, b: 0.9, a: 1}
+    - _Mid: {r: 3, g: 0.45, b: 0.06, a: 1}
+    - _Rim: {r: 1.9, g: 0.08, b: 0.01, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

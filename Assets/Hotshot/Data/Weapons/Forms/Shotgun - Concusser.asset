@@ -16,6 +16,8 @@ MonoBehaviour:
   firing:
     automatic: 0
     interval: 0.7
+    burstCount: 1
+    burstInterval: 0.07
   handling:
     drawTime: 0.2
     adsTime: 0.18
@@ -77,8 +79,9 @@ MonoBehaviour:
     damping: 0.4
   fx:
     tracer: {fileID: 0}
-    muzzleFlash: {fileID: 4989447846221461375, guid: 020396ab33cb20a47a0927a738dcbea3, type: 3}
+    muzzleFlash: {fileID: 242597591335515278, guid: b59c629250245cf4b8bb55b9cab7356d, type: 3}
     impact: {fileID: 0}
+    impactOnBodies: 0
   sound:
     fire: {fileID: 11400000, guid: ca446fb77b6e88041b04576f7099be1a, type: 2}
     impact: {fileID: 11400000, guid: 556a2b977f57ac9478344e77ddcea235, type: 2}

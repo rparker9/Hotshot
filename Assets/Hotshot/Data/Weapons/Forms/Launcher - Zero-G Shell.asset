@@ -79,7 +79,7 @@ MonoBehaviour:
     damping: 0.4
   fx:
     tracer: {fileID: 5009966377432985916, guid: 42adb1d07dd78c449ae89f60b74f15d5, type: 3}
-    muzzleFlash: {fileID: 4989447846221461375, guid: 020396ab33cb20a47a0927a738dcbea3, type: 3}
+    muzzleFlash: {fileID: 6940587179602648976, guid: 2fa5ce564deeb6b4a8d4c3ce2e5caaf7, type: 3}
     impact: {fileID: 5576623995156418185, guid: 001f394ace02aa043985a78febc62e6d, type: 3}
     impactOnBodies: 1
   sound:
@@ -105,6 +105,22 @@ MonoBehaviour:
         radius: 0.1
         lifetime: 20
         visual: {fileID: 4515641805778659328, guid: 323f1839fcd32ca49bf3edd59a157f4b, type: 3}
+        homing:
+          turnRate: 0
+          angle: 8
+          range: 50
+          overshoot: 3
+          pullDistance: 12
+          pull: 400
+          drag: 3
+          orbitSpeed: 40
+          settle: 1
+          orbitTime: 2.5
+          spiralAfter: 0
+          spiralWidth: 6
+          spiralGrow: 60
+          spiralPitch: 15
+          spiralChaos: 0.8
         hitDamage: 1
     - rid: 1001
       type: {class: PushEffect, ns: Hotshot.Combat, asm: Hotshot.Combat}
