@@ -26,11 +26,11 @@ Force and mass are built: see `world-bodies.md`. The rest isn't yet.
 
 | Shotgun | Rifle | Minigun | Launcher |
 |---|---|---|---|
-| Concusser | Tri-Lancer | Hornet Drill | Omni Lobber |
-| Dragon's Breath | Prismatic Lancer | Slickshot | Gravity Well |
+| Concusser | Tri-Lancer | Torrent | Omni Lobber |
+| Dragon's Breath | Prismatic Lancer | Hornet Drill | Gravity Well |
 | Barb Spitter | Spike Driver | Arc Chainer | Zero-G Shell |
 
-Families: **Shotgun** (power and area, short range and slow), **Rifle** (power and range, poor ammo efficiency, needs precise aim), **Minigun** (rate of fire and range, low power and ammo efficiency; crowd control, strong enemies, chaos), **Launcher** (power, destruction and chaos, high ammo cost).
+Families: **Shotgun** (power and area, short range and slow), **Rifle** (power and range, poor ammo efficiency, needs precise aim), **Minigun** (rate of fire and range, low power and ammo efficiency; crowd control, strong enemies, chaos; blue, with an electric look), **Launcher** (power, destruction and chaos, high ammo cost).
 
 - **Concusser:** multi-pellet blast of force. Built (Shotgun's base): no pellets, a wide flat cone (like Jak 3's Scatter Gun) that hurts and shoves everything in it, swept out as a red wave that flashes on what it passes through and kicks up dust, a camera punch, and in the air a kick that throws you 1.5 m up from a shot at your feet (`character-system.md`).
 - **Dragon's Breath:** short cone of fire or ice; the player cycles between them, like the Omni Lobber. Ice blows targets away and freezes them solid mid-fall.
@@ -38,8 +38,8 @@ Families: **Shotgun** (power and area, short range and slow), **Rifle** (power a
 - **Tri-Lancer:** three-round burst with a 2x scope and laser trails. The dependable baseline. Built (Rifle's base, replacing the old Rifle): plasma bolts (a Projectile Shot, 250 m/s, no drop, so far shots need a little lead), 3 rounds 0.07 s apart every 0.45 s (`Firing > Burst Count`), 12 damage a round (36 a burst), a 2x scope. Bright yellow going orange, like Jak's Blaster, no red or smoke: a yellow spear at the muzzle (`FX_MuzzleFlash Lancer`), a small hot ball with a short ragged tail (`Lancer Bolt`), and a white-yellow ball shrinking to an orange orb with thin streaks where it lands (`FX_Impact Lancer`).
 - **Prismatic Lancer:** Tri-Lancer shots that refract off enemies and walls into chaotic crossfire. Best for clearing rooms.
 - **Spike Driver:** fires a spike with a chain (tether) or without (pin), toggled.
+- **Torrent:** the base Minigun: a plain, fast stream of bullets, 14 a second at 9 damage each. Built, and stays as it is: a blue electric crackle at the muzzle and a flying blue tracer (`character-system.md`). It replaced the basic Minigun (2026-12-22).
 - **Hornet Drill:** rapid shots that home slightly on the target nearest the crosshair centre (like Jak 3's Needle Lazer).
-- **Slickshot:** sprays a slippery, flammable coating.
 - **Arc Chainer:** rapid chain lightning that jumps between targets and through metal and wet things.
 - **Omni Lobber:** fire, electric or ice shells on one shared ammo pool; the player cycles elements.
 - **Gravity Well:** pulls everything in, then lets go. Prototype built: a lobbed shell (Launcher's second form, for now) leaves a well that pulls everything to its middle the same, whatever it weighs, for about a second, then drops it (`world-bodies.md`).
@@ -50,4 +50,5 @@ Tools that change the world without damage. Ideas: Decoy (make one thing the str
 
 ## Open
 - Special form name and contents.
+- Slick surfaces and oil: no form makes them since Slickshot was dropped (2026-12-22). Find them another source, or cut them from Surface and Temperature.
 - Network cost is unknown. Main risk: Gravity Well or Zero-G Shell moving many loose physics objects at once. Stress-test that early in a prototype; fire, freezing, slick and arcs should be cheap as one-off events with capped spread.
