@@ -33,6 +33,7 @@ namespace Hotshot.Player
         private const float HumIn = 0.1f, HumOut = 0.25f;   // s
         private const float HumSpeed = 22f;                 // shivers a second, about
         private float _humSize, _hum, _humUntil;            // hum: 0..1, eased
+        private float _humRate = 1f;                        // the gun's rate of fire at the last shot, as a share of full speed
 
         private void BindPunch()
         {
@@ -56,6 +57,7 @@ namespace Hotshot.Player
             if (gun == null) return;
 
             _humSize = gun.punch.hum;
+            _humRate = gun.firing.RateAt(_shooting.Spin);
             _humUntil = Time.time + _shooting.FiringLasts;
 
             if (gun.punch.fov > 0f || gun.punch.shake > 0f)
@@ -92,7 +94,7 @@ namespace Hotshot.Player
         {
             _jolt.Step(dt, _joltFrequency, _joltDamping);
             bool humming = Time.time < _humUntil;
-            _hum = Mathf.MoveTowards(_hum, humming ? 1f : 0f, dt / (humming ? HumIn : HumOut));
+            _hum = Mathf.MoveTowards(_hum, humming ? _humRate : 0f, dt / (humming ? HumIn : HumOut));
             float hum = _hum * _humSize;
             if (_jolt.AtRest && hum <= 0f) return Quaternion.identity;
 

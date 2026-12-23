@@ -9,6 +9,7 @@ namespace Hotshot.Combat
     /// keep coming (ArcShot feeds it each one; there's no synced trigger, so it stays on for the shot's FiringSettings.Lasting).
     ///   - On a target, its far end holds onto them. The near end leaves along the barrel, so it bows as you turn away.
     ///   - Loose, its far end trails behind the aim (Follow) and thrashes over whatever it touches.
+    ///   - It grows with the barrel's spin, from the shot's Start Look to its full look.
     /// Looks only: who's struck is ArcShot's. One per shooter (Of); it goes when the shooter does.
     /// </summary>
     [DefaultExecutionOrder(110)]   // LateUpdate: after the gun and the bodies have moved
@@ -22,6 +23,8 @@ namespace Hotshot.Combat
         private const float Leave = 0.5f;         // share of the length it leaves along the barrel for
         private const float LightRange = 2.5f, LightAhead = 0.05f;   // m
         private static readonly Color LightColor = new(0.35f, 0.65f, 1f);
+        private const float Grow = 1.5f;          // a second, at most: evens out the steps between shots
+        private const float DimLeast = 0.45f;     // how bright the thinnest stream would be
         private const float SpitLife = 0.09f, ForkLife = 0.08f;
 
         private static readonly Dictionary<Transform, HeldArc> s_byShooter = new();
@@ -36,7 +39,7 @@ namespace Hotshot.Combat
         private Vector3 _way, _slip;   // way: where the loose end points, trailing the aim. Slip: what's left of a leap
         private Vector3 _scorched = Vector3.positiveInfinity;
         private bool _leaps;
-        private float _until, _level, _seed, _spitDue, _forkDue;
+        private float _until, _level, _power, _seed, _spitDue, _forkDue;
 
         /// <summary>Where the far end is.</summary>
         public Vector3 End { get; private set; }
@@ -98,6 +101,7 @@ namespace Hotshot.Combat
             {
                 _way = shooter.AimDirection;
                 _slip = Vector3.zero;
+                _power = Power();
             }
             _leaps = !fresh && target != _target;
             _target = target;
@@ -122,15 +126,20 @@ namespace Hotshot.Combat
                 return;
             }
 
+            if (Firing) _power = Mathf.MoveTowards(_power, Power(), Grow * dt);
             Aim(dt);
             Vector3 from = _shooter.MuzzlePosition;
             float length = Vector3.Distance(from, End);
-            _stream.Draw(from, _shooter.AimDirection * (length * Leave), End, _shot.width, _shot.writhe, _level, Lands);
+            _stream.Draw(from, _shooter.AimDirection * (length * Leave), End, _shot.width * _power, _shot.writhe * _power,
+                         _level * Mathf.Lerp(DimLeast, 1f, _power), Lands);
             _light.enabled = _shot.light > 0f;
-            _light.intensity = _shot.light * _level * Random.Range(0.6f, 1f);
+            _light.intensity = _shot.light * _power * _level * Random.Range(0.6f, 1f);
             _light.transform.position = from + _shooter.AimDirection * LightAhead;
             if (Firing) Spit(from, dt);
         }
+
+        /// <summary>How much of its full look the stream should have at the barrel's spin now.</summary>
+        private float Power() => Mathf.Lerp(_shot.startLook, 1f, _shooter.Spin);
 
         /// <summary>Where the far end is now.</summary>
         private void Aim(float dt)
@@ -171,16 +180,16 @@ namespace Hotshot.Combat
         private void Spit(Vector3 from, float dt)
         {
             Vector3 ahead = _shooter.AimDirection;
-            _spitDue = Mathf.Min(_spitDue + _shot.crackle / _def.firing.interval * dt, 4f);
+            _spitDue = Mathf.Min(_spitDue + _shot.crackle / _def.firing.interval * _power * dt, 4f);
             for (; _spitDue >= 1f; _spitDue -= 1f)
                 ArcBolt.Play(_shot.bolt, from, from + (ahead + Random.insideUnitSphere).normalized * Random.Range(0.2f, 0.5f),
-                             _shot.width * 0.3f, SpitLife, _root);
-            _forkDue = Mathf.Min(_forkDue + _shot.forks * dt, 4f);
+                             _shot.width * _power * 0.3f, SpitLife, _root);
+            _forkDue = Mathf.Min(_forkDue + _shot.forks * _power * dt, 4f);
             for (; _forkDue >= 1f; _forkDue -= 1f)
             {
                 Vector3 spot = _stream.Spot(out Vector3 way);
                 ArcBolt.Play(_shot.bolt, spot, spot + (way + Random.insideUnitSphere).normalized * Random.Range(0.4f, 1.3f),
-                             _shot.width * 0.4f, ForkLife, _root);
+                             _shot.width * _power * 0.4f, ForkLife, _root);
             }
         }
 

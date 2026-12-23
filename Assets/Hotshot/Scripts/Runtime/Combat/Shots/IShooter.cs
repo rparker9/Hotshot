@@ -28,6 +28,8 @@ namespace Hotshot.Combat
         ulong OwnerClientId { get; }
         /// <summary>Aiming down sights (synced): spread is tighter.</summary>
         bool IsAiming { get; }
+        /// <summary>How fast the gun's barrel is spinning, 0 to 1 (always 1 for a gun without Spin Up).</summary>
+        float Spin { get; }
         /// <summary>How long after its last shot the gun still counts as firing (s; FiringSettings.Lasting, at its spin now).</summary>
         float FiringLasts { get; }
         /// <summary>Where shots visually start on this machine: the muzzle you see.</summary>

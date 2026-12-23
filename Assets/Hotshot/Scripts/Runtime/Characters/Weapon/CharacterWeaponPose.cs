@@ -90,7 +90,7 @@ namespace Hotshot.Characters
         private float _sprint;
         private readonly WeaponKick _kick = new();
         private float _firingUntil;        // still firing until then, going by the shots
-        private float _tremble;            // 0..1: how much of the weapon's Tremble, eased
+        private float _tremble;            // 0..1: how much of the weapon's Tremble, eased; builds with its rate of fire
         private Vector2 _sway;
         private Vector2 _bob;              // this frame's bob offset (x side, y up), eye space
         private float _bobAmount;          // 0.. eased: how much bob (gait, and fading in and out)
@@ -257,7 +257,7 @@ namespace Hotshot.Characters
             Pose eye = new(_sightline.EyePosition, _sightline.AimRotation);
             _kick.Update(def, dt, kickBackSpeedup, kickMaxTurn);
             bool firing = Time.time < _firingUntil;
-            _tremble = Mathf.MoveTowards(_tremble, firing ? 1f : 0f, dt / (firing ? TrembleIn : TrembleOut));
+            _tremble = Mathf.MoveTowards(_tremble, firing ? def.firing.RateAt(_shooting.Spin) : 0f, dt / (firing ? TrembleIn : TrembleOut));
             UpdateSway(def, eye.rotation, dt);
             UpdateBob(dt);
             bool sprinting = !_player.IsSeated && _player.IsSprinting && !_shooting.IsAiming;

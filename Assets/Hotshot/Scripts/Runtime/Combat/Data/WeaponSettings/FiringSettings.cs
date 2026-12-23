@@ -35,7 +35,10 @@ namespace Hotshot.Combat
         public bool SpinsUp => spinUp > 0f;
 
         /// <summary>Seconds between shots at this much spin (0 to 1; BarrelSpin).</summary>
-        public float IntervalAt(float spin) => SpinsUp ? interval / Mathf.Lerp(startRate, 1f, spin) : interval;
+        public float IntervalAt(float spin) => interval / RateAt(spin);
+
+        /// <summary>The rate of fire at this much spin, as a share of full speed (Start Rate to 1; always 1 without Spin Up).</summary>
+        public float RateAt(float spin) => SpinsUp ? Mathf.Lerp(startRate, 1f, spin) : 1f;
 
         private const float Slack = 0.12f;   // s: shots reach other machines unevenly
 

@@ -32,7 +32,7 @@ namespace Hotshot.Combat
         [Unit("Hz")][Range(0.5f, 20f)] public float joltFrequency = 8f;
         [Tooltip("How much the jolt rebounds as it settles. 1 = straight back; lower = it dips past rest and back.")]
         [Range(0.1f, 1f)] public float joltDamping = 0.5f;
-        [Tooltip("How far the view trembles, steadily, for as long as it fires. Shots ignore it, like the jolt. Keep it tiny: " +
+        [Tooltip("How far the view trembles, steadily, for as long as it fires. Builds up with the rate of fire on a gun with Spin Up. Shots ignore it, like the jolt. Keep it tiny: " +
                  "over about 0.3 is hard to look at. 0 = none.")]
         [Unit("°")][Min(0f)] public float hum = 0f;
     }

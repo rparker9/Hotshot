@@ -43,6 +43,10 @@ namespace Hotshot.Combat
         public ArcBolt bolt;
         [Tooltip("How thick the bolt from the gun is. The jumps are about 0.09.")]
         [Unit("m")][Min(0.01f)] public float width = 0.17f;
+        [Tooltip("How strong the stream looks from a standstill, as a share of its full look (thickness, wildness, forks, sparks, " +
+                 "light); it grows with the barrel's spin. Lower = a thinner start. 1 = always full. Only with Firing > Spin Up. " +
+                 "The jumps between bodies grow by themselves, as the hits come faster.")]
+        [Range(0.05f, 1f)] public float startLook = 0.35f;
         [Tooltip("How far the stream wanders from its path, as a share of its length. Higher = wilder.")]
         [Range(0f, 0.3f)] public float writhe = 0.06f;
         [Tooltip("How quickly the loose end catches up with your aim. Lower = it trails further and whips more.")]

@@ -106,6 +106,7 @@ MonoBehaviour:
         charge: 20
         bolt: {fileID: 4893823541789758640, guid: 4a829100ac4f3e9489fc9edebc0a2144, type: 3}
         width: 0.1
+        startLook: 0.35
         writhe: 0.06
         follow: 9
         forks: 18
