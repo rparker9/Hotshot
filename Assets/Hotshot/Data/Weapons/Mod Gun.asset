@@ -18,13 +18,11 @@ MonoBehaviour:
     startCarried: 24
     forms:
     - {fileID: 11400000, guid: 2c966ea243d249839a0b5ab82c6c90e4, type: 2}
-    - {fileID: 11400000, guid: e1fa91e6e2b64385a389ade47fd15a5e, type: 2}
   - name: Rifle
     maxCarried: 40
     startCarried: 24
     forms:
     - {fileID: 11400000, guid: 69d49c25c270d4b4dbb985a9932cbb44, type: 2}
-    - {fileID: 11400000, guid: 762a600bb5e74eb79aa18265289f9627, type: 2}
   - name: Minigun
     maxCarried: 240
     startCarried: 150
