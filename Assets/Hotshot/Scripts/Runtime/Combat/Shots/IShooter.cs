@@ -14,6 +14,8 @@ namespace Hotshot.Combat
         Transform Root { get; }
         /// <summary>The vehicle the shooter sits in (casts ignore it: the eye is inside), or null.</summary>
         Transform Vehicle { get; }
+        /// <summary>What the shooter is riding: the vehicle they sit in or stand on (its root), or null. Owner and SERVER.</summary>
+        Transform Ride { get; }
         /// <summary>The shooter's own body, which its cones skip, or null.</summary>
         IWorldBody Body { get; }
         /// <summary>What shots can hit: the world and the Hitbox layer.</summary>
@@ -30,6 +32,8 @@ namespace Hotshot.Combat
         Vector3 MuzzlePosition { get; }
         /// <summary>The shooter's eye as this machine sees it (where a wave's look starts).</summary>
         Vector3 EyePosition { get; }
+        /// <summary>Which way the shooter is aiming, as this machine sees it now (length 1), between shots too.</summary>
+        Vector3 AimDirection { get; }
 
         /// <summary>SERVER: how far behind the shooter's own copy a projectile spawned now would be (s, capped).</summary>
         float ServerCatchUp();

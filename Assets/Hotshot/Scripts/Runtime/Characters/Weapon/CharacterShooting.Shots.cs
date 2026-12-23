@@ -14,10 +14,22 @@ namespace Hotshot.Characters
     {
         Transform IShooter.Root => transform;
         Transform IShooter.Vehicle => SeatedVehicle();
+        Transform IShooter.Ride
+        {
+            get
+            {
+                Transform seated = SeatedVehicle();
+                CharacterMovement movement = _player.Movement;
+                Rigidbody on = seated != null ? seated.GetComponentInParent<Rigidbody>()
+                             : movement == null ? null : IsOwner ? movement.Platform : movement.SyncedDeck;
+                return on != null ? on.transform : null;
+            }
+        }
         IWorldBody IShooter.Body => GetComponent<IWorldBody>();
         int IShooter.HitMask => hitMask;
         LayerMask IShooter.LineOfSightBlockers => lineOfSightBlockers;
         float IShooter.HitTolerance => hitTolerance;
+        Vector3 IShooter.AimDirection => _player.Sightline.AimRotation * Vector3.forward;
 
         float IShooter.ServerCatchUp() => Mathf.Min(HalfRttSeconds(OwnerClientId), MaxCatchUp);
 

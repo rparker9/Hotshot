@@ -6,9 +6,10 @@ namespace Hotshot.Combat
 {
     /// <summary>
     /// The shooter's camera on each shot (WeaponDefinition.punch; PlayerCamera.Punch.cs, first person, own shots
-    /// only). None of it moves the aim: that's Recoil.
+    /// only).
     ///   - Punch: the view widens and shakes at once, then settles over Time.
     ///   - Jolt: a spring that snaps the view up and to the recoil's side, then back. Shots ignore it.
+    ///   - Hum: a steady tremble for as long as it fires. Shots ignore it.
     /// </summary>
     [Serializable]
     public sealed class PunchSettings
@@ -31,5 +32,8 @@ namespace Hotshot.Combat
         [Unit("Hz")][Range(0.5f, 20f)] public float joltFrequency = 8f;
         [Tooltip("How much the jolt rebounds as it settles. 1 = straight back; lower = it dips past rest and back.")]
         [Range(0.1f, 1f)] public float joltDamping = 0.5f;
+        [Tooltip("How far the view trembles, steadily, for as long as it fires. Shots ignore it, like the jolt. Keep it tiny: " +
+                 "over about 0.3 is hard to look at. 0 = none.")]
+        [Unit("°")][Min(0f)] public float hum = 0f;
     }
 }

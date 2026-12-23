@@ -23,6 +23,12 @@ namespace Hotshot.Combat
                  "fit inside Interval.")]
         [Unit("s")][Min(0.01f)] public float burstInterval = 0.07f;
 
+        private const float Slack = 0.12f;   // s: shots reach other machines unevenly
+
+        /// <summary>How long after a shot the gun still counts as firing (s), for looks that last while the trigger is held
+        /// (a stream, spinning coils): the trigger isn't synced, so every machine goes by the shots.</summary>
+        public float Lasting => interval + Slack;
+
         /// <summary>How long a burst lasts, first round to last (s).</summary>
         public float BurstSpan => (burstCount - 1) * burstInterval;
     }

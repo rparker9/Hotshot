@@ -10,7 +10,7 @@ namespace Hotshot.Combat
     ///
     /// What every gun has is grouped, one class each in WeaponSettings/: firing, handling, damage, recoil, punch,
     /// holding, sway, kick, fx, sound. What one shot is, and the settings only that kind of shot has, is its shot type
-    /// (Combat/Shots: HitscanShot, ProjectileShot, WaveShot), picked per asset.
+    /// (Combat/Shots: HitscanShot, ProjectileShot, WaveShot, ArcShot), picked per asset.
     /// </summary>
     [CreateAssetMenu(menuName = "Hotshot/Weapon Definition")]
     public sealed class WeaponDefinition : ScriptableObject
@@ -40,8 +40,8 @@ namespace Hotshot.Combat
         [Tooltip("Fire and impact sounds (every machine, cosmetic).")]
         public SoundSettings sound = new();
 
-        [Tooltip("What a shot is: Hitscan (instant rays), Projectile (flown, can explode or leave something behind) or " +
-                 "Wave (the cone is the shot). Pick it from the dropdown; each has its own settings below it. Picking " +
+        [Tooltip("What a shot is: Hitscan (instant rays), Projectile (flown, can explode or leave something behind), " +
+                 "Wave (the cone is the shot) or Arc (lightning that jumps between bodies). Pick it from the dropdown; each has its own settings below it. Picking " +
                  "another starts it from its defaults (Undo brings the old one back).")]
         [SerializeReference, PickType] public ShotType shot = new HitscanShot();
 
@@ -54,15 +54,18 @@ namespace Hotshot.Combat
             if (modelPrefab == null)
                 Debug.LogWarning($"[WeaponDefinition] {name}: no Model Prefab, so it's invisible in the hands.", this);
             if (shot == null)
-                Debug.LogError($"[WeaponDefinition] {name}: no Shot, so it can't fire. Pick a shot type (Hitscan, Projectile, Wave) in its Shot dropdown.", this);
+                Debug.LogError($"[WeaponDefinition] {name}: no Shot, so it can't fire. Pick a shot type (Hitscan, Projectile, Wave, Arc) in its Shot dropdown.", this);
             else
                 shot.Validate(this);
             if (firing.burstCount > 1 && firing.BurstSpan >= firing.interval)
                 Debug.LogWarning($"[WeaponDefinition] {name}: its burst ({firing.burstCount} rounds, {firing.BurstSpan:0.##} s) " +
                                  $"doesn't fit inside Firing > Interval ({firing.interval:0.##} s). Raise Interval or lower " +
                                  "Burst Count / Burst Interval, or the server will refuse rounds.", this);
-            if (sound.fire == null)
-                Debug.LogWarning($"[WeaponDefinition] {name}: no Fire Sound, so its shots are silent.", this);
+            bool coils = modelPrefab != null && modelPrefab.HasCoils;
+            if (sound.loop != null && !coils)
+                Debug.LogWarning($"[WeaponDefinition] {name}: has a Loop sound, but its gun model has no Coils to play it. Assign Coils on the model's WeaponModel, or clear Loop.", this);
+            if (sound.fire == null && sound.loop == null)
+                Debug.LogWarning($"[WeaponDefinition] {name}: no {(coils ? "Loop sound, so its coils hum silently" : "Fire Sound, so its shots are silent")}.", this);
             if (sound.impact == null)
                 Debug.LogWarning($"[WeaponDefinition] {name}: no Impact Sound, so its hits are silent.", this);
         }

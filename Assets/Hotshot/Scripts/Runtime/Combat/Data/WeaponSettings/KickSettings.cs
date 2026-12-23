@@ -30,5 +30,8 @@ namespace Hotshot.Combat
         [Tooltip("How much it rebounds as it settles. 1 = straight back, no rebound; lower = it swings past rest and " +
                  "back, more the lower it goes.")]
         [Range(0.1f, 1f)] public float damping = 0.45f;
+        [Tooltip("How far the held gun trembles, steadily, for as long as it fires (a stream, not separate shots). On top " +
+                 "of the kick, which can be 0. Scaled hip to aiming like the kick. 0 = none.")]
+        [Unit("°")][Min(0f)] public float tremble = 0f;
     }
 }

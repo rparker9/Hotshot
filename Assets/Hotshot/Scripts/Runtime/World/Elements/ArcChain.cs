@@ -12,19 +12,20 @@ namespace Hotshot.World
         private static readonly List<Elements> Around = new();
 
         /// <summary>First, and up to this many more, in the order the arc goes. The list is yours.</summary>
-        public static List<Elements> From(Elements first, int jumps)
+        /// <param name="never">It doesn't go to this one, or null.</param>
+        public static List<Elements> From(Elements first, int jumps, Elements never = null)
         {
             var chain = new List<Elements> { first };
             for (int i = 0; i < jumps; i++)
             {
-                Elements next = Next(chain);
+                Elements next = Next(chain, never);
                 if (next == null) break;
                 chain.Add(next);
             }
             return chain;
         }
 
-        private static Elements Next(List<Elements> chain)
+        private static Elements Next(List<Elements> chain, Elements never)
         {
             Elements source = chain[^1];
             ElementSettings settings = source.Settings;
@@ -35,7 +36,7 @@ namespace Hotshot.World
             float nearest = 1f;   // as a share of its reach: 1 is as far as it goes
             foreach (Elements other in Around)
             {
-                if (chain.Contains(other)) continue;
+                if (other == never || chain.Contains(other)) continue;
                 Vector3 to = other.Surface(middle);
                 float share = Vector3.Distance(source.Surface(to), to) / (other.Conducts ? settings.conductorReach : settings.arcReach);
                 if (share >= nearest || Elements.Blocked(middle, other.Center)) continue;

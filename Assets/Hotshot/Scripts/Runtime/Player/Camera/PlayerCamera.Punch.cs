@@ -12,6 +12,8 @@ namespace Hotshot.Player
     ///   - Jolt (Jolt Pitch, Jolt Yaw, Jolt Frequency, Jolt Damping): a spring that snaps the view up, and to the side
     ///     the shot's recoil went (ShotSide), then springs back: your head taking the shot. Shots ignore it
     ///     (ICharacterView.AimView), so a gun can feel heavy without being harder to aim. Less while aiming.
+    ///   - Hum (Hum; the Arc Chainer has one): a steady tremble for as long as it fires. Part of the jolt, so shots
+    ///     ignore it too.
     /// </summary>
     public sealed partial class PlayerCamera
     {
@@ -28,6 +30,10 @@ namespace Hotshot.Player
         private float _joltFrequency = 8f, _joltDamping = 0.5f;   // the last shot's gun's
         private Quaternion _joltApplied = Quaternion.identity;   // this frame's jolt, as added to the camera (AimView takes it off)
 
+        private const float HumIn = 0.1f, HumOut = 0.25f;   // s
+        private const float HumSpeed = 22f;                 // shivers a second, about
+        private float _humSize, _hum, _humUntil;            // hum: 0..1, eased
+
         private void BindPunch()
         {
             _shooting = _player != null ? _player.Shooting : null;
@@ -40,6 +46,7 @@ namespace Hotshot.Player
             if (_shooting != null) _shooting.Fired -= OnOwnShot;
             _shooting = null;
             _jolt.Reset();
+            _hum = _humUntil = 0f;
             _joltApplied = Quaternion.identity;
         }
 
@@ -47,6 +54,9 @@ namespace Hotshot.Player
         {
             WeaponDefinition gun = _shooting != null ? _shooting.Weapon : null;
             if (gun == null) return;
+
+            _humSize = gun.punch.hum;
+            _humUntil = Time.time + gun.firing.Lasting;
 
             if (gun.punch.fov > 0f || gun.punch.shake > 0f)
             {
@@ -77,12 +87,20 @@ namespace Hotshot.Player
             return _punchFov * amount;
         }
 
-        /// <summary>This frame's jolt, to turn the view by (up = negative pitch), scaled down as far as you're aiming.</summary>
+        /// <summary>This frame's jolt and hum, to turn the view by (up = negative pitch), scaled down as far as you're aiming.</summary>
         private Quaternion StepJolt(float dt, float ads)
         {
             _jolt.Step(dt, _joltFrequency, _joltDamping);
-            if (_jolt.AtRest) return Quaternion.identity;
-            Vector3 j = _jolt.Value * Mathf.Lerp(1f, joltWhileAiming, ads);
+            bool humming = Time.time < _humUntil;
+            _hum = Mathf.MoveTowards(_hum, humming ? 1f : 0f, dt / (humming ? HumIn : HumOut));
+            float hum = _hum * _humSize;
+            if (_jolt.AtRest && hum <= 0f) return Quaternion.identity;
+
+            Vector3 j = _jolt.AtRest ? Vector3.zero : _jolt.Value;
+            float time = Time.time % 1000f * HumSpeed;
+            j.x += (Mathf.PerlinNoise(_punchSeed + 20f, time) - 0.5f) * 2f * hum;
+            j.y += (Mathf.PerlinNoise(_punchSeed + 30f, time) - 0.5f) * 2f * hum;
+            j *= Mathf.Lerp(1f, joltWhileAiming, ads);
             return Quaternion.Euler(-j.x, j.y, 0f);
         }
     }

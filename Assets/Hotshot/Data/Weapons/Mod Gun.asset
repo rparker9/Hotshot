@@ -30,6 +30,7 @@ MonoBehaviour:
     forms:
     - {fileID: 11400000, guid: 27c25e1352db4ed9a84b345b5b493e71, type: 2}
     - {fileID: 11400000, guid: 2035c88360b5b694c9187ea62f7a5b52, type: 2}
+    - {fileID: 11400000, guid: e041f1dac418ba34abc984d2633be506, type: 2}
   - name: Launcher
     maxCarried: 12
     startCarried: 12

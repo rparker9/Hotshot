@@ -89,6 +89,8 @@ namespace Hotshot.Characters
         private float _blend;              // 0 = animation clips hold the gun, 1 = this pose
         private float _sprint;
         private readonly WeaponKick _kick = new();
+        private float _firingUntil;        // still firing until then, going by the shots
+        private float _tremble;            // 0..1: how much of the weapon's Tremble, eased
         private Vector2 _sway;
         private Vector2 _bob;              // this frame's bob offset (x side, y up), eye space
         private float _bobAmount;          // 0.. eased: how much bob (gait, and fading in and out)
@@ -154,7 +156,10 @@ namespace Hotshot.Characters
 
         private void OnFired()
         {
-            if (_shown != null) _kick.Add(_shown, _shooting.ShotSide, kickBackSpeedup);
+            if (_shown == null) return;
+            _kick.Add(_shown, _shooting.ShotSide, kickBackSpeedup);
+            _firingUntil = Time.time + _shown.firing.Lasting;
+            if (_model != null) _model.OnFired(_shown, _player.IsLocal);
         }
 
         // ============================================================
@@ -217,6 +222,8 @@ namespace Hotshot.Characters
             _blend = 0f;
             _hasLastAim = false;
             _kick.Reset();
+            _firingUntil = 0f;
+            _tremble = 0f;
         }
 
         /// <summary>Per-frame presentation. CharacterRoot calls this, in its frame order.</summary>
@@ -250,6 +257,8 @@ namespace Hotshot.Characters
 
             Pose eye = new(_sightline.EyePosition, _sightline.AimRotation);
             _kick.Update(def, dt, kickBackSpeedup, kickMaxTurn);
+            bool firing = Time.time < _firingUntil;
+            _tremble = Mathf.MoveTowards(_tremble, firing ? 1f : 0f, dt / (firing ? TrembleIn : TrembleOut));
             UpdateSway(def, eye.rotation, dt);
             UpdateBob(dt);
             bool sprinting = !_player.IsSeated && _player.IsSprinting && !_shooting.IsAiming;
@@ -299,10 +308,22 @@ namespace Hotshot.Characters
 
             // Kick: turned (up = negative pitch), then pushed back toward the eyes.
             Vector3 turn = _kick.Turn * Mathf.Lerp(kickTiltHipAds.x, kickTiltHipAds.y, ads);
+            if (_tremble > 0f && def.kick.tremble > 0f)
+                turn += Shiver() * (def.kick.tremble * _tremble * Mathf.Lerp(kickTiltHipAds.x, kickTiltHipAds.y, ads));
             rot = Quaternion.Euler(-turn.x, turn.y, turn.z) * rot;
             pos.z -= _kick.Back;
 
             return new Pose(eye.position + eye.rotation * pos, eye.rotation * rot);
+        }
+
+        private const float TrembleIn = 0.1f, TrembleOut = 0.25f;   // s
+        private const float TrembleSpeed = 17f;   // shivers a second, about
+
+        /// <summary>A steady shiver: about -1 to 1 on each axis, never still.</summary>
+        private static Vector3 Shiver()
+        {
+            float time = Time.time % 1000f * TrembleSpeed;
+            return new Vector3(Mathf.PerlinNoise(time, 3f) - 0.5f, Mathf.PerlinNoise(time, 13f) - 0.5f, Mathf.PerlinNoise(time, 23f) - 0.5f) * 2f;
         }
 
         /// <summary>

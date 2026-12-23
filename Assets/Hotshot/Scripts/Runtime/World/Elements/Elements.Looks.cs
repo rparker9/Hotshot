@@ -20,10 +20,12 @@ namespace Hotshot.World
 
             public Vector3 From;
             public ulong[] Bodies;
+            public bool JumpsOnly;   // a stream's: its gun shows the first part itself, and the jumps stay on (ArcLink)
 
             public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
             {
                 NetPosition.Serialize(s, ref From);
+                s.SerializeValue(ref JumpsOnly);
                 byte count = s.IsWriter ? (byte)Mathf.Min(Bodies.Length, MaxBodies) : (byte)0;
                 s.SerializeValue(ref count);
                 if (s.IsReader) Bodies = new ulong[Mathf.Min(count, MaxBodies)];
@@ -33,6 +35,7 @@ namespace Hotshot.World
 
         private const float ArcTime = 0.2f, CrawlTime = 0.09f;   // s
         private const float ArcWidth = 0.09f, CrawlWidth = 0.035f;   // m
+        private const float LinkWrithe = 0.07f;   // share of a steady jump's length
         private const float ZapLife = 3f;
 
         private static readonly int SmoothnessId = Shader.PropertyToID("_Smoothness");
@@ -50,12 +53,14 @@ namespace Hotshot.World
         private float _soaked, _dripDue, _crawlDue;   // soaked: 0 dry to 1, eased
 
         /// <summary>SERVER: show an arc from a point through these bodies, in order, on every machine. Called on the first.</summary>
-        public void ServerShowArc(Vector3 from, IReadOnlyList<Elements> bodies)
+        /// <param name="jumpsOnly">One moment of a stream: the bolt to the first body is shown already (by the gun), and the
+        /// jumps are steady streams, kept on by calling this again, not flashes.</param>
+        public void ServerShowArc(Vector3 from, IReadOnlyList<Elements> bodies, bool jumpsOnly = false)
         {
-            if (!RequireServer()) return;
+            if (!RequireServer() || (jumpsOnly && bodies.Count < 2)) return;
             var ids = new ulong[bodies.Count];
             for (int i = 0; i < ids.Length; i++) ids[i] = bodies[i].NetworkObjectId;
-            ArcClientsRpc(new ArcPath { From = from, Bodies = ids });
+            ArcClientsRpc(new ArcPath { From = from, Bodies = ids, JumpsOnly = jumpsOnly });
         }
 
         [Rpc(SendTo.ClientsAndHost)]
@@ -67,9 +72,15 @@ namespace Hotshot.World
             {
                 if (!NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(id, out NetworkObject other) ||
                     !other.TryGetComponent(out Elements next) || !next.enabled) continue;   // gone since
+                if (last == null && path.JumpsOnly)
+                {
+                    last = next;
+                    continue;
+                }
                 if (last != null) from = last.Surface(next.Center);
                 Vector3 to = next.Surface(from);
-                ArcBolt.Play(settings.arc, from, to, ArcWidth, ArcTime);
+                if (path.JumpsOnly) ArcLink.Renew(settings.arc, last, next, ArcWidth, LinkWrithe);
+                else ArcBolt.Play(settings.arc, from, to, ArcWidth, ArcTime);
                 if (settings.zap != null)
                     FxPool.Play(settings.zap, to, Quaternion.LookRotation(from == to ? Vector3.up : from - to), life: ZapLife);
                 last = next;
