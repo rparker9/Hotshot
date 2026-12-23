@@ -15,23 +15,24 @@ MonoBehaviour:
   families:
   - name: Shotgun
     maxCarried: 36
-    startCarried: 24
+    startCarried: 36
     forms:
     - {fileID: 11400000, guid: 2c966ea243d249839a0b5ab82c6c90e4, type: 2}
   - name: Rifle
-    maxCarried: 40
-    startCarried: 24
+    maxCarried: 90
+    startCarried: 90
     forms:
     - {fileID: 11400000, guid: 69d49c25c270d4b4dbb985a9932cbb44, type: 2}
+    - {fileID: 11400000, guid: a8aa83d99f8fc5b4c858ccc8b688ed3c, type: 2}
   - name: Minigun
     maxCarried: 240
-    startCarried: 150
+    startCarried: 240
     forms:
     - {fileID: 11400000, guid: 27c25e1352db4ed9a84b345b5b493e71, type: 2}
     - {fileID: 11400000, guid: 2035c88360b5b694c9187ea62f7a5b52, type: 2}
   - name: Launcher
     maxCarried: 12
-    startCarried: 6
+    startCarried: 12
     forms:
     - {fileID: 11400000, guid: c861b4b7da2b4a94b64edf6180ca826d, type: 2}
     - {fileID: 11400000, guid: b0529a526d104cf4bb7653b673d1a074, type: 2}

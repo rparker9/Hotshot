@@ -42,12 +42,12 @@ namespace Hotshot.Combat
 
             // Which way round it spirals from: different for each shot, the same on every machine (the direction is sent).
             // So are its width, how tight it coils (the wide ones looser, or they'd whip round) and which way it turns.
-            _phase = Draw(direction, 1f) * Mathf.PI * 2f;
-            _seed = Draw(direction, 2f) * 100f;
-            float size = Draw(direction, 3f);
+            _phase = ShotDraw.From(direction, 1f) * Mathf.PI * 2f;
+            _seed = ShotDraw.From(direction, 2f) * 100f;
+            float size = ShotDraw.From(direction, 3f);
             _wide = Mathf.Lerp(1f, Mathf.Lerp(0.4f, 1.5f, size), settings.spiralChaos);
             _coil = Mathf.Lerp(1f, Mathf.Lerp(1.5f, 0.7f, size), settings.spiralChaos);
-            if (settings.spiralChaos > 0f && Draw(direction, 4f) < 0.5f) _coil = -_coil;
+            if (settings.spiralChaos > 0f && ShotDraw.From(direction, 4f) < 0.5f) _coil = -_coil;
 
             if (TryMiddle(out Vector3 middle))
             {
@@ -141,13 +141,6 @@ namespace Hotshot.Combat
 
         /// <summary>Smooth noise along the path, about -1..1, different for each bolt and each use (row).</summary>
         private float Waver(float along, float row) => Mathf.PerlinNoise(along / WaverLength, _seed + row) * 2f - 1f;
-
-        /// <summary>A number 0..1 from the shot's direction: random from shot to shot, the same on every machine.</summary>
-        private static float Draw(Vector3 direction, float salt)
-        {
-            float mix = Mathf.Sin(Vector3.Dot(direction, new Vector3(129.898f, 782.33f, 377.19f)) + salt * 1.7f) * 437.585f;
-            return mix - Mathf.Floor(mix);
-        }
 
         /// <summary>The middle of the target's hitbox on this machine. False = none, or it's dead or gone.</summary>
         private bool TryMiddle(out Vector3 middle)

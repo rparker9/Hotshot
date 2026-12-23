@@ -1,0 +1,135 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9c68b9b789f43224eb6b1b9473aff7a6, type: 3}
+  m_Name: Rifle - Prismatic Lancer
+  m_EditorClassIdentifier: Assembly-CSharp::WeaponDefinition
+  modelPrefab: {fileID: -2096274912089651938, guid: 502ddd943ec7d564b8a897025c4e18a1, type: 3}
+  firing:
+    automatic: 0
+    interval: 0.45
+    burstCount: 3
+    burstInterval: 0.12
+  handling:
+    drawTime: 0.2
+    adsTime: 0.18
+    adsFov: 0.5
+  damage:
+    amount: 12
+    range: 120
+    falloff:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 0.85
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  recoil:
+    pitch: 0.5
+    yaw: 0.5
+    returnSpeed: 12
+  punch:
+    fov: 0.8
+    shake: 0.15
+    time: 0.1
+    joltPitch: 0.7
+    joltYaw: 0.25
+    joltFrequency: 11
+    joltDamping: 0.45
+  holding:
+    hipPosition: {x: 0.14, y: -0.35, z: 0.15}
+    hipRotation: {x: 0, y: 0, z: 0}
+    adsSightPosition: {x: 0, y: -0.04, z: 0.2}
+  sway:
+    amount: 0.2
+    max: 7
+    smoothing: 8
+    adsSteadiness: 0.25
+  kick:
+    pitch: 1
+    yaw: 1
+    roll: 1
+    back: 0.1
+    frequency: 2.2
+    damping: 0.45
+  fx:
+    tracer: {fileID: 0}
+    muzzleFlash: {fileID: 4989447846221461375, guid: 1aae52d24b6c02e4bafcfe8f0c41b1c5, type: 3}
+    impact: {fileID: 8423550820012653042, guid: 2b1de2e4685b26d439a516865c1d1d03, type: 3}
+    impactOnBodies: 1
+  sound:
+    fire: {fileID: 11400000, guid: 2494068d89296204f8bc601838b1a67a, type: 2}
+    impact: {fileID: 11400000, guid: 556a2b977f57ac9478344e77ddcea235, type: 2}
+  shot:
+    rid: 1000
+  selfLaunchHeight: 0
+  references:
+    version: 2
+    RefIds:
+    - rid: 1000
+      type: {class: ProjectileShot, ns: Hotshot.Combat, asm: Hotshot.Combat}
+      data:
+        pellets: 1
+        spreadDegrees: 0.1
+        hipSpreadMultiplier: 1.5
+        onImpact:
+        - rid: 1001
+        speed: 250
+        gravityScale: 0
+        radius: 0.05
+        lifetime: 0.6
+        visual: {fileID: 5521944892768265479, guid: cd39bd2afecee514b9a84fb44a4d5f4e, type: 3}
+        homing:
+          turnRate: 0
+          angle: 8
+          range: 50
+          overshoot: 3
+          pullDistance: 12
+          pull: 400
+          drag: 3
+          orbitSpeed: 40
+          settle: 1
+          orbitTime: 2.5
+          spiralAfter: 0
+          spiralWidth: 6
+          spiralGrow: 60
+          spiralPitch: 15
+          spiralChaos: 0.8
+        hitDamage: 1
+        refract:
+          shards: 1
+          spread: 35
+          bounces: 3
+          shardDamage: 6
+          shardSpeed: 120
+          shardRange: 60
+    - rid: 1001
+      type: {class: PushEffect, ns: Hotshot.Combat, asm: Hotshot.Combat}
+      data:
+        impulse: 5
+        characterImpulse: 30

@@ -32,6 +32,8 @@ namespace Hotshot.Combat
         [Tooltip("It does the weapon's Damage to what it hits directly (with hitbox multipliers), and the body hit flinches. " +
                  "Off for shells whose Blast (On Impact) does the damage; on with a Blast as well, both hurt.")]
         public bool hitDamage = true;
+        [Tooltip("Shatters at its first hit into shards that bounce on (the Prismatic Lancer). Shards 0 = off.")]
+        public RefractSettings refract = new();
 
         public override ShotPayload OwnerFire(WeaponDefinition def, IShooter shooter, Vector3 origin, Vector3 way)
         {

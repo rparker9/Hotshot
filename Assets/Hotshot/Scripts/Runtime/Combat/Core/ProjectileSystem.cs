@@ -14,6 +14,7 @@ namespace Hotshot.Combat
     /// Both start from the same origin and direction, so they fly the same arc. They can disagree
     /// slightly against moving targets, which only affects FX, never damage. A homing shot's copies each fly to
     /// their own machine's copy of its target (HomingFlight).
+    /// A refracting shot's bolt ends at its first hit and leaves shards, projectiles of their own that bounce (RefractSettings).
     /// </summary>
     public sealed class ProjectileSystem : MonoBehaviour
     {
@@ -48,6 +49,12 @@ namespace Hotshot.Combat
             public ulong AttackerClientId;
             public bool Authoritative;
             public HomingFlight Homing;   // steers it; null = flies straight
+            public float Damage;          // its direct hit
+            public float Life;            // s: gone at this age (a homing one: HomingFlight.Life)
+            public Vector3 Fired;         // the way the shot was fired: shards are drawn from it
+            public bool IsShard;
+            public int BouncesLeft;       // shards
+            public Transform GoingThrough;   // shards: the body it just hurt, ignored until it hits something else
             public Transform Visual;
             public Vector3 VisualOffset;
         }
@@ -69,6 +76,9 @@ namespace Hotshot.Combat
                 IgnoreVehicle = ignoreVehicle,
                 AttackerClientId = attackerClientId,
                 Authoritative = authoritative,
+                Damage = def.damage.amount,
+                Life = shot.lifetime,
+                Fired = direction.normalized,
                 VisualOffset = visualStart - origin,
             };
 
@@ -137,17 +147,98 @@ namespace Hotshot.Combat
 
             if (length > 0f &&
                 ShotQuery.Cast(p.Position, delta / length, p.Shot.radius, length, p.Mask,
-                                p.IgnoreShooter, p.IgnoreVehicle, out RaycastHit hit))
+                                p.IgnoreShooter, p.IgnoreVehicle, p.GoingThrough, out RaycastHit hit))
             {
+                Vector3 way = delta / length;
+                Vector3 center = p.Position + way * hit.distance;
+                float left = dt * (1f - hit.distance / length);   // of this step, after the hit
                 p.Position = hit.point;
                 Land(p, hit);
-                return true;
+                if (!p.Shot.refract.On || !Refract(p, hit, way, center, left)) return true;
+
+                p.Age += dt - left;
+                return p.Age >= p.Life || (left > 1e-5f && Step(p, left));   // the shard flies on
             }
 
             p.Position = next;
             p.Velocity += gravity * dt;
             p.Age += dt;
-            return p.Age >= (p.Homing != null ? p.Homing.Life : p.Shot.lifetime);
+            return p.Age >= (p.Homing != null ? p.Homing.Life : p.Life);
+        }
+
+        /// <summary>
+        /// A refracting shot hit something. The bolt: breaks into shards, and ends. A shard: bounces off, or goes on through
+        /// a body, while it has bounces left. Returns true if this projectile flies on.
+        /// </summary>
+        private bool Refract(Projectile p, RaycastHit hit, Vector3 way, Vector3 center, float left)
+        {
+            RefractSettings refract = p.Shot.refract;
+            Transform body = hit.collider.TryGetComponent(out Hitbox hitbox) && HitReactions.Of(hitbox) != null
+                ? hitbox.Owner.transform : null;   // the truck and props have no reactions: shots bounce off them
+            Vector3 onward = body != null ? way : Vector3.Reflect(way, hit.normal);
+            Vector3 from = body != null ? center : center + hit.normal * 0.02f;   // clear of the surface
+
+            if (!p.IsShard)
+            {
+                for (int i = 0; i < refract.shards; i++)
+                {
+                    Vector3 direction = refract.Fan(onward, p.Fired, i);
+                    float outward = Vector3.Dot(direction, hit.normal);
+                    if (body == null && outward < 0.1f) direction = (direction + hit.normal * (0.1f - outward)).normalized;   // not into the wall
+                    AddShard(p, from, direction, body, left);
+                }
+                return false;
+            }
+
+            if (p.BouncesLeft <= 0) return false;
+            p.BouncesLeft--;
+            p.GoingThrough = body;
+            p.Position = from;
+            if (body != null) return true;
+
+            p.Velocity = onward * p.Velocity.magnitude;
+            if (p.Visual != null)
+            {
+                p.Visual.GetComponentsInChildren(_streaks);
+                foreach (PlasmaStreak streak in _streaks) streak.StartFrom(from);
+            }
+            return true;
+        }
+
+        private void AddShard(Projectile bolt, Vector3 from, Vector3 direction, Transform goingThrough, float left)
+        {
+            RefractSettings refract = bolt.Shot.refract;
+            var p = new Projectile
+            {
+                Def = bolt.Def,
+                Shot = bolt.Shot,
+                Position = from,
+                Velocity = direction * refract.shardSpeed,
+                Mask = bolt.Mask,
+                IgnoreShooter = bolt.IgnoreShooter,
+                IgnoreVehicle = bolt.IgnoreVehicle,
+                AttackerClientId = bolt.AttackerClientId,
+                Authoritative = bolt.Authoritative,
+                Damage = refract.shardDamage,
+                Life = refract.shardRange / refract.shardSpeed,
+                Fired = bolt.Fired,
+                IsShard = true,
+                BouncesLeft = refract.bounces,
+                GoingThrough = goingThrough,
+            };
+            if (!p.Authoritative && p.Shot.visual != null)
+            {
+                p.Visual = FxPool.Play(p.Shot.visual, from, Quaternion.LookRotation(direction), life: p.Life + 1f, waitsForRelease: true).transform;
+                ShowBolt(p.Visual, true);
+            }
+
+            if (left > 1e-5f && Step(p, left))   // the rest of the step the bolt broke in
+            {
+                Kill(p);
+                return;
+            }
+            _active.Add(p);
+            UpdateVisual(p);
         }
 
         private void Land(Projectile p, RaycastHit hit)
@@ -155,6 +246,7 @@ namespace Hotshot.Combat
             if (p.Authoritative)
             {
                 if (p.Shot.hitDamage) ServerHitDamage(p, hit);
+                if (p.IsShard) return;   // only their damage: no push, no stagger
                 ImpactEffect.ServerApplyAll(p.Shot.onImpact, new Impact
                 {
                     Weapon = p.Def,
@@ -176,19 +268,20 @@ namespace Hotshot.Combat
             if (p.Shot.hitDamage && hit.collider.TryGetComponent(out Hitbox hitbox))
             {
                 body = HitReactions.Of(hitbox);
-                body?.Flinch(hit.point, p.Velocity.normalized, HitReactions.Strength(p.Def.damage.amount * hitbox.Multiplier));
+                body?.Flinch(hit.point, p.Velocity.normalized, HitReactions.Strength(p.Damage * hitbox.Multiplier));
             }
-            HitReactions.PlayImpact(body, p.Def.fx.impact, p.Def.sound.impact, hit.point, hit.normal, withSound: true,
+            HitReactions.PlayImpact(body, p.Def.fx.impact, p.Def.sound.impact, hit.point, hit.normal,
+                                    withSound: !p.IsShard || body != null,   // a burst bounces dozens of times: only hits on bodies sound
                                     worldOnBodies: p.Def.fx.impactOnBodies, on: hit.collider);
         }
 
-        /// <summary>SERVER: the weapon's Damage to what it hit directly, with its hitbox's multiplier.</summary>
+        /// <summary>SERVER: its damage (the weapon's, or a shard's) to what it hit directly, with its hitbox's multiplier.</summary>
         private static void ServerHitDamage(Projectile p, RaycastHit hit)
         {
             if (!hit.collider.TryGetComponent(out Hitbox hitbox) || hitbox.Owner == null || !hitbox.Owner.DamagedByPlayers) return;
             hitbox.Owner.ServerApplyDamage(new DamageInfo
             {
-                Amount = p.Def.damage.amount * hitbox.Multiplier,
+                Amount = p.Damage * hitbox.Multiplier,
                 Point = hit.point,
                 Direction = p.Velocity.normalized,
                 AttackerClientId = p.AttackerClientId,

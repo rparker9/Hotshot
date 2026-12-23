@@ -58,6 +58,9 @@ namespace Hotshot.Combat
             Show();
         }
 
+        /// <summary>The bolt bounced here: its tail grows out of this point again, so it never sticks through the wall.</summary>
+        public void StartFrom(Vector3 point) => _from = point;
+
         private void OnDisable()   // the bolt landed and only its trail is left
         {
             if (_line != null) _line.enabled = false;

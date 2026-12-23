@@ -15,9 +15,9 @@ MonoBehaviour:
   modelPrefab: {fileID: -2096274912089651938, guid: 502ddd943ec7d564b8a897025c4e18a1, type: 3}
   firing:
     automatic: 1
-    interval: 0.07
+    interval: 0.06
     burstCount: 1
-    burstInterval: 0.07
+    burstInterval: 0.01
   handling:
     drawTime: 0.1
     adsTime: 0.18
@@ -121,6 +121,13 @@ MonoBehaviour:
           spiralPitch: 15
           spiralChaos: 0.8
         hitDamage: 1
+        refract:
+          shards: 0
+          spread: 35
+          bounces: 3
+          shardDamage: 6
+          shardSpeed: 120
+          shardRange: 60
     - rid: 1001
       type: {class: PushEffect, ns: Hotshot.Combat, asm: Hotshot.Combat}
       data:
