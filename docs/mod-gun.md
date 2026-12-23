@@ -33,7 +33,7 @@ Each color is a kind of energy, after Jak's eco (revised 2026-12-23; the energy 
 | Yellow (Rifle) | Range: precision, and something else (open) | Tri-Lancer, Prismatic Lancer, a third (open) |
 | Blue (Minigun) | Speed: electricity, and something else (open) | Torrent, Hornet Drill, Arc Chainer |
 | Green | Life (open) | Vineshot, the rest open |
-| Dark, purple (Launcher) | Area and gravity, and something else (open) | Launcher, Gravity Well, Zero-G Shell |
+| Dark, purple (Launcher) | Area, gravity and chaos | Havoc, Gravity Well, Zero-G Shell |
 | Light, white | Open | Open |
 
 Every gun has a different use. Every Minigun form fires slowly at first and spins up to full speed over 2.5 s of holding the trigger.
@@ -54,7 +54,14 @@ Every gun has a different use. Every Minigun form fires slowly at first and spin
 - **Arc Chainer:** rapid chain lightning that jumps between targets and through metal and wet things. Built (Minigun's third form): an unbroken stream (about 8 hits a second at 8 damage, 30 m) that latches onto the body nearest the crosshair within 12°, then 4 jumps at 75% each. Weak on one target, strong on a crowd; stuns a person held under it in under a second. Your own truck passes it on unharmed while you ride it (`character-system.md`, Lightning).
 - **Gravity Well:** pulls everything in, then lets go. Prototype built: a lobbed shell (Launcher's second form, for now) leaves a well that pulls everything to its middle the same, whatever it weighs, for about a second, then drops it (`world-bodies.md`).
 - **Zero-G Shell:** anti-gravity field (like Jak 3's Mass Inverter) that paralyzes anything inside, enemies, players and vehicles alike, and floats it up; it falls and takes some damage when the field ends. Prototype built: Launcher's third form lobs a shell that stands a 6 s column on the ground where it lands; cyan rings spread over the ground and particles rise inside (`world-bodies.md`).
-- **Launcher:** the base: a lobbed shell that explodes. Built.
+- **Havoc** (not built; will be Dark's base, replacing the Launcher): it breaks gravity, and every object falls in its own direction. You choose where and how much, not what happens next.
+  - A jagged burst of dark lightning forks out in front of you and grabs everything it touches. For about 2 s each thing falls a random way, and that way keeps changing. The damage comes from what they crash into, so a cramped room full of junk is deadlier than an open field.
+  - Hold to charge: more things, more violently, while the core strains, shakes and spits lightning. Hold too long and it goes off in your hands, with you in the middle.
+  - A tap grabs one or two things for 1 round. A full charge takes about 1.5 s and 3 rounds, then shakes violently for about 1 s before it goes off by itself.
+  - Caught in it yourself, you're limp, as in a knockdown, and thrown about for the full 2 s, then get up. The crashes hurt but don't kill you outright.
+  - Friends and loose props are thrown too. The vehicle lurches and skids, but isn't flung around like a crate.
+- **Dark's other two:** the Zero-G Shell will become a slow, drifting orb that swallows what it passes and carries it along, floating (not built: it's still lobbed). Only the Gravity Well stays lobbed. The gun itself: claws around a straining dark core, shared by all three (needs a model).
+- **Launcher:** a lobbed shell that explodes. Built; still Dark's base until Havoc replaces it.
 - **Vineshot** (not built): a hookshot like Zelda's. It pulls you to things that are fixed or heavier than you, and lighter, loose things to you. The vine is stretchy, like a rubber band. It can also tie two things together like a physics rope, and it takes health from the target and gives it to the user.
 
 ## Special form (later, speculative)
