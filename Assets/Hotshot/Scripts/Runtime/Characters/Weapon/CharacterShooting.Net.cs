@@ -28,6 +28,7 @@ namespace Hotshot.Characters
 
         // ---- Server ----
         private readonly ShotValidator[] _validators = new ShotValidator[CharacterLoadout.FamilyCount];   // per family
+        private readonly BarrelSpin _serverSpin = new();   // from the shots it accepted; caps how fast they may come
         private readonly ushort[] _serverSerial = new ushort[CharacterLoadout.FamilyCount];
 
         // ============================================================
@@ -46,7 +47,7 @@ namespace Hotshot.Characters
 
                 WeaponDefinition def = _loadout.WeaponOf(f);
                 _validators[f] = def != null
-                    ? new ShotValidator(def, originTolerance, burstAllowance, Time.time)
+                    ? new ShotValidator(def, _serverSpin, originTolerance, burstAllowance, Time.time)
                     : null;
             }
         }
@@ -119,6 +120,7 @@ namespace Hotshot.Characters
         private void ShotClientsRpc(ShotPayload shot)
         {
             WeaponDefinition def = Weapon;
+            if (def != null) _spin.Fired(def.firing, Time.time);
             if (def != null && def.shot != null) def.shot.Present(def, this, shot);   // gone: they switched away before this arrived
             ShotSide = Random.Range(-1f, 1f);   // looks only: our own roll, not the shooter's
             Fired?.Invoke();

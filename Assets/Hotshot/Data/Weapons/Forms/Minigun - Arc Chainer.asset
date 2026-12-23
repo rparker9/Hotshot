@@ -18,6 +18,9 @@ MonoBehaviour:
     interval: 0.12
     burstCount: 1
     burstInterval: 0.07
+    spinUp: 2.5
+    windDown: 1.5
+    startRate: 0.35
   handling:
     drawTime: 0.1
     adsTime: 0.18

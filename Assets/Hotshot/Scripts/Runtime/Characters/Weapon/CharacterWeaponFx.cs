@@ -89,7 +89,7 @@ namespace Hotshot.Characters
                 _humVolume = _humSound.SetUpLoop(_hum, spatial: _player == null || !_player.IsLocal) ? _hum.volume : 0f;   // SoundDef logged why
                 _hum.volume = 0f;
             }
-            if (_humVolume > 0f) _humUntil = Time.time + gun.firing.Lasting;
+            if (_humVolume > 0f) _humUntil = Time.time + _weapon.FiringLasts;
         }
 
         private void LateUpdate()

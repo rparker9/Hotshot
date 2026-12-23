@@ -95,6 +95,8 @@ namespace Hotshot.Characters
                 sheet.Section("Gun");
                 WeaponDefinition weapon = _loadout.InHandWeapon;
                 sheet.Row("In hand", weapon != null ? weapon.name : "holstered");
+                if (weapon != null && _root.Shooting != null && weapon.firing.SpinsUp)
+                    sheet.Row("Spin", $"{_root.Shooting.Spin * 100f:0}%  ({1f / weapon.firing.IntervalAt(_root.Shooting.Spin):0.0} shots/s)");
                 if (weapon != null) sheet.Row("Ammo", $"{_loadout.Ammo(_loadout.InHand)}");
                 KickRows(sheet);
             }

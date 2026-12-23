@@ -19,16 +19,20 @@ namespace Hotshot.Characters
             RejectAndResync,    // plausible but not allowed right now (too fast): tell the owner its shot won't count
         }
 
+        private const float SpinBenefit = 0.15f;   // how much faster than its own count the server lets the barrel be: lag blurs it
+
         private readonly WeaponDefinition _weapon;
+        private readonly BarrelSpin _spin;   // the shooter's: outlasts this, so a new form keeps the barrel turning
         private readonly float _originTolerance;
         private readonly int _burstAllowance;
 
         private float _fireTokens;
         private float _lastTokenTime;
 
-        public ShotValidator(WeaponDefinition weapon, float originTolerance, int burstAllowance, float now)
+        public ShotValidator(WeaponDefinition weapon, BarrelSpin spin, float originTolerance, int burstAllowance, float now)
         {
             _weapon = weapon;
+            _spin = spin;
             _originTolerance = originTolerance;
             _burstAllowance = burstAllowance;
 
@@ -49,14 +53,17 @@ namespace Hotshot.Characters
             if (!((origin - serverEye).sqrMagnitude <= _originTolerance * _originTolerance)) return Verdict.Reject;
 
             // Token bucket: refills at the weapon's fire rate (a burst's rounds each count, over its Interval), and holds
-            // a whole burst plus the allowance, so a burst and bunched packets still pass.
+            // a whole burst plus the allowance, so a burst and bunched packets still pass. A gun that spins up refills at the
+            // rate its barrel has reached, going by the shots accepted so far.
             FiringSettings firing = _weapon.firing;
-            _fireTokens = Mathf.Min(Capacity, _fireTokens + (now - _lastTokenTime) * firing.burstCount / firing.interval);
+            float interval = firing.IntervalAt(Mathf.Min(1f, _spin.IfFired(firing, now) + SpinBenefit));
+            _fireTokens = Mathf.Min(Capacity, _fireTokens + (now - _lastTokenTime) * firing.burstCount / interval);
             _lastTokenTime = now;
 
             if (_fireTokens < 1f) return Verdict.RejectAndResync;
 
             _fireTokens -= 1f;
+            _spin.Fired(firing, now);
             return Verdict.Accept;
         }
     }

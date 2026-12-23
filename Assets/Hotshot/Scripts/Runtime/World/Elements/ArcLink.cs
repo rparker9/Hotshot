@@ -10,7 +10,9 @@ namespace Hotshot.World
     [DefaultExecutionOrder(110)]   // LateUpdate: after the bodies have moved
     public sealed class ArcLink : MonoBehaviour
     {
-        private const float Hold = 0.3f;   // s it stays on after a jump: longer than any stream gun's interval, plus lag
+        // How long it stays on after a jump (s): a bit longer than the last two were apart, since a gun spinning up strikes
+        // slowly at first. The first one can't know, so it gets the most.
+        private const float HoldLeast = 0.25f, HoldMost = 0.55f, HoldSlack = 0.15f;
         private const float FadeIn = 0.04f, FadeOut = 0.12f;   // s
         private const float Bow = 0.12f;   // it arches upward by this share of its length
 
@@ -18,7 +20,7 @@ namespace Hotshot.World
 
         private (Elements From, Elements To) _ends;
         private ArcStream _stream;
-        private float _until, _level, _width, _writhe;
+        private float _renewed, _until, _level, _width, _writhe;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics() => s_links.Clear();
@@ -27,6 +29,7 @@ namespace Hotshot.World
         public static void Renew(ArcBolt looks, Elements from, Elements to, float width, float writhe)
         {
             if (looks == null) return;   // ElementSettings' OnValidate says so
+            float hold = HoldMost;
             if (!s_links.TryGetValue((from, to), out ArcLink link) || link == null)
             {
                 link = new GameObject("Arc Link").AddComponent<ArcLink>();
@@ -34,9 +37,11 @@ namespace Hotshot.World
                 link._stream = ArcStream.Make(looks, "Stream", link.transform);
                 s_links[(from, to)] = link;
             }
+            else hold = Mathf.Clamp((Time.time - link._renewed) * 1.2f + HoldSlack, HoldLeast, HoldMost);
+            link._renewed = Time.time;
             link._width = width;
             link._writhe = writhe;
-            link._until = Time.time + Hold;
+            link._until = Time.time + hold;
         }
 
         private void LateUpdate()

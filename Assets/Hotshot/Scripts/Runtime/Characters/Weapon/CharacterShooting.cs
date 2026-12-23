@@ -67,6 +67,9 @@ namespace Hotshot.Characters
         private CharacterAim _aim;          // owner: recoil kicks it
         private ICharacterView _camera;  // a person's: shots aim at what's under its crosshair (null for an NPC)
 
+        private readonly BarrelSpin _spin = new();   // this machine's, from the shots it sees; paces the owner's
+        private int _spinHand = CharacterLoadout.Holstered;
+
         // ---- Owner (predicted) ----
         private readonly int[] _uncounted = new int[CharacterLoadout.FamilyCount];   // per family: shots fired the synced pool doesn't show yet
         private readonly int[] _seenAmmo = new int[CharacterLoadout.FamilyCount];    // per family: the synced pool, last frame
@@ -120,6 +123,10 @@ namespace Hotshot.Characters
         public bool IsDrawing => Time.time < _drawEndTime;
 
         // ---- For presentation (all machines) ----
+        /// <summary>How fast the barrel is spinning, 0 to 1 (always 1 for a gun without Spin Up, or none).</summary>
+        public float Spin => Weapon != null ? _spin.At(Weapon.firing, Time.time) : 1f;
+        /// <summary>How long after its last shot the gun still counts as firing (s).</summary>
+        public float FiringLasts => Weapon != null ? Weapon.firing.Lasting(Spin) : 0f;
         /// <summary>Aiming down sights (synced).</summary>
         public bool IsAiming => _aiming.Value;
 
@@ -159,6 +166,7 @@ namespace Hotshot.Characters
         private void Update()
         {
             if (IsServer) ServerTrackGuns();
+            TrackSpin();
             if (!IsOwner) return;
 
             TrackGuns();
@@ -203,12 +211,24 @@ namespace Hotshot.Characters
             }
 
             if (!Weapon.firing.automatic) _semiAutoLatched = true;
-            _nextFireTime = Time.time + Weapon.firing.interval;
+            _nextFireTime = Time.time + Weapon.firing.IntervalAt(_spin.IfFired(Weapon.firing, Time.time));
             _burstLeft = Weapon.firing.burstCount - 1;
             _nextBurstRoundTime = Time.time + Weapon.firing.burstInterval;
             _burstWeapon = Weapon;
             _burstHand = hand;
             FireRound(hand);
+        }
+
+        /// <summary>Every machine: the barrel stops when the gun is put away or swapped for another family's, or its holder goes
+        /// down. Another form of the same family keeps it spinning.</summary>
+        private void TrackSpin()
+        {
+            int hand = _loadout.InHand;
+            bool down = _player.Ragdoll != null && _player.Ragdoll.IsDownSynced;
+            if (hand == _spinHand && IsArmed && !down) return;
+            _spinHand = hand;
+            _spin.Reset();
+            _serverSpin.Reset();
         }
 
         /// <summary>OWNER: the rest of a burst, Burst Interval apart. Stops if the gun changes, is put away or runs dry.</summary>
@@ -231,6 +251,7 @@ namespace Hotshot.Characters
         {
             _uncounted[hand]++;
             _lastShotTime = Time.time;
+            _spin.Fired(Weapon.firing, Time.time);
             FireLocal();
         }
 

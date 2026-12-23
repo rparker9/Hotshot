@@ -158,7 +158,7 @@ namespace Hotshot.Characters
         {
             if (_shown == null) return;
             _kick.Add(_shown, _shooting.ShotSide, kickBackSpeedup);
-            _firingUntil = Time.time + _shown.firing.Lasting;
+            _firingUntil = Time.time + _shooting.FiringLasts;
         }
 
         // ============================================================

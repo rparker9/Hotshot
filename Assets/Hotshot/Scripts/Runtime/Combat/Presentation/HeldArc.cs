@@ -93,7 +93,7 @@ namespace Hotshot.Combat
             _shot = shot;
             _def = def;
             _shooter = shooter;
-            _until = Time.time + def.firing.Lasting;
+            _until = Time.time + shooter.FiringLasts;
             if (fresh)
             {
                 _way = shooter.AimDirection;

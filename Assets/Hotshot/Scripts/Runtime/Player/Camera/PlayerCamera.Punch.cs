@@ -56,7 +56,7 @@ namespace Hotshot.Player
             if (gun == null) return;
 
             _humSize = gun.punch.hum;
-            _humUntil = Time.time + gun.firing.Lasting;
+            _humUntil = Time.time + _shooting.FiringLasts;
 
             if (gun.punch.fov > 0f || gun.punch.shake > 0f)
             {
