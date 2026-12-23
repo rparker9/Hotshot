@@ -96,7 +96,7 @@ Still to do: sound; other things lighting fires (boost exhaust, explosions, lase
 
 ## The zero-g field
 
-`World/Fields/ZeroGField.cs`, left by the Zero-G Shell (Launcher's third form; its Spawn effect's `On Ground` stands the column on the ground below where the shell hits). A tall column: for `Duration` (6 s, so things rise about 9 m and land under the knockdown speed), every body whose `Center` is inside rises at `Rise Speed` (1.5 m/s), whatever it weighs. Then it all drops.
+`World/Fields/ZeroGField.cs`, from `spawn zerog` (it was the Zero-G Shell's; the form now fires the orb, below). A tall column: for `Duration` (6 s, so things rise about 9 m and land under the knockdown speed), every body whose `Center` is inside rises at `Rise Speed` (1.5 m/s), whatever it weighs. Then it all drops.
 
 - **Catching**: each physics step the server eases its velocity to straight up at `Rise Speed`, at `Catch Rate`, with gravity cancelled. So late or fast arrivals are slowed and caught too; very fast ones can coast out the far side.
 - **Stunned** throughout, and for `Stun After` (1 s) once out or when the field ends, so nothing saves itself on the way down.
@@ -108,6 +108,19 @@ Still to do: sound; other things lighting fires (boost exhaust, explosions, lase
 - **Testing**: `spawn zerog` in the console; F3 shows its time left and how many bodies it holds.
 
 Still to do: landing damage for claimants, sound, and a stress test with many bodies.
+
+## The zero-g orb
+
+`World/Fields/ZeroGOrb.cs`, fired by the Zero-G form (`ZeroGShot`); a first version, replacing the lobbed shell and its column (the field above, still there for `spawn zerog` until the orb is settled). A bubble of `Radius` (3 m) that drifts along the aim at `Drift Speed` (4 m/s) for `Duration` (6 s) and carries off what it touches.
+
+- **Moving**: it leaves the gun at `Launch Speed` (12 m/s), slowing as it swells over `Grow Time` (0.7 s). It goes through bodies, and through the world all but its `Heart` (0.7 m): ground turns it along itself, a wall stops it for good, and it hovers there. While it holds something it climbs at `Climb Speed` (1 m/s), up to a ceiling. The server moves it; no Rigidbody or collider, so shots go through.
+- **Carrying**: any body that touches it and is in sight of its middle, whatever it weighs, the truck included. Stunned, gravity cancelled, it's eased (`Catch Rate`) to the orb's motion and drawn (`Gather`) to where it was caught, no further out than `Hang` of the radius. People in a seat go with the truck. One field at a time (`FieldClaims`).
+- **The shooter**, or the vehicle they're seated in, isn't caught until they've been outside it once.
+- **The end**: it flickers for 0.75 s, bursts, and everything falls, stunned for `Stun After` (1 s) more.
+- **Networking**: a NetworkObject with a `NetworkTransform` and one synced bool (flickering). The server spawns it, so the shooter sees it leave a round trip after firing.
+- **Testing**: `spawn orb` in the console (it drifts away from you); F3 shows its time left and what it carries.
+
+Still to do: its real looks (bending what's behind it, rings on the ground below, ripples as it swallows something) and sound.
 
 ## The gravity well
 

@@ -41,7 +41,7 @@ namespace Hotshot.Combat
         public SoundSettings sound = new();
 
         [Tooltip("What a shot is: Hitscan (instant rays), Projectile (flown, can explode or leave something behind), " +
-                 "Wave (the cone is the shot), Arc (lightning that jumps between bodies), Heat (a beam that makes things explode) or Havoc (a core that throws everything it passes). Pick it from the dropdown; each has its own settings below it. Picking " +
+                 "Wave (the cone is the shot), Arc (lightning that jumps between bodies), Heat (a beam that makes things explode) , Havoc (a core that throws everything it passes) or Zero-G (an orb that carries things off). Pick it from the dropdown; each has its own settings below it. Picking " +
                  "another starts it from its defaults (Undo brings the old one back).")]
         [SerializeReference, PickType] public ShotType shot = new HitscanShot();
 
@@ -54,7 +54,7 @@ namespace Hotshot.Combat
             if (modelPrefab == null)
                 Debug.LogWarning($"[WeaponDefinition] {name}: no Model Prefab, so it's invisible in the hands.", this);
             if (shot == null)
-                Debug.LogError($"[WeaponDefinition] {name}: no Shot, so it can't fire. Pick a shot type (Hitscan, Projectile, Wave, Arc, Heat, Havoc) in its Shot dropdown.", this);
+                Debug.LogError($"[WeaponDefinition] {name}: no Shot, so it can't fire. Pick a shot type (Hitscan, Projectile, Wave, Arc, Heat, Havoc, Zero-G) in its Shot dropdown.", this);
             else
                 shot.Validate(this);
             if (firing.burstCount > 1 && firing.BurstSpan >= firing.interval)

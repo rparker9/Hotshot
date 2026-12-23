@@ -64,7 +64,7 @@ namespace Hotshot.World
             {
                 Vector3 way = _way.Value;
                 float step = Mathf.Min(flySpeed * dt, Mathf.Lerp(flyDistance.x, flyDistance.y, Charge) - _flown);
-                if (Ahead(_shownAt, _look.Radius, way, step + Skin, out RaycastHit hit) || Ahead(_shownAt, Slim, way, step + Skin, out hit))
+                if (FieldSweep.World(_shownAt, _look.Radius, way, step + Skin, out RaycastHit hit) || FieldSweep.World(_shownAt, Slim, way, step + Skin, out hit))
                 {
                     step = Mathf.Max(0f, hit.distance - Skin);
                     _arrived = true;

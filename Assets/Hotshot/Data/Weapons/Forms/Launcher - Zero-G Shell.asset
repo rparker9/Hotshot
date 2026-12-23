@@ -18,6 +18,12 @@ MonoBehaviour:
     interval: 1.6
     burstCount: 1
     burstInterval: 0.07
+    spinUp: 0
+    windDown: 1.5
+    startRate: 0.35
+    chargeTime: 0
+    chargeRounds: 1
+    overload: 0
   handling:
     drawTime: 0.2
     adsTime: 0.18
@@ -61,6 +67,7 @@ MonoBehaviour:
     joltYaw: 0.45
     joltFrequency: 5
     joltDamping: 0.45
+    hum: 0
   holding:
     hipPosition: {x: 0.14, y: -0.35, z: 0.15}
     hipRotation: {x: 0, y: 0, z: 0}
@@ -77,58 +84,24 @@ MonoBehaviour:
     back: 0.055
     frequency: 2.5
     damping: 0.4
+    tremble: 0
   fx:
     tracer: {fileID: 5009966377432985916, guid: 42adb1d07dd78c449ae89f60b74f15d5, type: 3}
     muzzleFlash: {fileID: 6940587179602648976, guid: 2fa5ce564deeb6b4a8d4c3ce2e5caaf7, type: 3}
+    charge: {fileID: 0}
     impact: {fileID: 5576623995156418185, guid: 001f394ace02aa043985a78febc62e6d, type: 3}
     impactOnBodies: 1
   sound:
     fire: {fileID: 11400000, guid: a9efd67e1f8998a4e96a7744a2687ab8, type: 2}
+    loop: {fileID: 0}
     impact: {fileID: 11400000, guid: 556a2b977f57ac9478344e77ddcea235, type: 2}
   shot:
-    rid: 1000
+    rid: 8922445036998361360
   selfLaunchHeight: 0
   references:
     version: 2
     RefIds:
-    - rid: 1000
-      type: {class: ProjectileShot, ns: Hotshot.Combat, asm: Hotshot.Combat}
+    - rid: 8922445036998361360
+      type: {class: ZeroGShot, ns: Hotshot.Combat, asm: Hotshot.Combat}
       data:
-        pellets: 1
-        spreadDegrees: 0.3
-        hipSpreadMultiplier: 2.5
-        onImpact:
-        - rid: 1001
-        - rid: 1002
-        speed: 28
-        gravityScale: 1
-        radius: 0.1
-        lifetime: 20
-        visual: {fileID: 4515641805778659328, guid: 323f1839fcd32ca49bf3edd59a157f4b, type: 3}
-        homing:
-          turnRate: 0
-          angle: 8
-          range: 50
-          overshoot: 3
-          pullDistance: 12
-          pull: 400
-          drag: 3
-          orbitSpeed: 40
-          settle: 1
-          orbitTime: 2.5
-          spiralAfter: 0
-          spiralWidth: 6
-          spiralGrow: 60
-          spiralPitch: 15
-          spiralChaos: 0.8
-        hitDamage: 1
-    - rid: 1001
-      type: {class: PushEffect, ns: Hotshot.Combat, asm: Hotshot.Combat}
-      data:
-        impulse: 2
-        characterImpulse: 0
-    - rid: 1002
-      type: {class: SpawnEffect, ns: Hotshot.Combat, asm: Hotshot.Combat}
-      data:
-        prefab: {fileID: 8148231107101984102, guid: f0a128a86e6906f478d4d694caae06fe, type: 3}
-        onGround: 1
+        orb: {fileID: 9137760634328799694, guid: b584ad46a7d5feb478e95faa63b34d37, type: 3}

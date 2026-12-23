@@ -61,7 +61,6 @@ namespace Hotshot.World
 
         private static readonly List<Elements> Around = new();
         private static readonly List<Elements> Gone = new();
-        private static RaycastHit[] _ahead = new RaycastHit[32];
         private readonly Dictionary<Elements, float> _lashDue = new();   // server: what it has, and when it lashes each next
         private Elements.Lighter _by;
         private Vector3 _home, _velocity, _away, _startWay, _startMuzzle;
@@ -219,31 +218,13 @@ namespace Hotshot.World
             float distance = _velocity.magnitude * dt;
             if (distance < 1e-5f) return;
             Vector3 way = _velocity.normalized;
-            if (Ahead(at, _look.Radius, way, distance + Skin, out RaycastHit hit))
+            if (FieldSweep.World(at, _look.Radius, way, distance + Skin, out RaycastHit hit))
             {
                 at += way * Mathf.Max(0f, hit.distance - Skin);
                 _velocity = Vector3.Reflect(_velocity, hit.normal);
             }
             else at += way * distance;
             transform.position = at;
-        }
-
-        /// <summary>The ground or a wall in its way. It goes through bodies.</summary>
-        private static bool Ahead(Vector3 at, float radius, Vector3 way, float distance, out RaycastHit hit)
-        {
-            hit = default;
-            int count;
-            while ((count = Physics.SphereCastNonAlloc(at, radius, way, _ahead, distance, ~0, QueryTriggerInteraction.Ignore)) == _ahead.Length)
-                _ahead = new RaycastHit[_ahead.Length * 2];
-            bool found = false;
-            for (int i = 0; i < count; i++)
-            {
-                if (_ahead[i].distance <= 0f || (found && _ahead[i].distance >= hit.distance)) continue;   // 0: it's in it already
-                if (WorldBodies.Of(_ahead[i].collider) != null) continue;
-                hit = _ahead[i];
-                found = true;
-            }
-            return found;
         }
     }
 }
