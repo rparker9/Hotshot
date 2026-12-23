@@ -19,12 +19,13 @@ namespace Hotshot.Combat
         public Vector3 Turn => _turn.Value;
         public float Back => _back.Value.x;
 
-        /// <summary>One shot. Side (-1..1): which way and how far it turns, as a share of the weapon's Kick Yaw.</summary>
-        public void Add(WeaponDefinition def, float side, float backSpeedup)
+        /// <summary>One shot. Side (-1..1): which way and how far it turns, as a share of the weapon's Kick Yaw.
+        /// Strength: how much of the kick (a gun that charges: less for a tap).</summary>
+        public void Add(WeaponDefinition def, float side, float backSpeedup, float strength = 1f)
         {
             var peak = new Vector3(def.kick.pitch, def.kick.yaw * side, def.kick.roll * Random.Range(-1f, 1f));
-            _turn.Kick(peak, def.kick.frequency, def.kick.damping);
-            _back.Kick(new Vector3(def.kick.back, 0f, 0f), def.kick.frequency * backSpeedup, def.kick.damping);
+            _turn.Kick(peak * strength, def.kick.frequency, def.kick.damping);
+            _back.Kick(new Vector3(def.kick.back * strength, 0f, 0f), def.kick.frequency * backSpeedup, def.kick.damping);
         }
 
         public void Update(WeaponDefinition def, float dt, float backSpeedup, float maxTurn)

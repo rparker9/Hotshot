@@ -6,7 +6,8 @@ using Hotshot.Core;
 namespace Hotshot.Characters
 {
     /// <summary>
-    /// What every shot looks and sounds like at the gun: muzzle flash, gunshot, and a hum while it keeps firing. Runs on every machine, driven by
+    /// What every shot looks and sounds like at the gun: muzzle flash, gunshot, a hum while it keeps firing, and
+    /// the charge growing at the muzzle (Fx > Charge). Runs on every machine, driven by
     /// CharacterShooting.Fired; nothing here affects where shots go or what they hit. What a shot looks like past the
     /// muzzle (tracers, impacts, a wave, projectiles) is its shot type's (Present), which reads MuzzlePosition here.
     ///
@@ -23,10 +24,14 @@ namespace Hotshot.Characters
 
         private CharacterRoot _player;
 
+        private const float ChargeLife = 3600f;            // s: released when the charge ends
         private const float HumIn = 0.1f, HumOut = 0.3f;   // s
         private AudioSource _hum;                          // made by the first gun with a Loop sound
         private SoundDef _humSound;
         private float _humVolume, _humLevel, _humUntil;
+
+        private GameObject _charge;   // the charge at the muzzle, while there is one (pooled)
+        private IChargeLook _chargeLook;
 
         private void Awake()
         {
@@ -44,6 +49,7 @@ namespace Hotshot.Characters
             _weapon.Fired -= OnFired;
             _humLevel = _humUntil = 0f;
             if (_hum != null) _hum.Stop();
+            EndCharge();
         }
 
         // ============================================================
@@ -92,8 +98,36 @@ namespace Hotshot.Characters
             if (_humVolume > 0f) _humUntil = Time.time + _weapon.FiringLasts;
         }
 
+        /// <summary>Every frame: what the gun is charging, at the muzzle, growing.</summary>
+        private void ShowCharge()
+        {
+            GameObject prefab = _weapon.IsCharging && _muzzle != null ? _weapon.Weapon.fx.charge : null;
+            if (prefab == null)
+            {
+                EndCharge();
+                return;
+            }
+            if (_charge == null)
+            {
+                _charge = FxPool.Play(prefab, _muzzle.position, _muzzle.rotation, life: ChargeLife, waitsForRelease: true);
+                FxPool.Follow(_charge, _muzzle);
+                if (!_charge.TryGetComponent(out _chargeLook))
+                    Debug.LogError($"[CharacterWeaponFx] {_weapon.Weapon.name}: its Fx > Charge ({prefab.name}) has nothing that shows a " +
+                                   "charge. Put a DarkCoreLook on that prefab's root.", prefab);
+            }
+            _chargeLook?.ShowCharge(_weapon.Charge, _weapon.ChargeStrain);
+        }
+
+        private void EndCharge()
+        {
+            if (_charge != null) FxPool.Release(_charge);
+            _charge = null;
+            _chargeLook = null;
+        }
+
         private void LateUpdate()
         {
+            ShowCharge();
             if (_hum == null) return;
             bool on = Time.time < _humUntil && _weapon.Weapon != null && _weapon.Weapon.sound.loop == _humSound;
             _humLevel = Mathf.MoveTowards(_humLevel, on ? 1f : 0f, Time.deltaTime / (on ? HumIn : HumOut));

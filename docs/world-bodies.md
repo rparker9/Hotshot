@@ -77,7 +77,7 @@ The stun is only the loss of control. Floating, sparks and twitching belong to w
   - The vehicle uses the heat itself (`IWorldBody.ServerTakeOvercharge`): a burst of boost that costs no nitro, for `Overcharge Damage` (40).
   - The explosion is Combat's `CriticalBlast` (it listens to `Elements.ServerWentCritical`, as World can't see `BlastEffect`): it superheats what's near (`Chain Heat`), then throws and hurts it. Heavier bodies blow bigger (`Blast Growth`).
   - Looks (`Elements.CriticalLooks.cs`): a glowing, shaking shell (`Hotshot/Superheat`), a light and a rising roar, then `FX_Critical` (the launcher's explosion, scaled to the blast).
-- **Havoc** (`Elements.Havoc.cs`; from a `HavocCore`, below, or the `havoc` command; the gun is to come): `ServerHavoc` makes a body's gravity go wild. Snatched off the ground, it falls at `Havoc Pull` (35 m/s²) up to `Havoc Speed` (12 m/s), another way every 0.25 to 0.55 s, stunned throughout.
+- **Havoc** (`Elements.Havoc.cs`; from a `HavocCore`, below, or the `havoc` command): `ServerHavoc` makes a body's gravity go wild. Snatched off the ground, it falls at `Havoc Pull` (35 m/s²) up to `Havoc Speed` (12 m/s), another way every 0.25 to 0.55 s, stunned throughout.
   - The way is random, but about a third of the time it's at another body within `Havoc Reach`, and a third at a wall. High up under open sky it never falls further up.
   - Crashes do the damage. Characters and vehicles have their own (`IWorldBody.HurtsItselfCrashing`); a claimant takes `Crash Damage` (15) per m/s it loses at once above `Crash Start` (4). Only havoc does this: a claimant falling any other way still takes none.
   - The vehicle (`TooBigToThrow`) is only shoved from side to side and twisted, and its driver keeps control.
@@ -127,14 +127,17 @@ Still to do: its own sound, and the stress test with many bodies.
 
 ## The havoc core
 
-`World/Fields/HavocCore.cs`: a berserk ball of dark energy that throws whatever is around it, for `Duration` (2.5 s). It's what makes havoc readable: every throw is a visible crack of lightning from the core.
+`World/Fields/HavocCore.cs`: a berserk ball of dark energy that throws things about. It's what makes havoc readable: every throw is a visible crack of lightning from the core (`Elements.ServerLash`). It goes one of two ways, each scaled by the shot's charge.
 
-- **Lashing**: up to `Most Bodies` (12) within `Reach` (6 m) and in sight, each every `Lash Every` (0.25 to 0.55 s). A lash (`Elements.ServerLash`) throws the body another way; it falls that way until the next one. Out of reach or behind a wall, it drops.
-- **Its own motion**: each lash kicks it the other way (`Recoil`), it bounces off the world and passes through bodies, and it's drawn back once it's `Stray` (2 m) from where it started. The server moves it; no Rigidbody or collider.
-- **The end**: it collapses over 0.3 s, and everything drops as that starts.
-- **Networking**: a NetworkObject with a `NetworkTransform`, one synced bool (collapsing), and one RPC per lash naming the body, which each machine draws to its own copy.
-- **Looks** (`HavocCore.Looks.cs`): `Hotshot/Dark Core` ball, `FX_Arc Dark` lightning, a light that flares with each lash. No sound yet.
-- **Testing**: `spawn havoc` in the console (1.5 m above the point); F3 shows its time left and how many bodies it's throwing.
+- **Flying** (`HavocCore.Flight.cs`; Havoc's shot, `HavocShot`): straight ahead at `Fly Speed` (15 m/s), through bodies, up to `Fly Distance` (12 m from a tap, 30 m at full charge) or the first wall. It lashes what's within `Fly Reach` (2.5 / 5 m) and in sight, 2 / 12 things in all, never whoever fired it or anything behind where it was fired.
+  - **The wake**: once lashed, a body keeps turning by itself for `Wake` (0.75 / 1.5 s), then drops. Dark lightning crawls over it meanwhile and cracks each time it turns (`Havoc Arc`, `Havoc Crawls` in `Data/World/Elements`).
+  - It ends with one last lash at everything near it.
+- **Loose** (held too long, or `spawn havoc`): it thrashes about on the spot for `Duration` (2.5 s; `Tap Duration` 1 s), throwing up to `Most Bodies` (12; `Tap Bodies` 2) within `Reach` (6 m; `Tap Reach` 3), each every `Lash Every` (0.25 to 0.55 s), falling that way until the next lash. Each lash kicks the core the other way (`Recoil`); it bounces off the world and is drawn back once it's `Stray` (2 m) from where it started. Out of reach or behind a wall, things drop; as it ends, everything does.
+  - **In your own hands**: it doesn't let go of you until it's over, wherever you end up. Crashes from your own core, and the drop after it, leave you at least 1 health (`Elements.IsSparedByHavoc`).
+- **The end**: it collapses over 0.3 s.
+- **Networking**: a NetworkObject that only the server moves; no Rigidbody or collider. Synced: its charge, the way it flies, whether it's collapsing, and one RPC per lash naming the body, which each machine draws to its own copy. Flying, every machine flies its own look along the same line from when it hears of it; loose, it follows the `NetworkTransform`. A body turning in the wake sends an RPC too (`TurnClientsRpc`).
+- **Looks**: `DarkCoreLook` (`Hotshot/Dark Core` ball, `FX_Arc Dark` lightning, a light), flaring with each lash. The same look, smaller, is the charge at the muzzle (`FX_Havoc Charge`). No sound yet.
+- **Testing**: fire it, or `spawn havoc` in the console for a loose one (1.5 m above the point); F3 shows how far it's flown or its time left, and how many bodies it's throwing.
 
 ## Networking
 

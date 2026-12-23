@@ -79,12 +79,12 @@ namespace Hotshot.Characters
             return state.Ammo - before;
         }
 
-        /// <summary>SERVER: take one round from a family's pool, for a shot. False if it's empty.</summary>
-        public bool ServerSpendRound(int family)
+        /// <summary>SERVER: take a shot's rounds from a family's pool. False if it doesn't have them.</summary>
+        public bool ServerSpendRounds(int family, int rounds)
         {
-            if (!RequireServer() || !ServerFamily(family, out FamilyState state) || state.Ammo == 0) return false;
+            if (!RequireServer() || !ServerFamily(family, out FamilyState state) || rounds < 1 || state.Ammo < rounds) return false;
 
-            state.Ammo--;
+            state.Ammo -= (ushort)rounds;
             _families[family] = state;
             return true;
         }

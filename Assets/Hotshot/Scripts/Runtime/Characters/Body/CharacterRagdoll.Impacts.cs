@@ -16,6 +16,7 @@ namespace Hotshot.Characters
     ///   - seated: the vehicle losing a lot of speed at once (a crash).
     /// A loss of speed counts once: within Impact Window of its start, only the hardest part of it does damage.
     /// Nobody caused it (AttackerClientId = VehicleDamage.NoAttacker). Downed and dead characters take none.
+    /// Thrown about by their own havoc core, it leaves them at least 1 health (Elements.IsSparedByHavoc).
     /// A knockdown happens before its damage, so going down from it keeps the launch.
     /// </summary>
     public sealed partial class CharacterRagdoll
@@ -138,6 +139,12 @@ namespace Hotshot.Characters
             Health health = _player.Health;
             if (health == null) return;   // nothing to hurt (CharacterRoot warns about a missing Health)
             if (_player.Life != null && !_player.Life.IsAlive) return;   // downed: bleeding out already; dead: nothing
+
+            if (kind is ImpactKind.Limp or ImpactKind.Landing && health.TryGetComponent(out Elements elements) && elements.IsSparedByHavoc)
+            {
+                amount = Mathf.Min(amount, (health.Current - 1f) / elements.Brittle);
+                if (amount <= 0f) return;
+            }
 
             _lastImpactKind = kind;
             _lastImpactSpeed = speed;

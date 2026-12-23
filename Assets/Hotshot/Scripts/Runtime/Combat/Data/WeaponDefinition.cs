@@ -41,7 +41,7 @@ namespace Hotshot.Combat
         public SoundSettings sound = new();
 
         [Tooltip("What a shot is: Hitscan (instant rays), Projectile (flown, can explode or leave something behind), " +
-                 "Wave (the cone is the shot), Arc (lightning that jumps between bodies) or Heat (a beam that makes things explode). Pick it from the dropdown; each has its own settings below it. Picking " +
+                 "Wave (the cone is the shot), Arc (lightning that jumps between bodies), Heat (a beam that makes things explode) or Havoc (a core that throws everything it passes). Pick it from the dropdown; each has its own settings below it. Picking " +
                  "another starts it from its defaults (Undo brings the old one back).")]
         [SerializeReference, PickType] public ShotType shot = new HitscanShot();
 
@@ -54,13 +54,20 @@ namespace Hotshot.Combat
             if (modelPrefab == null)
                 Debug.LogWarning($"[WeaponDefinition] {name}: no Model Prefab, so it's invisible in the hands.", this);
             if (shot == null)
-                Debug.LogError($"[WeaponDefinition] {name}: no Shot, so it can't fire. Pick a shot type (Hitscan, Projectile, Wave, Arc, Heat) in its Shot dropdown.", this);
+                Debug.LogError($"[WeaponDefinition] {name}: no Shot, so it can't fire. Pick a shot type (Hitscan, Projectile, Wave, Arc, Heat, Havoc) in its Shot dropdown.", this);
             else
                 shot.Validate(this);
             if (firing.burstCount > 1 && firing.BurstSpan >= firing.interval)
                 Debug.LogWarning($"[WeaponDefinition] {name}: its burst ({firing.burstCount} rounds, {firing.BurstSpan:0.##} s) " +
                                  $"doesn't fit inside Firing > Interval ({firing.interval:0.##} s). Raise Interval or lower " +
                                  "Burst Count / Burst Interval, or the server will refuse rounds.", this);
+            if (firing.Charges && (firing.automatic || firing.burstCount > 1 || firing.SpinsUp))
+                Debug.LogWarning($"[WeaponDefinition] {name}: it charges (Firing > Charge Time), so Automatic, Burst Count and Spin Up " +
+                                 "do nothing. Turn them off.", this);
+            if (firing.Charges && shot != null && !shot.CanOverload)
+                Debug.LogWarning($"[WeaponDefinition] {name}: it charges, but its Shot does nothing with the charge (a Havoc shot does).", this);
+            if (firing.Charges && fx.charge == null)
+                Debug.LogWarning($"[WeaponDefinition] {name}: it charges, but has no Fx > Charge, so nobody sees it.", this);
             if (sound.fire == null && sound.loop == null)
                 Debug.LogWarning($"[WeaponDefinition] {name}: no Fire Sound or Loop, so its shots are silent.", this);
             if (sound.impact == null)

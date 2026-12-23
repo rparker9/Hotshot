@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Unity.Netcode;
 using UnityEngine;
 using Hotshot.Core;
 
@@ -12,8 +13,10 @@ namespace Hotshot.World
     ///     IWorldBody.HurtsItselfCrashing) see to it themselves; here it's for the rest, claimants.
     ///   - Too big to throw (a vehicle): only shoved about sideways, with its driver still in control.
     ///   - In a field (zero-g, a gravity well), the field moves it and havoc waits (FieldClaims).
-    /// A HavocCore throws bodies itself, one lash at a time (ServerLash); without one (the console's havoc) they turn by themselves.
-    /// The others see it through the body's own sync.
+    /// A loose HavocCore throws bodies itself, one lash at a time (ServerLash); in the wake of a flying one, or from the console's
+    /// havoc, they turn by themselves.
+    /// The others see it through the body's own sync, with dark lightning crawling over it that cracks
+    /// each time it turns by itself.
     /// </summary>
     public sealed partial class Elements
     {
@@ -27,10 +30,13 @@ namespace Hotshot.World
 
         private const float LashSnap = 0.5f;       // of Havoc Snap: the jerk of each lash after the first
 
+        private const float SpareAfter = 3f;       // s: the drop after it counts too
+
         private static readonly List<Elements> HavocNear = new();
 
         private Lighter _havocBy;
         private float _havocUntil, _turnAt;   // server, Time.time
+        private float _sparedUntil = float.NegativeInfinity;   // server, Time.time
         private float _jerkedAt = float.NegativeInfinity;   // server, Time.fixedTime
         private Vector3 _fallWay, _expected;  // server: which way is down now, and how fast it should be going if it hit nothing
         private bool _fallsFree;              // server: Expected is known
@@ -38,6 +44,9 @@ namespace Hotshot.World
 
         /// <summary>Every machine: its gravity has gone wild.</summary>
         public bool IsInHavoc => Has(State.Havoc);
+
+        /// <summary>SERVER: thrown by their own core (or just now dropped by it): the crashes hurt, but don't kill them outright.</summary>
+        public bool IsSparedByHavoc => Time.time < _sparedUntil;
 
         private bool HavocOn => Time.time < _havocUntil;
 
@@ -48,6 +57,7 @@ namespace Hotshot.World
             _havocBy = by;
             bool fresh = !HavocOn;
             _havocUntil = Mathf.Max(_havocUntil, Time.time + seconds);
+            _sparedUntil = by.Root == transform ? Time.time + seconds + SpareAfter : float.NegativeInfinity;
             if (!fresh) return true;
 
             _fallsFree = false;
@@ -66,7 +76,8 @@ namespace Hotshot.World
         /// SERVER: one lash from a core: thrown another way at once, and it falls that way until the next, or for this long (s).
         /// </summary>
         /// <param name="way">Which way it went.</param>
-        public bool ServerLash(float holds, in Lighter by, out Vector3 way)
+        /// <param name="keepsTurning">With no more lashes, it goes on turning by itself until then.</param>
+        public bool ServerLash(float holds, in Lighter by, out Vector3 way, bool keepsTurning = false)
         {
             bool fresh = !HavocOn;
             way = Vector3.zero;
@@ -79,7 +90,7 @@ namespace Hotshot.World
             }
             _havocBy = by;
             _havocUntil = Time.time + holds;
-            _turnAt = float.PositiveInfinity;   // only lashes turn it
+            _turnAt = keepsTurning ? Time.time + settings.havocTurn.y : float.PositiveInfinity;   // infinity: only lashes turn it
             way = _fallWay;
             return true;
         }
@@ -99,7 +110,11 @@ namespace Hotshot.World
                 _havocUntil = 0f;
                 return;
             }
-            if (Time.time >= _turnAt) TurnGravity(first: false);
+            if (Time.time >= _turnAt)
+            {
+                TurnGravity(first: false);
+                TurnClientsRpc(_fallWay);
+            }
             if (_body.TooBigToThrow)
             {
                 if (FieldClaims.Claim(_body)) _body.ServerPush(_fallWay * settings.havocShove, Center, ForceMode.Acceleration);
@@ -197,6 +212,24 @@ namespace Hotshot.World
                 if (_between[i].distance < distance && WorldBodies.Of(_between[i].collider) == null) distance = _between[i].distance;
             return distance < float.MaxValue;
         }
+
+        // ============================================================
+        // LOOKS (every machine)
+        // ============================================================
+
+        private const float TurnCrack = 1.6f, TurnWidth = 0.11f, TurnTime = 0.2f;   // m, m, s
+        private float _darkDue;
+
+        /// <summary>It was thrown another way with no core to be seen: dark lightning cracks into it from behind.</summary>
+        [Rpc(SendTo.ClientsAndHost)]
+        private void TurnClientsRpc(Vector3 way)
+        {
+            if (!enabled || settings.havocArc == null) return;   // OnValidate says so
+            Vector3 to = Surface(Center - way * TurnCrack * 2f);
+            ArcBolt.Play(settings.havocArc, to + (Random.insideUnitSphere * 0.6f - way) * TurnCrack, to, TurnWidth, TurnTime);
+        }
+
+        private void ShowHavoc() => Crawl(settings.havocArc, settings.havocCrawls, ref _darkDue);
 
         private void DebugHavoc(DebugSheet sheet)
         {

@@ -5,7 +5,7 @@ using Hotshot.Core;
 namespace Hotshot.World
 {
     /// <summary>
-    /// spawn havoc [x y z]: a berserk core, from the NetworkManager's prefab list (the first prefab with a HavocCore), a little
+    /// spawn havoc [x y z]: a berserk core, loose (thrashing about on the spot, as when it goes off in your hands), from the NetworkManager's prefab list (the first prefab with a HavocCore), a little
     /// above the point. The host spawns it; it ends by itself.
     /// </summary>
     public static class HavocConsole
@@ -20,7 +20,7 @@ namespace Hotshot.World
             call.End();
             NetworkObject core = Object.Instantiate(FindPrefab(), at + Vector3.up * Lift, Quaternion.identity);
             if (call.Me != null)
-                core.GetComponent<HavocCore>().ServerSetOwner(new Elements.Lighter(call.Me.TargetObject.OwnerClientId, call.Me.TargetObject.transform));
+                core.GetComponent<HavocCore>().ServerThrash(new Elements.Lighter(call.Me.TargetObject.OwnerClientId, call.Me.TargetObject.transform));
             core.Spawn(destroyWithScene: true);
             return "havoc core";
         }

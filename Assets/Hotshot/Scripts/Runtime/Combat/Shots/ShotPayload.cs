@@ -26,8 +26,15 @@ namespace Hotshot.Combat
         public bool HasTarget;
         public NetworkObjectReference Target;
         public byte TargetPart;
+        /// <summary>How charged it is, 0 to 1 (1 for a gun that doesn't charge). A byte on the wire. The server caps it.</summary>
+        public float Charge;
+        /// <summary>Held too long: it went off in the shooter's hands. Nothing was fired.</summary>
+        public bool Overloaded;
         /// <summary>Server → others: how far (s) the server fast-forwarded its projectiles to meet the shooter's.</summary>
         public float CatchUp;
+
+        /// <summary>A charge as everyone will get it: to the nearest step a byte can hold.</summary>
+        public static float RoundCharge(float charge) => Mathf.Round(Mathf.Clamp01(charge) * 255f) / 255f;
 
         public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
         {
@@ -58,6 +65,11 @@ namespace Hotshot.Combat
                 s.SerializeValue(ref Target);
                 s.SerializeValue(ref TargetPart);
             }
+
+            byte charge = s.IsWriter ? (byte)Mathf.RoundToInt(Mathf.Clamp01(Charge) * 255f) : (byte)0;
+            s.SerializeValue(ref charge);
+            if (s.IsReader) Charge = charge / 255f;
+            s.SerializeValue(ref Overloaded);
 
             s.SerializeValue(ref CatchUp);
         }

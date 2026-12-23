@@ -152,6 +152,11 @@ namespace Hotshot.World
         [Tooltip("Small arcs a second crawling over something shocked.")]
         [Min(0f)] public float crawlsPerSecond = 14f;
 
+        [Tooltip("The dark lightning on something in havoc: crawling over it, and cracking as it turns (Prefabs/FX_Arc Dark).")]
+        public ArcBolt havocArc;
+        [Tooltip("Small dark arcs a second crawling over something in havoc.")]
+        [Min(0f)] public float havocCrawls = 18f;
+
         [Tooltip("The flames on something burning.")]
         public Flames burning;
         [Tooltip("A fire on the ground.")]
@@ -203,6 +208,7 @@ namespace Hotshot.World
             if (burning == null) Debug.LogWarning($"[ElementSettings] {name}: no Burning, so nothing shows on things that burn. Assign Prefabs/FX_Burning.", this);
             if (groundFire == null) Debug.LogWarning($"[ElementSettings] {name}: no Ground Fire, so fires on the ground are invisible. Assign Prefabs/FX_Ground Fire.", this);
             if (steam == null) Debug.LogWarning($"[ElementSettings] {name}: no Steam, so nothing shows as water puts a fire out. Assign Prefabs/FX_Steam.", this);
+            if (havocArc == null) Debug.LogWarning($"[ElementSettings] {name}: no Havoc Arc, so nothing shows on things in havoc. Assign Prefabs/FX_Arc Dark.", this);
             if (arc == null) Debug.LogWarning($"[ElementSettings] {name}: no Arc, so lightning is invisible. Assign Prefabs/FX_Arc.", this);
             if (zap == null) Debug.LogWarning($"[ElementSettings] {name}: no Zap, so nothing shows where lightning lands. Assign Prefabs/Weapons/FX_Impact Hornet.", this);
             if (dripMaterial == null) Debug.LogWarning($"[ElementSettings] {name}: no Drip Material, so wet things don't drip. Assign Materials/Water Drip.", this);

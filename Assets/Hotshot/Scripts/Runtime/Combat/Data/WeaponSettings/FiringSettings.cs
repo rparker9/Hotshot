@@ -32,6 +32,22 @@ namespace Hotshot.Combat
         [Tooltip("The rate of fire from a standstill, as a share of full speed. Lower = a slower start. Only with Spin Up.")]
         [Range(0.05f, 1f)] public float startRate = 0.35f;
 
+        [Tooltip("How long the trigger is held to charge a shot fully; it fires when it's let go. A tap fires at once, small. " +
+                 "Only for a Shot that goes by the charge (Havoc). 0 = no charging: it fires on the pull.")]
+        [Unit("s")][Min(0f)] public float chargeTime = 0f;
+        [Tooltip("Rounds a full charge takes (a tap takes 1, in between it goes by the charge). With fewer left, it only charges that far.")]
+        [Min(1)] public int chargeRounds = 1;
+        [Tooltip("How long a full charge can be held, shaking, before it goes off in the hands. 0 = for as long as you like.")]
+        [Unit("s")][Min(0f)] public float overload = 0f;
+
+        public bool Charges => chargeTime > 0f;
+
+        /// <summary>Rounds a shot with this much charge takes (0 to 1). Always 1 without charging.</summary>
+        public int RoundsAt(float charge) => Charges ? 1 + Mathf.FloorToInt(charge * (chargeRounds - 1) + 0.5f) : 1;
+
+        /// <summary>The most charge this many rounds pay for.</summary>
+        public float ChargeFor(int rounds) => chargeRounds <= 1 ? 1f : Mathf.Clamp01((rounds - 1) / (chargeRounds - 1f));
+
         public bool SpinsUp => spinUp > 0f;
 
         /// <summary>Seconds between shots at this much spin (0 to 1; BarrelSpin).</summary>
@@ -45,7 +61,7 @@ namespace Hotshot.Combat
         /// <summary>How long after a shot the gun still counts as firing (s), for looks that last while the trigger is held
         /// (a stream, a hum): the trigger isn't synced, so every machine goes by the shots.</summary>
         /// <param name="spin">The barrel's spin at that shot: slower shots need longer.</param>
-        public float Lasting(float spin) => IntervalAt(spin) + Slack;
+        public float Lasting(float spin) => Charges ? 0f : IntervalAt(spin) + Slack;   // a charge shakes before the shot, not after
 
         /// <summary>How long a burst lasts, first round to last (s).</summary>
         public float BurstSpan => (burstCount - 1) * burstInterval;

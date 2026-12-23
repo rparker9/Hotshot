@@ -12,6 +12,9 @@ namespace Hotshot.Combat
         public Tracer tracer;
         [Tooltip("At the muzzle, once per shot. Empty = none.")]
         public GameObject muzzleFlash;
+        [Tooltip("At the muzzle for as long as it charges (Firing > Charge Time): a prefab that shows the charge (a DarkCoreLook). " +
+                 "Empty = none.")]
+        public GameObject charge;
         [Tooltip("Where each bullet or projectile hits a surface (a body with its own Hit Fx shows that instead). " +
                  "Empty = none.")]
         public GameObject impact;

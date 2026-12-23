@@ -70,10 +70,12 @@ namespace Hotshot.Characters
         {
             WeaponDefinition def = Weapon;
             if (def == null || def.shot == null) return;   // they switched away (a missing Shot is logged on fire)
-            if (!def.shot.ServerCheck(def, ref shot)) return;
-            if (!ServerValidateShot(rpcParams.Receive.SenderClientId, shot.Origin)) return;
+            if (shot.Overloaded ? !def.firing.Charges || !def.shot.CanOverload : !def.shot.ServerCheck(def, ref shot)) return;
+            shot.Charge = ServerCharge(def, shot.Charge);
+            if (!ServerValidateShot(rpcParams.Receive.SenderClientId, shot.Origin, def.firing.RoundsAt(shot.Charge))) return;
 
-            def.shot.ServerFire(def, this, ref shot);
+            if (shot.Overloaded) def.shot.ServerOverload(def, this, shot);
+            else def.shot.ServerFire(def, this, ref shot);
             ShotClientsRpc(shot);
         }
 
@@ -83,9 +85,9 @@ namespace Hotshot.Characters
 
         /// <summary>
         /// Who may shoot, and whether the family has a round, is checked here; whether the shot is plausible is
-        /// ShotValidator's job. An accepted shot takes its round from the family's pool.
+        /// ShotValidator's job. An accepted shot takes its rounds from the family's pool.
         /// </summary>
-        private bool ServerValidateShot(ulong sender, Vector3 origin)
+        private bool ServerValidateShot(ulong sender, Vector3 origin, int rounds)
         {
             ShotValidator validator = HandValidator;
             if (validator == null || sender != OwnerClientId) return false;
@@ -102,7 +104,7 @@ namespace Hotshot.Characters
             switch (validator.CheckShot(origin, EyePosition, Time.time))
             {
                 case ShotValidator.Verdict.Accept:
-                    return _loadout.ServerSpendRound(family);
+                    return _loadout.ServerSpendRounds(family, rounds);
                 case ShotValidator.Verdict.RejectAndResync:
                     ResyncAmmoOwnerRpc(family);
                     return false;
@@ -121,7 +123,8 @@ namespace Hotshot.Characters
         {
             WeaponDefinition def = Weapon;
             if (def != null) _spin.Fired(def.firing, Time.time);
-            if (def != null && def.shot != null) def.shot.Present(def, this, shot);   // gone: they switched away before this arrived
+            if (def != null && def.shot != null && !shot.Overloaded) def.shot.Present(def, this, shot);   // gone: they switched away before this arrived
+            ShotCharge = shot.Charge;
             ShotSide = Random.Range(-1f, 1f);   // looks only: our own roll, not the shooter's
             Fired?.Invoke();
         }

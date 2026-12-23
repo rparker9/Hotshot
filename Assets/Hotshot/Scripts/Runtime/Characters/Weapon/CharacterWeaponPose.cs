@@ -157,7 +157,7 @@ namespace Hotshot.Characters
         private void OnFired()
         {
             if (_shown == null) return;
-            _kick.Add(_shown, _shooting.ShotSide, kickBackSpeedup);
+            _kick.Add(_shown, _shooting.ShotSide, kickBackSpeedup, _shooting.ShotStrength);
             _firingUntil = Time.time + _shooting.FiringLasts;
         }
 
@@ -257,7 +257,8 @@ namespace Hotshot.Characters
             Pose eye = new(_sightline.EyePosition, _sightline.AimRotation);
             _kick.Update(def, dt, kickBackSpeedup, kickMaxTurn);
             bool firing = Time.time < _firingUntil;
-            _tremble = Mathf.MoveTowards(_tremble, firing ? def.firing.RateAt(_shooting.Spin) : 0f, dt / (firing ? TrembleIn : TrembleOut));
+            float shake = Mathf.Max(firing ? def.firing.RateAt(_shooting.Spin) : 0f, _shooting.ChargeShake);
+            _tremble = Mathf.MoveTowards(_tremble, shake, dt / (shake > 0f ? TrembleIn : TrembleOut));
             UpdateSway(def, eye.rotation, dt);
             UpdateBob(dt);
             bool sprinting = !_player.IsSeated && _player.IsSprinting && !_shooting.IsAiming;

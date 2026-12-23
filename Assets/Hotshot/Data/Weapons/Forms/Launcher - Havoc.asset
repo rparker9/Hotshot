@@ -1,0 +1,107 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9c68b9b789f43224eb6b1b9473aff7a6, type: 3}
+  m_Name: Launcher - Havoc
+  m_EditorClassIdentifier: Assembly-CSharp::WeaponDefinition
+  modelPrefab: {fileID: -2096274912089651938, guid: 502ddd943ec7d564b8a897025c4e18a1, type: 3}
+  firing:
+    automatic: 0
+    interval: 0.6
+    burstCount: 1
+    burstInterval: 0.07
+    spinUp: 0
+    windDown: 1.5
+    startRate: 0.35
+    chargeTime: 1.5
+    chargeRounds: 3
+    overload: 1
+  handling:
+    drawTime: 0.2
+    adsTime: 0.18
+    adsFov: 0.75
+  damage:
+    amount: 0
+    range: 150
+    falloff:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 0.85
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  recoil:
+    pitch: 12
+    yaw: 2
+    returnSpeed: 4.5
+  punch:
+    fov: 5
+    shake: 0.6
+    time: 0.3
+    joltPitch: 3
+    joltYaw: 0.9
+    joltFrequency: 5
+    joltDamping: 0.45
+    hum: 0.3
+  holding:
+    hipPosition: {x: 0.14, y: -0.35, z: 0.15}
+    hipRotation: {x: 0, y: 0, z: 0}
+    adsSightPosition: {x: 0, y: -0.04, z: 0.2}
+  sway:
+    amount: 0.06
+    max: 6
+    smoothing: 7
+    adsSteadiness: 0.3
+  kick:
+    pitch: 12
+    yaw: 1.5
+    roll: 5
+    back: 0.09
+    frequency: 2.5
+    damping: 0.4
+    tremble: 2.5
+  fx:
+    tracer: {fileID: 0}
+    muzzleFlash: {fileID: 6516502208888926711, guid: 2a99d0b3ebe09fd48ae32f76b62024b2, type: 3}
+    charge: {fileID: 9100934723623414164, guid: 8c7e512e9f304ef4984fa5600ade5fac, type: 3}
+    impact: {fileID: 0}
+    impactOnBodies: 1
+  sound:
+    fire: {fileID: 11400000, guid: a9efd67e1f8998a4e96a7744a2687ab8, type: 2}
+    loop: {fileID: 11400000, guid: 17d5e1ab641cde449ba5e828607552e8, type: 2}
+    impact: {fileID: 11400000, guid: 556a2b977f57ac9478344e77ddcea235, type: 2}
+  shot:
+    rid: 8922445036998361345
+  selfLaunchHeight: 0
+  references:
+    version: 2
+    RefIds:
+    - rid: 8922445036998361345
+      type: {class: HavocShot, ns: Hotshot.Combat, asm: Hotshot.Combat}
+      data:
+        core: {fileID: 240170412032012699, guid: eb38b317d20f26c43920bd49f9407ade, type: 3}

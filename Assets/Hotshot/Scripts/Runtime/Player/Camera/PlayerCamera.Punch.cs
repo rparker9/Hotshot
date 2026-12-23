@@ -12,7 +12,7 @@ namespace Hotshot.Player
     ///   - Jolt (Jolt Pitch, Jolt Yaw, Jolt Frequency, Jolt Damping): a spring that snaps the view up, and to the side
     ///     the shot's recoil went (ShotSide), then springs back: your head taking the shot. Shots ignore it
     ///     (ICharacterView.AimView), so a gun can feel heavy without being harder to aim. Less while aiming.
-    ///   - Hum (Hum; the Arc Chainer has one): a steady tremble for as long as it fires. Part of the jolt, so shots
+    ///   - Hum (Hum; the Arc Chainer has one): a steady tremble for as long as it fires, or as it charges. Part of the jolt, so shots
     ///     ignore it too.
     /// </summary>
     public sealed partial class PlayerCamera
@@ -63,8 +63,8 @@ namespace Hotshot.Player
             if (gun.punch.fov > 0f || gun.punch.shake > 0f)
             {
                 _punch = 1f;
-                _punchFov = gun.punch.fov;
-                _punchShake = gun.punch.shake;
+                _punchFov = gun.punch.fov * _shooting.ShotStrength;
+                _punchShake = gun.punch.shake * _shooting.ShotStrength;
                 _punchTime = Mathf.Max(gun.punch.time, 0.01f);
             }
 
@@ -72,7 +72,7 @@ namespace Hotshot.Player
             {
                 _joltFrequency = gun.punch.joltFrequency;
                 _joltDamping = gun.punch.joltDamping;
-                _jolt.Kick(new Vector3(gun.punch.joltPitch, gun.punch.joltYaw * _shooting.ShotSide, 0f), _joltFrequency, _joltDamping);
+                _jolt.Kick(new Vector3(gun.punch.joltPitch, gun.punch.joltYaw * _shooting.ShotSide, 0f) * _shooting.ShotStrength, _joltFrequency, _joltDamping);
             }
         }
 
@@ -94,7 +94,14 @@ namespace Hotshot.Player
         {
             _jolt.Step(dt, _joltFrequency, _joltDamping);
             bool humming = Time.time < _humUntil;
-            _hum = Mathf.MoveTowards(_hum, humming ? _humRate : 0f, dt / (humming ? HumIn : HumOut));
+            float shake = humming ? _humRate : 0f;
+            float charge = _shooting != null ? _shooting.ChargeShake : 0f;
+            if (charge > 0f)
+            {
+                _humSize = _shooting.Weapon.punch.hum;
+                shake = Mathf.Max(shake, charge);
+            }
+            _hum = Mathf.MoveTowards(_hum, shake, dt / (shake > 0f ? HumIn : HumOut));
             float hum = _hum * _humSize;
             if (_jolt.AtRest && hum <= 0f) return Quaternion.identity;
 

@@ -6,7 +6,7 @@ using Hotshot.Core;
 namespace Hotshot.World
 {
     /// <summary>
-    /// How it looks, on every machine: wet things drip and shine, shocked ones have small arcs crawling over them,
+    /// How it looks, on every machine: wet things drip and shine, shocked ones have small arcs crawling over them (dark ones in havoc),
     /// burning ones are covered in flames (and steam as water puts them out), and
     /// lightning jumps between bodies. The server sends which bodies an arc went through; each machine draws it between its
     /// own copies of them.
@@ -91,7 +91,8 @@ namespace Hotshot.World
         {
             if (!IsSpawned || (_blown && _hot <= 0f)) return;
             if (IsWet || _soaked > 0f) ShowWet();
-            if (IsShocked) Crawl();
+            if (IsShocked) Crawl(settings.arc, settings.crawlsPerSecond, ref _crawlDue);
+            if (IsInHavoc) ShowHavoc();
             if (IsBurning || _blaze > 0f) ShowBurning();
             if (Glow > 0f || _hot > 0f) ShowSuperheat();
         }
@@ -123,14 +124,15 @@ namespace Hotshot.World
             if (thawed && enabled && _body.IcedParts == null) FxPool.Play(settings.thaw, Center, Quaternion.identity, life: ZapLife);
         }
 
-        private void Crawl()
+        /// <summary>Small arcs all over it.</summary>
+        private void Crawl(ArcBolt arc, float perSecond, ref float due)
         {
-            _crawlDue = Mathf.Min(_crawlDue + settings.crawlsPerSecond * Time.deltaTime, 3f);
-            for (; _crawlDue >= 1f; _crawlDue -= 1f)
+            due = Mathf.Min(due + perSecond * Time.deltaTime, 3f);
+            for (; due >= 1f; due -= 1f)
             {
                 Vector3 from = Somewhere();
                 Vector3 to = Surface(from + Random.onUnitSphere * 0.6f);
-                ArcBolt.Play(settings.arc, from, to, CrawlWidth, CrawlTime);
+                ArcBolt.Play(arc, from, to, CrawlWidth, CrawlTime);
             }
         }
 

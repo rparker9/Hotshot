@@ -27,6 +27,12 @@ namespace Hotshot.Combat
 
         public abstract void Present(WeaponDefinition def, IShooter shooter, in ShotPayload shot);
 
+        /// <summary>It goes by the shot's charge, and can go off in the shooter's hands (FiringSettings.overload).</summary>
+        public virtual bool CanOverload => false;
+
+        /// <summary>SERVER: held too long: it goes off in the shooter's hands instead of being fired. Its rounds are spent.</summary>
+        public virtual void ServerOverload(WeaponDefinition def, IShooter shooter, in ShotPayload shot) { }
+
         /// <summary>Editor: warn about missing setup (WeaponDefinition.OnValidate calls it).</summary>
         public virtual void Validate(WeaponDefinition def) { }
 

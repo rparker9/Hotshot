@@ -25,7 +25,9 @@ namespace Hotshot.Characters
     /// the gun is still coming up to aim it doesn't fire at all.
     /// While seated, every cast ignores the vehicle you're in, since your eye is inside it.
     ///
-    /// No magazines and no reloading: each shot takes one round from the family's pool (CharacterLoadout). The
+    /// Guns that charge fire when the trigger is let go: CharacterShooting.Charge.cs.
+    ///
+    /// No magazines and no reloading: each shot takes its round (more for a charged one) from the family's pool (CharacterLoadout). The
     /// server spends it when it accepts the shot, so the synced pool is the truth; the owner shows the synced pool
     /// minus its own shots the server hasn't counted yet, so the number drops the moment you fire.
     ///
@@ -167,10 +169,12 @@ namespace Hotshot.Characters
         {
             if (IsServer) ServerTrackGuns();
             TrackSpin();
+            TrackCharge();
             if (!IsOwner) return;
 
             TrackGuns();
             PublishViewState();
+            bool charging = TickCharge();
             if (Weapon == null)
             {
                 _wasArmed = false;
@@ -184,6 +188,7 @@ namespace Hotshot.Characters
             else if (!armed && _wasArmed) BeginHolster(Weapon);      // picked something up, took the wheel...
             _wasArmed = armed;
 
+            if (charging) return;
             if (_burstLeft > 0) TickBurst(hand, armed);   // a burst finishes whether or not the trigger is still held
 
             if (!_triggerHeld)
@@ -207,6 +212,12 @@ namespace Hotshot.Characters
                 _semiAutoLatched = true;   // one error per pull
                 Debug.LogError($"[CharacterShooting] {name}: {Weapon.name} has no Shot, so it can't fire. " +
                                "Pick a shot type in that WeaponDefinition's Shot dropdown.", Weapon);
+                return;
+            }
+
+            if (Weapon.firing.Charges)
+            {
+                BeginCharge(hand);   // fires when the trigger is let go
                 return;
             }
 
@@ -249,13 +260,14 @@ namespace Hotshot.Characters
             FireRound(hand);
         }
 
-        /// <summary>OWNER: one round: counted against the pool at once, then fired.</summary>
-        private void FireRound(int hand)
+        /// <summary>OWNER: one shot: its rounds counted against the pool at once, then fired (or gone off in the hands).</summary>
+        private void FireRound(int hand, float charge = 1f, bool overloads = false)
         {
-            _uncounted[hand]++;
+            ShotCharge = charge;
+            _uncounted[hand] += Weapon.firing.RoundsAt(charge);
             _lastShotTime = Time.time;
             _spin.Fired(Weapon.firing, Time.time);
-            FireLocal();
+            FireLocal(overloads);
         }
 
         // ============================================================
@@ -330,13 +342,16 @@ namespace Hotshot.Characters
         // FIRING (owner)
         // ============================================================
 
-        private void FireLocal()
+        private void FireLocal(bool overloads)
         {
             Vector3 origin = EyePosition;
             Vector3 baseDir = (GetAimPoint() - origin).normalized;
 
             // The shot type traces or spawns locally and shows it at once; the server checks it and tells the rest.
-            ShotPayload shot = Weapon.shot.OwnerFire(Weapon, this, origin, baseDir);
+            // Gone off in the hands: nothing flies, the server does it all.
+            ShotPayload shot = overloads ? new ShotPayload { Origin = origin, Way = baseDir, Overloaded = true }
+                                         : Weapon.shot.OwnerFire(Weapon, this, origin, baseDir);
+            shot.Charge = ShotCharge;
             FireServerRpc(shot);
 
             // One roll for this shot's left/right: the camera recoil and the held gun's kick go the same way.
@@ -345,7 +360,7 @@ namespace Hotshot.Characters
             OwnerKick(baseDir);
 
             if (_aim != null)
-                _aim.AddRecoil(-Weapon.recoil.pitch, Weapon.recoil.yaw * ShotSide, Weapon.recoil.returnSpeed);
+                _aim.AddRecoil(-Weapon.recoil.pitch * ShotStrength, Weapon.recoil.yaw * ShotSide * ShotStrength, Weapon.recoil.returnSpeed);
         }
 
         /// <summary>

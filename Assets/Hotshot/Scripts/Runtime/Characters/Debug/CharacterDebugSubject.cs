@@ -97,6 +97,8 @@ namespace Hotshot.Characters
                 sheet.Row("In hand", weapon != null ? weapon.name : "holstered");
                 if (weapon != null && _root.Shooting != null && weapon.firing.SpinsUp)
                     sheet.Row("Spin", $"{_root.Shooting.Spin * 100f:0}%  ({1f / weapon.firing.IntervalAt(_root.Shooting.Spin):0.0} shots/s)");
+                if (_root.Shooting != null && _root.Shooting.IsCharging)
+                    sheet.Row("Charge", $"{_root.Shooting.Charge * 100f:0}%" + (_root.Shooting.ChargeStrain > 0f ? $"  straining {_root.Shooting.ChargeStrain * 100f:0}%" : ""));
                 if (weapon != null) sheet.Row("Ammo", $"{_loadout.Ammo(_loadout.InHand)}");
                 KickRows(sheet);
             }

@@ -12,6 +12,7 @@ GameObject:
   - component: {fileID: 7137328429613200084}
   - component: {fileID: 9035257226088844536}
   - component: {fileID: 240170412032012699}
+  - component: {fileID: 1091774585456262932}
   m_Layer: 0
   m_Name: HavocCore
   m_TagString: Untagged
@@ -120,15 +121,33 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Hotshot.World::Hotshot.World.HavocCore
   ShowTopMostFoldoutHeaderGroup: 1
-  coreMaterial: {fileID: 2100000, guid: 9ac0108731b87d24d8c995e6dc2c715b, type: 2}
-  arc: {fileID: 7372311245548280391, guid: 3d5508b319a77fb418f617983e10377a, type: 3}
-  spitPerSecond: 22
-  glow: 10
   duration: 2.5
   reach: 6
   mostBodies: 12
   lashEvery: {x: 0.25, y: 0.55}
+  tapDuration: 1
+  tapReach: 3
+  tapBodies: 2
   recoil: 4
   topSpeed: 8
   stray: 2
   drawnBack: 12
+--- !u!114 &1091774585456262932
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4528072742652492602}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b0b434886886eee4c87b4b2cf66efd1a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.World::Hotshot.World.DarkCoreLook
+  material: {fileID: 2100000, guid: 9ac0108731b87d24d8c995e6dc2c715b, type: 2}
+  arc: {fileID: 7372311245548280391, guid: 3d5508b319a77fb418f617983e10377a, type: 3}
+  size: {x: 0.2, y: 0.35}
+  spitPerSecond: 22
+  glow: 10
+  lightRange: {x: 3, y: 6}
+  inFront: 0
