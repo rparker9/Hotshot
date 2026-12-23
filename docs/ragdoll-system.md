@@ -74,12 +74,13 @@ The server uses the real vehicle: `GetPointVelocity` at the capsule's mid-height
 
 | Impact | When | Damage |
 |---|---|---|
-| Limp impact | Knocked down (not downed or dead), the body's mass-weighted speed drops by more than `Impact Damage Start` (9 m/s) within `Impact Window` (0.15 s): it hit something rather than sliding. Covers the Zero-G drop, claimant and deck throws, the landing after a truck hit | 8 per m/s above the start |
-| Hard landing | Standing, the owner's landing speed is above `Impact Damage Start` (knocked down too from `Fall Speed`) | 8 per m/s above the start: 10 m about 40, 20 m about 85 |
+| Limp impact | Knocked down (not downed or dead), the body loses more than `Limp Damage Start` (6 m/s) of its mass-weighted velocity within `Impact Window` (0.15 s), along the way it was going (`LimpCrashWatch`): stopped dead from 12 m/s is 12, bouncing back at 8 is 20, sliding on is next to nothing. Covers the Zero-G drop, claimant and deck throws, the landing after a truck hit | 12 per m/s above the start: 12 m/s does 72 |
+| Wall | Standing, going into a wall or ceiling at `Wall Hit Speed` (9 m/s, above a sprint's 8) or more: knocked down too. The world only, not bodies or vehicles. The owner reports it, like a landing | As a limp impact: 9 m/s does 36 |
+| Hard landing | Standing, the owner's landing speed is above `Impact Damage Start` (knocked down too from `Fall Speed`) | 8 per m/s above the start: 14 m/s does 40 |
 | Vehicle hit | The knockdown trigger above, from the vehicle's speed where it touched, above `Vehicle Damage Start` (6 m/s) | 3 per m/s: 50 km/h about 25, 90 km/h about 55, the landing on top |
 | Seated crash | The vehicle they sit in loses more than `Crash Damage Start` (10 m/s) within `Impact Window` | 2 per m/s: a 30 m/s head-on about 40. Downed by it: pulled out as usual |
 
-A loss of speed counts once: only the hardest part within the window does damage (`ImpactWatch`); the first step limp only sets the watch, so the launch isn't an impact. A knockdown happens before its damage, so going down from it keeps the launch. No attacker (`VehicleDamage.NoAttacker`). Downed and dead characters take none. Not counted: a vehicle hitting a body that's already limp (it speeds up, it doesn't stop).
+A loss of speed counts once: only the hardest part within the window does damage (`LimpCrashWatch`; seated, `ImpactWatch`). Pushes on a limp body (blasts, shots, havoc, fields; all through `PushLimp`) and gravity are taken out, so being thrown another way in mid-air isn't an impact; the first step limp only sets the watch, so the launch isn't an impact. A knockdown happens before its damage, so going down from it keeps the launch. No attacker (`VehicleDamage.NoAttacker`). Downed and dead characters take none. Not counted: a vehicle hitting a body that's already limp (it speeds up, it doesn't stop).
 
 **How the body flies** (`PhysicsOnAt`): every bone gets the launch, plus a **tumble** (spin about the horizontal axis across the push, as if pushed at the impact point; sign by whether the impact is below the centre of mass) and **flail** (a small random velocity and spin per limb). Without these a limp body in free fall keeps the pose it was hit in. `maxAngularVelocity` is raised to 30 so Unity's 7 rad/s default doesn't cap it.
 
@@ -166,7 +167,8 @@ What runs: the values on the `Character` prefab, which `Player` and `NPC_Dummy` 
 | Vehicle hit | Vehicle Hit Speed / Hit Carry / Hit Push Away / Hit Lift / Hit Lift Per Speed / Hit Reach | 6 m/s / 0.9 / 3 m/s / 2 m/s / 0.15 / 0.3 m |
 | Thrown from a deck | Throw Speed Drop / Throw Window / Throw Lift | 2 m/s (script: 6) / 0.3 s / 1.5 m/s |
 | Falls | Fall Speed | 14 m/s (about a 10 m fall) |
-| Impact damage | Impact Damage Start / Per Speed / Impact Window | 9 m/s / 8 / 0.15 s |
+| Impact damage | Landing on your feet: Impact Damage Start / Per Speed | 9 m/s / 8 |
+| Impact damage | Limp Damage Start / Per Speed; Wall Hit Speed; Impact Window | 6 m/s / 12; 9 m/s; 0.15 s |
 | Impact damage | Vehicle Damage Start / Per Speed; Crash Damage Start / Per Speed | 6 m/s / 3; 10 m/s / 2 |
 | How the body flies | Tumble Per Speed / Max Tumble / Flail Per Speed / Flail Spin | 0.35 / 12 rad/s / 0.2 / 6 rad/s |
 | Pushes | Knock Over Speed | 4 m/s |

@@ -48,7 +48,7 @@ namespace Hotshot.Characters
             {
                 case Phase.Down:
                 case Phase.Dead:
-                    JointedPush.Push(_phys, push, point, mode);
+                    PushLimp(push, point, mode);   // CharacterRagdoll.Impacts.cs
                     if (knockDown) _stillTime = 0f;
                     break;
 

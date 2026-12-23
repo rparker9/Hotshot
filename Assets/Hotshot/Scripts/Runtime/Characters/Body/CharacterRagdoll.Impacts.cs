@@ -8,10 +8,11 @@ namespace Hotshot.Characters
 {
     /// <summary>
     /// Damage from impacts. The SERVER decides, every physics step:
-    ///   - limp (knocked down, not downed or dead): the body losing a lot of speed at once (it hit the ground or a wall,
-    ///     not sliding along it). Covers the Zero-G drop, claimant throws, being thrown off a deck, the landing after a
+    ///   - limp (knocked down, not downed or dead): the body losing a lot of speed at once, or bouncing back (it hit the
+    ///     ground or a wall, not sliding along it: LimpCrashWatch). Covers the Zero-G drop, claimant throws, being thrown off a deck, the landing after a
     ///     truck hit;
-    ///   - standing: a hard landing (the owner reports it, as for knockdowns: CharacterRagdoll.Triggers.cs);
+    ///   - standing: a hard landing, or thrown into a wall or ceiling, which knocks them down too (the owner reports both, as
+    ///     for knockdowns: CharacterRagdoll.Triggers.cs);
     ///   - hit by a vehicle: from its speed where it touches you (the landing after hurts on top);
     ///   - seated: the vehicle losing a lot of speed at once (a crash).
     /// A loss of speed counts once: within Impact Window of its start, only the hardest part of it does damage.
@@ -21,14 +22,23 @@ namespace Hotshot.Characters
     /// </summary>
     public sealed partial class CharacterRagdoll
     {
-        public enum ImpactKind : byte { Landing, Limp, VehicleHit, Crash }
+        public enum ImpactKind : byte { Landing, Limp, VehicleHit, Crash, Wall }
 
-        [Header("Impact damage: falls and limp impacts")]
-        [Tooltip("Speed (m/s) lost at once below which a landing or a limp impact does no damage. 9 m/s is a fall of " +
-                 "about 4 m. Lower = smaller drops hurt.")]
+        [Header("Impact damage: landing on your feet")]
+        [Tooltip("Landing slower than this (m/s) does no damage. Lower = smaller drops hurt.")]
         [Unit("m/s")][SerializeField, Min(0f)] private float impactDamageStart = 9f;
-        [Tooltip("Damage per m/s above Impact Damage Start. At 8, a 10 m fall does about 40, 20 m about 85.")]
+        [Tooltip("Damage per m/s above Impact Damage Start. At 8, landing at 14 m/s does 40.")]
         [SerializeField, Min(0f)] private float impactDamagePerSpeed = 8f;
+
+        [Header("Impact damage: hitting something solid, limp or thrown")]
+        [Tooltip("Speed (m/s) a knocked-down body loses at once below which it isn't hurt. Bouncing back counts as more. " +
+                 "6 m/s is a drop of about 2 m. Lower = softer hits hurt.")]
+        [Unit("m/s")][SerializeField, Min(0f)] private float limpDamageStart = 6f;
+        [Tooltip("Damage per m/s above Limp Damage Start. At 12, stopping dead from 12 m/s does 72.")]
+        [SerializeField, Min(0f)] private float limpDamagePerSpeed = 12f;
+        [Tooltip("Going into a wall or ceiling this fast (m/s) while upright knocks you down, and hurts as if you were limp. " +
+                 "Keep it above Sprint Speed (8), or running into walls does it.")]
+        [Unit("m/s")][SerializeField, Min(0f)] private float wallHitSpeed = 9f;
         [Tooltip("A loss of speed counts as one impact for this long (s) from its start: only the hardest part of it hurts. " +
                  "Higher = a tumble's bounces add up less; lower = a sharp hit has to happen in one or two steps.")]
         [Unit("s")][SerializeField, Min(0.02f)] private float impactWindow = 0.15f;
@@ -76,7 +86,7 @@ namespace Hotshot.Characters
             }
         }
 
-        private ImpactWatch _limpWatch;
+        private LimpCrashWatch _limpWatch;
         private bool _limpWatchFresh = true;   // just went limp: the first step only sets the watch
         private ImpactWatch _seatWatch;
         private Rigidbody _seatWatched;
@@ -88,14 +98,14 @@ namespace Hotshot.Characters
         /// <summary>SERVER, every physics step while down (not downed): the body hit something hard.</summary>
         private void ServerCheckLimpImpact()
         {
-            float speed = WorldBodies.VelocityOf(_phys).magnitude;
+            Vector3 velocity = WorldBodies.VelocityOf(_phys);
             if (_limpWatchFresh)
             {
                 _limpWatchFresh = false;
-                _limpWatch.Reset(speed, Time.time);
+                _limpWatch.Begin(velocity, Time.time);
                 return;
             }
-            float due = _limpWatch.Step(speed, Time.time, impactWindow, impactDamageStart, impactDamagePerSpeed, out float lost);
+            float due = _limpWatch.Step(velocity, Time.time, impactWindow, limpDamageStart, limpDamagePerSpeed, out float lost);
             if (due > 0f) ServerImpactDamage(ImpactKind.Limp, due, lost, Center, Vector3.down);
         }
 
@@ -125,6 +135,20 @@ namespace Hotshot.Characters
         {
             float damage = Mathf.Max(0f, speed - impactDamageStart) * impactDamagePerSpeed;
             if (damage > 0f) ServerImpactDamage(ImpactKind.Landing, damage, speed, transform.position, Vector3.down);
+        }
+
+        /// <summary>SERVER, while limp: a push. It isn't an impact, however hard.</summary>
+        private void PushLimp(Vector3 push, Vector3 point, ForceMode mode)
+        {
+            JointedPush.Push(_phys, push, point, mode);
+            _limpWatch.Pushed(WorldBodies.VelocityChange(push, mode, Mass));
+        }
+
+        /// <summary>SERVER: thrown into a wall this fast (m/s, straight at it), already knocked down.</summary>
+        private void ServerWallDamage(float speed, Vector3 normal)
+        {
+            float damage = Mathf.Max(0f, speed - limpDamageStart) * limpDamagePerSpeed;
+            if (damage > 0f) ServerImpactDamage(ImpactKind.Wall, damage, speed, Center, -normal);
         }
 
         /// <summary>SERVER: hit by a vehicle going this fast (m/s) where it touched, already knocked down.</summary>
@@ -166,7 +190,8 @@ namespace Hotshot.Characters
             if (!IsServer || _lastImpactTime < 0f) return;
             string kind = _lastImpactKind switch
             {
-                ImpactKind.Landing => "landing", ImpactKind.Limp => "limp", ImpactKind.VehicleHit => "vehicle hit", _ => "crash",
+                ImpactKind.Landing => "landing", ImpactKind.Limp => "limp", ImpactKind.VehicleHit => "vehicle hit",
+                ImpactKind.Wall => "wall", _ => "crash",
             };
             float ago = Time.time - _lastImpactTime;
             sheet.Row("Impact", $"{kind} {_lastImpactSpeed:0.0} m/s: {_lastImpactDamage:0} dmg, {ago:0.0}s ago",

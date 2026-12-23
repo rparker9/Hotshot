@@ -13,7 +13,8 @@ namespace Hotshot.Characters
     ///   - thrown from a deck: the truck they're riding loses Throw Speed Drop within Throw Window (a hard crash):
     ///     they keep the speed it had, feet held back;
     ///   - a landing faster than Fall Speed: only the owner's controller knows, so the owner reports it
-    ///     (RequestLandingRpc) and the server knocks them down. Softer landings that still hurt are reported too.
+    ///     (RequestLandingRpc) and the server knocks them down. Softer landings that still hurt are reported too;
+    ///   - thrown into a wall or ceiling faster than Wall Hit Speed, reported the same way (RequestWallHitRpc).
     /// Damage from all of these, and from limp impacts and crashes, is in CharacterRagdoll.Impacts.cs.
     /// The server checks against the real vehicle and the character as it shows them, so the hit happens where the
     /// host sees it. Each ends in ServerKnockDown(launch, impact point, push).
@@ -48,6 +49,8 @@ namespace Hotshot.Characters
         private bool _pendingLanding;      // owner, host only: a landing that hurts, handled on the next physics step
         private Vector3 _pendingLaunch;
         private float _pendingLandingSpeed;
+        private bool _pendingWall;
+        private Vector3 _pendingWallVelocity, _pendingWallNormal;
         private int _vehicleMask;          // the Vehicle layer (0 = missing: no vehicle hits, and an error)
 
         // Server: the character's velocity as we see it (the owner's controller isn't running here)
@@ -72,6 +75,12 @@ namespace Hotshot.Characters
             {
                 _pendingLanding = false;
                 ServerLanded(_pendingLaunch, _pendingLandingSpeed);
+                if (_phase != Phase.Up) return;
+            }
+            if (_pendingWall)
+            {
+                _pendingWall = false;
+                ServerHitWall(_pendingWallVelocity, _pendingWallNormal);
                 if (_phase != Phase.Up) return;
             }
             ServerStaggerFromShots();       // CharacterRagdoll.Shots.cs
@@ -185,7 +194,54 @@ namespace Hotshot.Characters
                 ServerKnockDown(_deckPeakVelocity + Vector3.up * throwLift, FeetPosition, velocity - _deckPeakVelocity);
         }
 
-        // ---- Hard landings (only the owner's controller knows) ----
+        // ---- Hard landings and walls (only the owner's controller knows) ----
+
+        private void ListenToMovement(bool on)
+        {
+            _player.Movement.Landed -= OnLanded;
+            _player.Movement.HitWall -= OnHitWall;
+            if (!on) return;
+            _player.Movement.Landed += OnLanded;
+            _player.Movement.HitWall += OnHitWall;
+        }
+
+        /// <summary>OWNER, from CharacterMovement: going this fast, we hit a wall or ceiling facing this way.</summary>
+        private void OnHitWall(Vector3 velocity, Vector3 normal)
+        {
+            if (_phase != Phase.Up || _player.IsSeated || -Vector3.Dot(velocity, normal) < wallHitSpeed) return;
+            if (IsServer)
+            {
+                if (_pendingWall) return;    // a second wall in the same step: the first took the speed
+                _pendingWall = true;         // on the next physics step, as for landings below
+                _pendingWallVelocity = velocity;
+                _pendingWallNormal = normal;
+            }
+            else
+            {
+                RequestWallHitRpc(velocity, normal);
+            }
+        }
+
+        /// <summary>SERVER: the owner hit a wall hard.</summary>
+        [Rpc(SendTo.Server)]
+        private void RequestWallHitRpc(Vector3 velocity, Vector3 normal, RpcParams rpcParams = default)
+        {
+            if (rpcParams.Receive.SenderClientId != OwnerClientId) return;
+            if (!(velocity.sqrMagnitude < 10000f) || !(normal.sqrMagnitude > 0.9f && normal.sqrMagnitude < 1.1f)) return;   // over 100 m/s, or NaN
+            ServerHitWall(velocity, normal);
+        }
+
+        /// <summary>SERVER: down, sliding on along the wall with a little bounce off it, then the damage.</summary>
+        private void ServerHitWall(Vector3 velocity, Vector3 normal)
+        {
+            const float Bounce = 0.15f;       // of the speed into the wall
+            const float HalfWidth = 0.3f;     // m, about: from the middle to where it hit
+            float speed = -Vector3.Dot(velocity, normal);
+            if (_phase != Phase.Up || _player.IsSeated || speed < wallHitSpeed) return;
+            ServerKnockDown(velocity + normal * (speed * (1f + Bounce)), Center - normal * HalfWidth, normal * speed);
+            ServerWallDamage(speed, normal);   // CharacterRagdoll.Impacts.cs
+        }
+
 
         /// <summary>OWNER, from CharacterMovement: we landed falling this fast (m/s). Reported if it hurts or knocks down.</summary>
         private void OnLanded(float speed)

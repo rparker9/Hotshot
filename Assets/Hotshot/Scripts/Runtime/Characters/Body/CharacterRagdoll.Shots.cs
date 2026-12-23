@@ -53,7 +53,7 @@ namespace Hotshot.Characters
             {
                 case Phase.Down:
                 case Phase.Dead:
-                    JointedPush.Push(_phys, impulse, point, ForceMode.Impulse);
+                    PushLimp(impulse, point, ForceMode.Impulse);
                     _lastShoveResult = "body shoved";
                     break;
 

@@ -167,7 +167,7 @@ namespace Hotshot.Characters
         public override void OnNetworkSpawn()
         {
             if (!_ready) return;
-            if (IsOwner && _player.Movement != null) _player.Movement.Landed += OnLanded;
+            if (IsOwner && _player.Movement != null) ListenToMovement(true);
             if (IsServer) _lastSafePos = transform.position;
             else _knockdowns = _state.Value.Knockdowns;   // knockdowns before we joined aren't "missed"
             // A late joiner who finds this character already down catches up in the first LateTick (RemoteReconcile).
@@ -176,7 +176,7 @@ namespace Hotshot.Characters
         public override void OnNetworkDespawn()
         {
             if (!_ready) return;
-            if (IsOwner && _player.Movement != null) _player.Movement.Landed -= OnLanded;
+            if (IsOwner && _player.Movement != null) ListenToMovement(false);
             ResetToUp();   // leaving while down: nothing left tumbling, and a clean body if it's ever reused
         }
 

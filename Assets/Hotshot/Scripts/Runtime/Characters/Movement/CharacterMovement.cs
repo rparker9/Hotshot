@@ -3,6 +3,7 @@ using KinematicCharacterController;
 using Unity.Netcode;
 using UnityEngine;
 using Hotshot.Core;
+using Hotshot.World;
 
 namespace Hotshot.Characters
 {
@@ -80,6 +81,10 @@ namespace Hotshot.Characters
 
         /// <summary>OWNER: touched down after being in the air, falling at this speed (m/s, positive). Physics step.</summary>
         public event Action<float> Landed;
+
+        /// <summary>OWNER: hit a wall, a ceiling or anything else of the world too steep to stand on: our velocity just before, and
+        /// the way it faces. However gently, and as long as we push against it. Physics step.</summary>
+        public event Action<Vector3, Vector3> HitWall;
 
         // Vertical speed during the last airborne step, for Landed (KCC removes it when we hit the ground).
         private float _airVerticalSpeed;
@@ -324,6 +329,9 @@ namespace Hotshot.Characters
 
         public void OnMovementHit(Collider hitCollider, Vector3 hitNormal, Vector3 hitPoint, ref HitStabilityReport report)
         {
+            // Not bodies: a vehicle's hit is CharacterRagdoll's to judge, and the rest give way or hit back themselves.
+            if (!report.IsStable && HitWall != null && WorldBodies.Of(hitCollider) == null) HitWall(_motor.BaseVelocity, hitNormal);
+
             // Hit a ceiling while going up: stop rising.
             if (!report.IsStable && Vector3.Dot(hitNormal, _motor.CharacterUp) < -0.5f)
             {
