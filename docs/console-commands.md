@@ -79,6 +79,7 @@ Examples: `knockdown @l`, `remove @e[type=claimant]`, `tp @p @s`, `give @e[type=
 | `wet` | `wet [x y z] [seconds]` | Soaks what's there |
 | `ignite` | `ignite [ground] [x y z]` | Sets fire to what's there |
 | `freeze` | `freeze [x y z]` | Freezes what's there |
+| `superheat` | `superheat [x y z] [percent]` | Heats what's there until it explodes |
 | `shock` | `shock [x y z] [charge]` | Lightning that jumps between things |
 | `tp` | `tp <targets> <x y z \| target>` | Moves them |
 | `flip` | `flip <targets>` | Rights vehicles |
@@ -206,6 +207,17 @@ Freezes the thing nearest the point solid, within 2 m; says so if it can't (froz
 ```
 freeze
 freeze ~ ~1 ~
+```
+
+### superheat
+
+`superheat [x y z] [percent]`
+
+Superheats the thing nearest the point, within 2 m. Percent is 1 to 100 (100 if left out): at 100 it explodes, from 60 it's white-hot and any hit sets it off. The vehicle gets a burst of boost instead. Host only.
+
+```
+superheat
+superheat ^ ^ ^5 80
 ```
 
 ### shock

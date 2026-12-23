@@ -51,6 +51,12 @@ namespace Hotshot.World
         /// </summary>
         void ServerSetFrozen(bool frozen);
 
+        /// <summary>
+        /// SERVER: it's full of superheat (Elements.Critical.cs). True = it uses the heat itself (a vehicle: a burst of boost)
+        /// and doesn't explode.
+        /// </summary>
+        bool ServerTakeOvercharge() => false;
+
         /// <summary>The only parts that ice over, for something too big to freeze solid (a vehicle's tyres). Null: all of it.</summary>
         IReadOnlyList<Transform> IcedParts => null;
     }

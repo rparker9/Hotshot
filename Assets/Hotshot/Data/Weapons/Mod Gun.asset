@@ -18,6 +18,7 @@ MonoBehaviour:
     startCarried: 36
     forms:
     - {fileID: 11400000, guid: 2c966ea243d249839a0b5ab82c6c90e4, type: 2}
+    - {fileID: 11400000, guid: 7460a5e5b7773ab4c82cbdb44fcd02c3, type: 2}
   - name: Rifle
     maxCarried: 90
     startCarried: 90

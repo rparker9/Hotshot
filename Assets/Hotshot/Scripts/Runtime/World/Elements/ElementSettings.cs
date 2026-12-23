@@ -1,4 +1,5 @@
 using UnityEngine;
+using Hotshot.Audio;
 using Hotshot.Core;
 
 namespace Hotshot.World
@@ -70,6 +71,48 @@ namespace Hotshot.World
         [Tooltip("How many times the damage something frozen takes.")]
         [Min(1f)] public float brittle = 2f;
 
+        [Header("Going critical")]
+        [Tooltip("Seconds of beam before a wooden box (10 kg) explodes. Higher = everything takes longer.")]
+        [Unit("s")][Min(0.1f)] public float criticalTime = 1.2f;
+        [Tooltip("How much longer heavier things take. 0 = the same for all; 0.4 = ten times the weight takes 2.5 times as long.")]
+        [Range(0f, 1f)] public float criticalGrowth = 0.4f;
+        [Tooltip("The longest anything takes, however heavy (the truck).")]
+        [Unit("s")][Min(0.1f)] public float criticalLongest = 4f;
+        [Tooltip("How many times longer players take. Higher = more time to break out of the beam.")]
+        [Min(1f)] public float playerCritical = 2f;
+        [Tooltip("How long after the beam leaves it before it starts to cool.")]
+        [Unit("s")][Min(0f)] public float coolDelay = 0.5f;
+        [Tooltip("How long it takes to cool from white-hot to cold. Higher = more time to throw it or line up the next.")]
+        [Unit("s")][Min(0.1f)] public float coolTime = 8f;
+        [Tooltip("How far along any hit sets it off. Lower = hot things can be shot sooner.")]
+        [Range(0.05f, 1f)] public float unstable = 0.6f;
+        [Tooltip("The moment between the hit and the explosion. Higher = stacks go off more slowly, one after another.")]
+        [Unit("s")][Min(0f)] public float criticalFuse = 0.12f;
+        [Tooltip("How long the living and vehicles can't be superheated after going off.")]
+        [Unit("s")][Min(0f)] public float criticalRest = 2f;
+        [Tooltip("How far a wooden box's explosion reaches.")]
+        [Unit("m")][Min(0.1f)] public float criticalRadius = 3f;
+        [Tooltip("Damage in the middle of a wooden box's explosion, falling to nothing at the edge.")]
+        [Min(0f)] public float criticalDamage = 60f;
+        [Tooltip("How much bigger heavier things blow (reach and damage). 0.15 = ten times the weight is 1.4 times as big.")]
+        [Range(0f, 1f)] public float blastGrowth = 0.15f;
+        [Tooltip("How fast it throws a person in the middle.")]
+        [Unit("m/s")][Min(0f)] public float criticalLaunch = 10f;
+        [Tooltip("The same, upward.")]
+        [Unit("m/s")][Min(0f)] public float criticalLift = 5f;
+        [Tooltip("Share of its full health something living loses by exploding itself. Burning on the way comes on top.")]
+        [Range(0f, 1f)] public float criticalShare = 0.4f;
+        [Tooltip("Seconds of beam the explosion gives what's right beside it, less further off. Higher = longer chain reactions.")]
+        [Unit("s")][Min(0f)] public float chainHeat = 1.5f;
+        [Tooltip("Damage to a vehicle each time it turns the heat into a burst of boost.")]
+        [Min(0f)] public float overchargeDamage = 40f;
+        [Tooltip("How much of the beam gets through while something is wet.")]
+        [Range(0f, 1f)] public float wetSuperheat = 0.4f;
+        [Tooltip("Seconds of wetness each second of beam boils off.")]
+        [Min(0f)] public float boilOff = 8f;
+        [Tooltip("Seconds of ice each second of beam melts.")]
+        [Min(0f)] public float superheatThaw = 5f;
+
         [Header("Looks")]
         [Tooltip("The lightning between two bodies, and the small ones crawling over something shocked.")]
         public ArcBolt arc;
@@ -110,8 +153,21 @@ namespace Hotshot.World
         [Tooltip("Played when a hit kills something frozen.")]
         public GameObject shatter;
 
+        [Tooltip("The glow over something superheated (Hotshot/Superheat).")]
+        public Material superheat;
+        [Tooltip("The explosion as it goes critical, drawn for a 3.5 m blast. Every system's Scaling Mode must be Hierarchy.")]
+        public GameObject criticalBlast;
+        [Tooltip("Played with the explosion.")]
+        public SoundDef criticalSound;
+        [Tooltip("The roar as it heats up: a clip that loops cleanly. It gets louder and less muffled with the heat.")]
+        public SoundDef roar;
+
         private void OnValidate()
         {
+            if (superheat == null) Debug.LogWarning($"[ElementSettings] {name}: no Superheat, so things don't glow as they go critical. Assign Materials/Superheat.", this);
+            if (criticalBlast == null) Debug.LogWarning($"[ElementSettings] {name}: no Critical Blast, so nothing shows as something goes critical. Assign Prefabs/Weapons/FX_Critical.", this);
+            if (criticalSound == null) Debug.LogWarning($"[ElementSettings] {name}: no Critical Sound, so going critical is silent. Assign a Sound.", this);
+            if (roar == null) Debug.LogWarning($"[ElementSettings] {name}: no Roar, so nothing is heard as things heat up. Assign a Sound.", this);
             if (frost == null) Debug.LogWarning($"[ElementSettings] {name}: no Frost, so frozen things aren't frosted over. Assign Materials/Frost.", this);
             if (icicle == null) Debug.LogWarning($"[ElementSettings] {name}: no Icicle, so none grow on frozen things. Assign Data/World/Icicle.", this);
             if (ice == null) Debug.LogWarning($"[ElementSettings] {name}: no Ice, so no icicles grow on frozen things. Assign Materials/Ice.", this);

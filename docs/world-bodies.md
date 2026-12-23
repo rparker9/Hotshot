@@ -52,7 +52,7 @@ The stun is only the loss of control. Floating, sparks and twitching belong to w
 
 ## Elements
 
-`World/Elements/Elements.cs`, on every prefab with an `IWorldBody`: what it's made of (`Metal`), and what's happening to it (wet, shocked, burning, frozen), worked out on the server and synced as one byte. The rules and effects they share are in `Data/World/Elements` (`ElementSettings`). `Elements.Of(collider)` finds one.
+`World/Elements/Elements.cs`, on every prefab with an `IWorldBody`: what it's made of (`Metal`), and what's happening to it (wet, shocked, burning, frozen, superheated), worked out on the server and synced as two bytes. The rules and effects they share are in `Data/World/Elements` (`ElementSettings`). `Elements.Of(collider)` finds one.
 
 - **Wet**: for `Wet Time` (10 s) after it leaves a `WaterZone` (a box with no collider, going down from its origin at the surface; a generated level makes one for its water), or from `ServerWet`.
 - **Charge**: `ServerCharge` adds to it, and it drains at `Charge Drain`. At `Charge To Stun` (100 for a person, 150 a claimant, 300 the vehicle) it's stunned for `Shock Time` (1.5 s), then can't be charged for `Shock Rest` (3 s). A character takes a little longer to get back up.
@@ -70,9 +70,16 @@ The stun is only the loss of control. Floating, sparks and twitching belong to w
   - The vehicle doesn't freeze solid: its tyres ice over (`IcedParts`) and keep `Iced Grip` (0.25) of their grip.
   - Frozen solid is brittle: `Health` takes `Brittle` (2) times the damage. Killed by it, it bursts into shards (looks only: the body stays, loose).
   - Any cold puts out a burning body. Heat thaws a frozen one: `Thaw By Heat` seconds of ice per heat. An arc doesn't light something frozen.
+- **Going critical** (`Elements.Critical.cs`): `ServerSuperheat` adds seconds of beam (the Supercritical); full, the body explodes. It's apart from fire's heat, and metal takes it too.
+  - `Critical Time` (1.2 s) is for a 10 kg box; heavier takes longer (`Critical Growth`), up to `Critical Longest` (4 s), and players twice that (`Player Critical`). It cools over `Cool Time` (8 s). Wet things take longer, and ice melts first.
+  - From `Unstable` (60%) any hit sets it off, after `Critical Fuse` (0.12 s): `ServerJolt`, called by every shot with an impact effect, blast, force cone and arc. A new way of hitting things should call it too.
+  - The living catch fire halfway, and going off costs them `Critical Share` (40%) of their full health. A prop is gone: hidden at once on every machine, despawned half a second later, so the message about the blast arrives first. One placed in the scene is switched off instead of destroyed, or people joining later would still see it.
+  - The vehicle uses the heat itself (`IWorldBody.ServerTakeOvercharge`): a burst of boost that costs no nitro, for `Overcharge Damage` (40).
+  - The explosion is Combat's `CriticalBlast` (it listens to `Elements.ServerWentCritical`, as World can't see `BlastEffect`): it superheats what's near (`Chain Heat`), then throws and hurts it. Heavier bodies blow bigger (`Blast Growth`).
+  - Looks (`Elements.CriticalLooks.cs`): a glowing, shaking shell (`Hotshot/Superheat`), a light and a rising roar, then `FX_Critical` (the launcher's explosion, scaled to the blast).
 - **Seated people** are out of reach (`IWorldBody.IsInside`): the vehicle takes it.
 - **Looks** (every machine): wet things drip, and shine if their materials have a Smoothness (the vehicle's paint and claimants may not). Shocked ones have small arcs crawling over them. Burning ones are covered in flames (`Flames`: each lick starts somewhere on its colliders), with a puff of steam when water puts them out. Frozen ones get a frosty shell (`Hotshot/Frost`, on a copy of each renderer), long icicles that all point the way the cold blew, and cold mist (`Elements.IceLooks.cs`), and shards as they thaw. The server sends the list of bodies an arc went through, and each machine draws the lightning between its own copies: one-off flashes (`ArcBolt`), or for a stream gun (`jumpsOnly`) steady lines (`ArcLink`, drawn by `ArcStream`) that each new hit keeps on a little longer than the last two were apart.
-- **Testing**: `wet`, `shock`, `ignite`, `freeze` and `spawn metalbox` in the console; F3 shows each body's elements.
+- **Testing**: `wet`, `shock`, `ignite`, `freeze`, `superheat` and `spawn metalbox` in the console; F3 shows each body's elements.
 
 Still to do: sound; other things lighting fires (boost exhaust, explosions, lasers); a wooden box burning away; ice on the ground.
 

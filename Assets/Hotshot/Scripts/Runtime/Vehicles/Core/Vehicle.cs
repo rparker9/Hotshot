@@ -229,6 +229,20 @@ namespace Hotshot.Vehicles
             _stun.Stun(seconds);
         }
 
+        /// <summary>SERVER: superheated: it doesn't explode, the heat goes into the engine as a free burst of boost.</summary>
+        public bool ServerTakeOvercharge()
+        {
+            if (!RequireServer()) return true;
+            foreach (VehicleModule module in _modules)
+                if (module is VehicleHandling handling)
+                {
+                    handling.ServerFreeBurst();
+                    return true;
+                }
+            Debug.LogError($"[Vehicle] {name}: no VehicleHandling, so superheating it gives no boost. Add one.", this);
+            return true;
+        }
+
         /// <summary>SERVER: too big to freeze solid: its tyres ice over, and it can still be driven, with less grip.</summary>
         public void ServerSetFrozen(bool frozen)
         {

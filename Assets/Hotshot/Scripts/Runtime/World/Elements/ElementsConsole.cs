@@ -49,6 +49,28 @@ namespace Hotshot.World
             });
             ConsoleCommands.Add(new ConsoleCommand
             {
+                Name = "superheat", OnHost = true, Summary = "Heats what's there until it explodes",
+                Args = new[] { ConsoleArg.Position(optional: true), ConsoleArg.Number("percent", optional: true) },
+                Details = "The thing nearest the point (your crosshair if left out), within 2 m. Percent is 1 to 100, 100 if left out: " +
+                          "it explodes; at 60 to 99 it's white-hot, and any hit sets it off. A vehicle gets a burst of boost. " +
+                          "Percent comes after the position, so setting it means writing one.",
+                Examples = new[] { "superheat", "superheat ^ ^ ^5 80" },
+                Run = call =>
+                {
+                    Vector3 at = call.PositionOrCrosshair();
+                    float percent = call.OptionalNumber("percent", 1f, 100f, 100f);
+                    call.End();
+                    Elements first = Near(at)[0];
+                    string name = first.name.Replace("(Clone)", "");
+                    var lighter = new Elements.Lighter(call.Me != null ? call.Me.TargetObject.OwnerClientId : 0,
+                                                       call.Me != null ? call.Me.TargetObject.transform : null);
+                    if (!first.ServerSetSuperheat(percent / 100f, lighter))
+                        throw new ConsoleError($"{name} won't heat up: " + (first.IsFrozen ? "it's frozen" : "it went off a moment ago"));
+                    call.Say($"{name} is {percent:0}% of the way to going critical");
+                },
+            });
+            ConsoleCommands.Add(new ConsoleCommand
+            {
                 Name = "wet", OnHost = true, Summary = "Soaks what's there",
                 Args = new[] { ConsoleArg.Position(optional: true), ConsoleArg.Number("seconds", optional: true) },
                 Details = "Everything within 2 m of the point (your crosshair if left out), for 1 to 300 seconds; 10 if left out. " +

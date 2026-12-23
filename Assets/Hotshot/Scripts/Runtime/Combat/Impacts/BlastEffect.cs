@@ -43,11 +43,15 @@ namespace Hotshot.Combat
         public Vector3 Impulse(Vector3 away, float scale, float mass) =>
             Vector3.ClampMagnitude((away * launchSpeed + Vector3.up * lift) * (scale * PersonMass), maxSpeed * mass);
 
-        public override void ServerApply(in Impact impact)
+        public override void ServerApply(in Impact impact) =>
+            ServerBlast(impact.Point, impact.Weapon.damage.amount, impact.Mask, impact.AttackerClientId, impact.Attacker);
+
+        /// <summary>SERVER: the blast, without a weapon's shot (something going critical).</summary>
+        /// <param name="unhurt">Takes no damage, but is thrown. Null = nobody.</param>
+        public void ServerBlast(Vector3 center, float damage, int mask, ulong attackerClientId, Transform attacker, Health unhurt = null)
         {
-            Vector3 center = impact.Point;
             int count;
-            while ((count = Physics.OverlapSphereNonAlloc(center, radius, _overlap, impact.Mask, QueryTriggerInteraction.Ignore)) == _overlap.Length)
+            while ((count = Physics.OverlapSphereNonAlloc(center, radius, _overlap, mask, QueryTriggerInteraction.Ignore)) == _overlap.Length)
                 _overlap = new Collider[_overlap.Length * 2];   // full: there may be more
 
             _hurt.Clear();
@@ -64,6 +68,9 @@ namespace Hotshot.Combat
                 if (health != null) KeepNearest(_hurt, health, reach);
             }
 
+            foreach (IWorldBody body in _pushed.Keys)
+                if (body is Component c && c.TryGetComponent(out Elements elements)) elements.ServerJolt();
+
             if (launchSpeed > 0f)
                 foreach ((IWorldBody body, Reach reach) in _pushed)
                 {
@@ -74,15 +81,15 @@ namespace Hotshot.Combat
 
             foreach ((Health health, Reach reach) in _hurt)
             {
-                if (!health.DamagedByPlayers) continue;
+                if (!health.DamagedByPlayers || health == unhurt) continue;
                 health.ServerApplyDamage(new DamageInfo
                 {
-                    Amount = impact.Weapon.damage.amount * Falloff(reach),
+                    Amount = damage * Falloff(reach),
                     Point = center,
                     Direction = (health.transform.position - center).normalized,
-                    AttackerClientId = impact.AttackerClientId,
+                    AttackerClientId = attackerClientId,
                     Hitbox = reach.Hitbox,
-                    Attacker = impact.Attacker,
+                    Attacker = attacker,
                 });
             }
         }

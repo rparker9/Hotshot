@@ -64,6 +64,7 @@ MonoBehaviour:
     joltYaw: 0.15
     joltFrequency: 14
     joltDamping: 0.5
+    hum: 0
   holding:
     hipPosition: {x: 0.14, y: -0.35, z: 0.15}
     hipRotation: {x: 0, y: 0, z: 0}
@@ -80,6 +81,7 @@ MonoBehaviour:
     back: 0.015
     frequency: 4
     damping: 0.5
+    tremble: 0
   fx:
     tracer: {fileID: 0}
     muzzleFlash: {fileID: 3287572244389234687, guid: 26cbe6ac6904d0747a7cda5c79102e65, type: 3}
@@ -87,6 +89,7 @@ MonoBehaviour:
     impactOnBodies: 1
   sound:
     fire: {fileID: 11400000, guid: f3c68f94ab55c9743aba2fe94478c5db, type: 2}
+    loop: {fileID: 0}
     impact: {fileID: 11400000, guid: 556a2b977f57ac9478344e77ddcea235, type: 2}
   shot:
     rid: 1000
@@ -101,7 +104,7 @@ MonoBehaviour:
         spreadDegrees: 1.5
         hipSpreadMultiplier: 1.5
         onImpact:
-        - rid: 1001
+        - rid: 8922445036998361291
         speed: 80
         gravityScale: 0
         radius: 0.08
@@ -131,8 +134,8 @@ MonoBehaviour:
           shardDamage: 6
           shardSpeed: 120
           shardRange: 60
-    - rid: 1001
+    - rid: 8922445036998361291
       type: {class: PushEffect, ns: Hotshot.Combat, asm: Hotshot.Combat}
       data:
         impulse: 4
-        characterImpulse: 10
+        characterImpulse: 20

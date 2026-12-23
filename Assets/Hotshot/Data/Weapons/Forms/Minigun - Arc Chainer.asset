@@ -103,7 +103,7 @@ MonoBehaviour:
         angle: 12
         jumps: 4
         keep: 0.75
-        charge: 20
+        charge: 50
         bolt: {fileID: 4893823541789758640, guid: 4a829100ac4f3e9489fc9edebc0a2144, type: 3}
         width: 0.1
         startLook: 0.35
@@ -111,4 +111,5 @@ MonoBehaviour:
         follow: 9
         forks: 18
         crackle: 5
+        light: 4.5
         scorch: {fileID: 8958658467110972520, guid: b41b86f970147bf40bbd2a07bae81d96, type: 3}

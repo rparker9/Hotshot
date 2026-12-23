@@ -89,10 +89,11 @@ namespace Hotshot.World
 
         private void Update()
         {
-            if (!IsSpawned) return;
+            if (!IsSpawned || (_blown && _hot <= 0f)) return;
             if (IsWet || _soaked > 0f) ShowWet();
             if (IsShocked) Crawl();
             if (IsBurning || _blaze > 0f) ShowBurning();
+            if (Glow > 0f || _hot > 0f) ShowSuperheat();
         }
 
         private Flames _flames;

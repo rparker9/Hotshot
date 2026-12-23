@@ -37,6 +37,26 @@ MonoBehaviour:
   wetCold: 2
   thawByHeat: 0.05
   brittle: 2
+  criticalTime: 1.2
+  criticalGrowth: 0.4
+  criticalLongest: 4
+  playerCritical: 2
+  coolDelay: 0.5
+  coolTime: 8
+  unstable: 0.6
+  criticalFuse: 0.12
+  criticalRest: 2
+  criticalRadius: 3
+  criticalDamage: 60
+  blastGrowth: 0.15
+  criticalLaunch: 10
+  criticalLift: 5
+  criticalShare: 0.4
+  chainHeat: 1.5
+  overchargeDamage: 40
+  wetSuperheat: 0.4
+  boilOff: 8
+  superheatThaw: 5
   arc: {fileID: 4893823541789758640, guid: 4a829100ac4f3e9489fc9edebc0a2144, type: 3}
   zap: {fileID: 1321323254386610740, guid: 10233df87f0817d46a350b3214e96501, type: 3}
   dripMaterial: {fileID: 2100000, guid: 41f35a535a23a4c479fd3922cdafae22, type: 2}
@@ -55,3 +75,7 @@ MonoBehaviour:
   mistPerSecond: 20
   thaw: {fileID: 4805009784313540075, guid: 89135d5f8e204574daca9896c6f8a42a, type: 3}
   shatter: {fileID: 8343336924650341246, guid: eca0fd7a381d0114d925a51655857851, type: 3}
+  superheat: {fileID: 2100000, guid: cc3d7ce9a5bf0ed4ba2ae6a078bf5058, type: 2}
+  criticalBlast: {fileID: 635950931706899771, guid: b12bff01344b09843a24f2db6db8f6a6, type: 3}
+  criticalSound: {fileID: 11400000, guid: cb28bd5cc9986594e8668996025c7c45, type: 2}
+  roar: {fileID: 11400000, guid: 568ab9ca88bf5b14992f7bd0a30e7c89, type: 2}

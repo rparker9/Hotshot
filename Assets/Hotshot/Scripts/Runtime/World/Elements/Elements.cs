@@ -11,6 +11,7 @@ namespace Hotshot.World
     /// made of (metal) is set here; what's happening to it (wet, shocked, burning, frozen) is worked out on the SERVER and synced.
     ///   - Wet: from water (WaterZone) or ServerWet. Dries by itself.
     ///   - Heat, and burning: Elements.Fire.cs. Cold, and being frozen: Elements.Ice.cs.
+    ///   - Superheat, and going critical (exploding): Elements.Critical.cs.
     ///   - Charge: arcs add to it (ServerCharge) and it drains away. Full: the body is stunned (IWorldBody.ServerStun), then
     ///     can't be charged for a while, so a fast gun can't hold anyone down.
     /// An arc's damage isn't here: whatever makes it deals it (Combat's ArcStrike). Someone seated in a vehicle is out of reach.
@@ -74,7 +75,11 @@ namespace Hotshot.World
             if (enabled && _body is PropBody) DebugSubjects.Add(this, new ElementsDebugSubject(this));   // the others show it on their own sheet
         }
 
-        public override void OnNetworkDespawn() => _state.OnValueChanged -= OnStateChanged;
+        public override void OnNetworkDespawn()
+        {
+            _state.OnValueChanged -= OnStateChanged;
+            StayGone();
+        }
 
         /// <summary>The Elements of the body this collider is part of; null for the ground and walls. A body without one says so once.</summary>
         public static Elements Of(Collider collider)
@@ -123,7 +128,7 @@ namespace Hotshot.World
                 _waterDue = Time.time + WaterCheck;
                 if (!IsInside && WaterZone.Any && WaterZone.Covers(Bottom(), WaterDepth)) ServerWet(settings.wetTime);
             }
-            if (!enabled) return;
+            if (!enabled || TickCritical()) return;
             FreezeAndThaw();
             Burn();
             GroundFire.ServerTick(settings);
@@ -276,12 +281,20 @@ namespace Hotshot.World
                 sheet.Row("Heat", IsAlight ? $"burns for {_burnUntil - Time.time:0.0}s"
                                 : Time.time < _coolUntil ? $"can't catch for {_coolUntil - Time.time:0.0}s" : $"{Heat:0} / {heatToBurn:0}");
             if (IsServer && enabled)
+                sheet.Row("Superheat", Time.time < _settledAt ? $"can't go critical for {_settledAt - Time.time:0.0}s"
+                                     : $"{Superheat * 100f:0}% of {CriticalTime:0.0}s of beam" + (Superheat >= settings.unstable ? "  UNSTABLE" : ""),
+                          Superheat >= settings.unstable ? DebugStyle.Warn : (Color?)null);
+            if (IsServer && enabled)
                 sheet.Row("Cold", IsIced ? $"frozen for {_frozenUntil - Time.time:0.0}s"
                                 : Time.time < _warmUntil ? $"can't freeze for {_warmUntil - Time.time:0.0}s" : $"{Cold:0} / {coldToFreeze:0}");
         }
 
         // With domain reload off, statics survive between plays.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() => Reported.Clear();
+        private static void ResetStatics()
+        {
+            Reported.Clear();
+            ServerWentCritical = null;   // CriticalBlast listens again, after this
+        }
     }
 }

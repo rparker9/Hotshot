@@ -19,10 +19,10 @@ namespace Hotshot.World
         private static readonly int AmountId = Shader.PropertyToID("_Amount");
         private static readonly int UseUvId = Shader.PropertyToID("_UseUV");
 
-        /// <summary>A renderer of ours, and the frost drawn over it.</summary>
+        /// <summary>A renderer of ours, and the copy of it drawn over it (frost, or superheat's glow).</summary>
         private struct Shell
         {
-            public Renderer Under, Frost;
+            public Renderer Under, Over;
         }
 
         /// <summary>One icicle, held at this place on one of our colliders.</summary>
@@ -49,11 +49,11 @@ namespace Hotshot.World
             _frost = Mathf.MoveTowards(_frost, IsFrozen ? 1f : 0f, Time.deltaTime / (IsFrozen ? FrostIn : FrostOut));
             if (_frost <= 0f)
             {
-                DropShells();
+                DropShells(_shells);
                 _icicles.Clear();
                 return;
             }
-            ShowShells();
+            ShowShells(_shells, _frost);
             if (!IsFrozen) return;   // the icicles went with the burst of shards
             ShowIcicles();
             ShowMist();
@@ -61,25 +61,27 @@ namespace Hotshot.World
 
         private void GrowIce()
         {
-            DropShells();
+            DropShells(_shells);
             _icicles.Clear();
             IReadOnlyList<Transform> parts = _body.IcedParts;
             if (parts == null)
             {
-                AddShells(transform);
+                AddShells(transform, settings.frost, "Frost", _shells);
                 AddIcicles();
                 return;
             }
             foreach (Transform part in parts)
-                if (part != null) AddShells(part);
+                if (part != null) AddShells(part, settings.frost, "Frost", _shells);
         }
 
-        private void AddShells(Transform under)
+        /// <summary>Copy every renderer of ours under this, drawn with one material (Hotshot/Frost, Hotshot/Superheat).</summary>
+        private void AddShells(Transform under, Material look, string label, List<Shell> into)
         {
-            if (settings.frost == null) return;   // ElementSettings' OnValidate says so
+            if (look == null) return;   // ElementSettings' OnValidate says so
             foreach (Renderer shown in under.GetComponentsInChildren<Renderer>())
             {
                 if (shown.GetComponentInParent<IWorldBody>() != _body) continue;   // someone riding in it
+                if (IsShell(shown)) continue;
                 Mesh mesh = shown switch
                 {
                     SkinnedMeshRenderer s => s.sharedMesh,
@@ -88,9 +90,9 @@ namespace Hotshot.World
                 };
                 if (mesh == null) continue;
 
-                var holder = new GameObject("Frost") { layer = shown.gameObject.layer };
+                var holder = new GameObject(label) { layer = shown.gameObject.layer };
                 holder.transform.SetParent(shown.transform, false);
-                Renderer frost;
+                Renderer over;
                 if (shown is SkinnedMeshRenderer skin)
                 {
                     var copy = holder.AddComponent<SkinnedMeshRenderer>();
@@ -99,42 +101,49 @@ namespace Hotshot.World
                     copy.rootBone = skin.rootBone;
                     copy.localBounds = skin.localBounds;
                     copy.updateWhenOffscreen = skin.updateWhenOffscreen;
-                    frost = copy;
+                    over = copy;
                 }
                 else
                 {
                     holder.AddComponent<MeshFilter>().sharedMesh = mesh;
-                    frost = holder.AddComponent<MeshRenderer>();
+                    over = holder.AddComponent<MeshRenderer>();
                 }
                 var materials = new Material[mesh.subMeshCount];
-                for (int i = 0; i < materials.Length; i++) materials[i] = settings.frost;
-                frost.sharedMaterials = materials;
-                frost.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                _shells.Add(new Shell { Under = shown, Frost = frost });
+                for (int i = 0; i < materials.Length; i++) materials[i] = look;
+                over.sharedMaterials = materials;
+                over.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                into.Add(new Shell { Under = shown, Over = over });
             }
         }
 
-        private void DropShells()
+        private bool IsShell(Renderer shown)
         {
-            foreach (Shell shell in _shells)
-                if (shell.Frost != null) Destroy(shell.Frost.gameObject);
-            _shells.Clear();
+            foreach (Shell shell in _shells) if (shell.Over == shown) return true;
+            foreach (Shell shell in _hotShells) if (shell.Over == shown) return true;
+            return false;
         }
 
-        private void ShowShells()
+        private static void DropShells(List<Shell> shells)
+        {
+            foreach (Shell shell in shells)
+                if (shell.Over != null) Destroy(shell.Over.gameObject);
+            shells.Clear();
+        }
+
+        private void ShowShells(List<Shell> shells, float amount)
         {
             _frostBlock ??= new MaterialPropertyBlock();
-            foreach (Shell shell in _shells)
+            foreach (Shell shell in shells)
             {
-                if (shell.Under == null || shell.Frost == null) continue;
+                if (shell.Under == null || shell.Over == null) continue;
                 // Hidden when what's under it is (your own body, seen from inside it).
-                shell.Frost.enabled = shell.Under.enabled && !shell.Under.forceRenderingOff &&
+                shell.Over.enabled = shell.Under.enabled && !shell.Under.forceRenderingOff &&
                                       shell.Under.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
-                shell.Frost.gameObject.layer = shell.Under.gameObject.layer;
-                _frostBlock.SetFloat(AmountId, _frost);
+                shell.Over.gameObject.layer = shell.Under.gameObject.layer;
+                _frostBlock.SetFloat(AmountId, amount);
                 // A skinned mesh's points move with its pose, so the pattern goes by its UVs or it would swim.
                 _frostBlock.SetFloat(UseUvId, shell.Under is SkinnedMeshRenderer ? 1f : 0f);
-                shell.Frost.SetPropertyBlock(_frostBlock);
+                shell.Over.SetPropertyBlock(_frostBlock);
             }
         }
 

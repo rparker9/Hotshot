@@ -51,7 +51,7 @@ namespace Hotshot.Vehicles
 
             bool pressed = controls.Boost && !_boostWasHeld;   // only the press counts, never the hold
             _boostWasHeld = controls.Boost;
-            if (pressed && _nitro >= burstCost - 0.001f) Fire(dt);
+            if (pressed && _nitro >= burstCost - 0.001f) Fire(dt, burstCost);
 
             if (IsBoosting)
             {
@@ -71,10 +71,13 @@ namespace Hotshot.Vehicles
             state.Bursts = _bursts;
         }
 
-        private void Fire(float dt)
+        /// <summary>SERVER: a burst that costs no nitro, whoever is driving or nobody (heat: Vehicle.ServerTakeOvercharge).</summary>
+        public void ServerFreeBurst() => Fire(Time.fixedDeltaTime, cost: 0f);
+
+        private void Fire(float dt, float cost)
         {
             _bursts++;
-            _nitro = Mathf.Max(0f, _nitro - burstCost);
+            _nitro = Mathf.Max(0f, _nitro - cost);
             if (burstTime <= dt)
             {
                 Push(burstSpeed);          // instant

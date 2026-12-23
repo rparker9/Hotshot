@@ -77,6 +77,7 @@ namespace Hotshot.Combat
             foreach ((Health health, Reach reach) in _shoved)
             {
                 if (!Clear(shooter, origin, reach, vehicle)) continue;
+                if (health.TryGetComponent(out Elements hot)) hot.ServerJolt();
                 Vector3 impulse = cone.Impulse(Away(origin, reach, way), Falloff(reach, length), ForceConeSettings.PersonMass);
                 if (cone.knocksDown && health.TryGetComponent(out IWorldBody itsBody))
                     itsBody.ServerPush(impulse, reach.Point, ForceMode.Impulse, knockDown: true);   // down, however weak
@@ -86,6 +87,7 @@ namespace Hotshot.Combat
             foreach ((IWorldBody body, Reach reach) in _pushed)
             {
                 if (!Clear(shooter, origin, reach, vehicle)) continue;
+                if (body is Component c && c.TryGetComponent(out Elements hot)) hot.ServerJolt();
                 body.ServerPush(cone.Impulse(Away(origin, reach, way), Falloff(reach, length), body.Mass), reach.Point, ForceMode.Impulse);
             }
             foreach ((Health health, Reach reach) in _hurt)

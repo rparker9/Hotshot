@@ -90,7 +90,7 @@ namespace Hotshot.Combat
             Elements first = TargetOf(shot);
             float slack = shooter.HitTolerance + ServerSlack;
             if (first == null || !CanStrike(first, shooter) ||
-                !Reaches(first, shooter, shot.Origin, shot.Way, def.damage.range + slack, slack, out Vector3 at, out _))
+                !Reaches(first, shooter, shot.Origin, shot.Way, def.damage.range + slack, angle, slack, out Vector3 at, out _))
             {
                 shot.HasTarget = false;   // refused: the others see it go wide, as nothing happens
                 return;
@@ -142,7 +142,7 @@ namespace Hotshot.Combat
             {
                 Elements body = Elements.Of(s_found[i]);
                 if (body == null || !s_seen.Add(body) || !CanStrike(body, shooter) || IsPlayer(body)) continue;
-                if (!Reaches(body, shooter, origin, way, range, 0f, out _, out float off)) continue;
+                if (!Reaches(body, shooter, origin, way, range, angle, 0f, out _, out float off)) continue;
                 bool alive = body.TryGetComponent(out Health health) && !health.IsDead;
                 float score = off + (alive ? 0f : angle * LesserTarget) - (body == held ? angle * Grip : 0f);
                 if (score >= bestScore) continue;
@@ -158,9 +158,10 @@ namespace Hotshot.Combat
         private static bool IsPlayer(Elements body) => body.NetworkObject != null && body.NetworkObject.IsPlayerObject;
 
         /// <summary>Close enough to the way the shot went, in range, and no wall between.</summary>
+        /// <param name="angle">How wide the cone is, either side (degrees).</param>
         /// <param name="slack">Extra room beside the cone (m).</param>
         /// <param name="off">How far off the way it is (degrees).</param>
-        private bool Reaches(Elements body, IShooter shooter, Vector3 origin, Vector3 way, float range, float slack, out Vector3 at, out float off)
+        internal static bool Reaches(Elements body, IShooter shooter, Vector3 origin, Vector3 way, float range, float angle, float slack, out Vector3 at, out float off)
         {
             float along = Mathf.Clamp(Vector3.Dot(body.Center - origin, way), 0.1f, range);
             Vector3 axis = origin + way * along;
@@ -175,10 +176,10 @@ namespace Hotshot.Combat
         }
 
         /// <summary>This machine's copy of the body a shot was sent with, or null (none, or it's gone here).</summary>
-        private static Elements TargetOf(in ShotPayload shot) =>
+        internal static Elements TargetOf(in ShotPayload shot) =>
             shot.HasTarget && shot.Target.TryGet(out NetworkObject target) && target != null ? ElementsOf(target.transform) : null;
 
-        private static Elements ElementsOf(Transform root) =>
+        internal static Elements ElementsOf(Transform root) =>
             root != null && root.TryGetComponent(out Elements elements) && elements.enabled ? elements : null;
 
         // ============================================================

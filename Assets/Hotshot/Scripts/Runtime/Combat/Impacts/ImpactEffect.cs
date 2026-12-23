@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Hotshot.World;
 
 namespace Hotshot.Combat
 {
@@ -42,9 +43,10 @@ namespace Hotshot.Combat
         /// <summary>Editor: warn about missing setup (the shot type's Validate calls it).</summary>
         public virtual void Validate(WeaponDefinition def) { }
 
-        /// <summary>SERVER: every effect in the list, in order.</summary>
+        /// <summary>SERVER: every effect in the list, in order. A hit also sets off something white-hot (Elements.Critical.cs).</summary>
         public static void ServerApplyAll(List<ImpactEffect> effects, in Impact impact)
         {
+            Elements.ServerJolt(impact.Collider);
             if (effects == null) return;
             for (int i = 0; i < effects.Count; i++)
                 effects[i]?.ServerApply(impact);   // an empty slot is warned about in the Editor

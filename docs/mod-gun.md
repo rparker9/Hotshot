@@ -42,7 +42,7 @@ Every gun has a different use. Every Minigun form fires slowly at first and spin
 - **Scrapshot** (not built): eat something, then fire it back out. For a quick, hard hit when there's junk around.
   - Right-click swallows one loose object in front of you (never more than one); fire blasts it out as red-hot shrapnel, a few shots per object, more for a bigger one. It can't swallow living things or anything as big as the vehicle.
   - What it ate decides the shot: a wooden crate, a wide spray of splinters that sets things alight; a metal one, a few heavy slugs that punch through and knock down; meat or a dead body, splatter that draws claimants to whatever it hits; something frozen, ice shards that chill; something glowing hot, chunks that explode; bare ground, one weak blast of gravel, so it's never empty.
-- **Supercritical** (not built): hold the beam on something until it blows. For setting up something big with a few seconds to spare.
+- **Supercritical** (built; Shotgun's second form): hold the beam on something until it blows. For setting up something big with a few seconds to spare.
   - Heat builds up: dull red, orange, then white and shaking with a rising roar, then it explodes. Let go and it slowly cools. Heavier takes longer (a crate about 1 s, a big claimant about 4) and blows bigger. White-hot, any hit sets it off early.
   - The blast heats what's near, so a stack of crates goes off one after another.
   - Living things catch fire on the way, and going critical hurts them badly but doesn't always kill. Players can go critical too, slowly enough to always be able to break out of the beam.

@@ -33,6 +33,7 @@ namespace Hotshot.Combat
                     share *= keep;
                     continue;
                 }
+                body.ServerJolt();
                 body.ServerCharge(charge * share);
                 if (body.IsFlammable) body.ServerIgnite(new Elements.Lighter(attackerClientId, attacker));
                 if (body.TryGetComponent(out Health health) && health.DamagedByPlayers)
