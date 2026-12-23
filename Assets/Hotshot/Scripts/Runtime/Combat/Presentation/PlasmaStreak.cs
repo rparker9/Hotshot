@@ -22,15 +22,21 @@ namespace Hotshot.Combat
                  "this long; higher = it lingers.")]
         [Unit("s")] [SerializeField, Min(0f)] private float life = 0f;
 
+        [Tooltip("Each time it plays, it turns up to this much either way round its parent's forward, so repeated shots don't " +
+                 "look the same (the Minigun's prongs). Higher = more varied; 0 = always as placed. Only on a child of the effect.")]
+        [Unit("°")] [SerializeField, Range(0f, 180f)] private float randomRoll = 0f;
+
         private LineRenderer _line;
         private MaterialPropertyBlock _block;
         private Vector3 _from;
+        private Quaternion _placed;   // its rotation in the prefab
         private float _width, _born, _seed;
 
         private void Awake()
         {
             _line = GetComponent<LineRenderer>();
             _width = _line.widthMultiplier;
+            _placed = transform.localRotation;
             _block = new MaterialPropertyBlock();
             _line.useWorldSpace = false;
             _line.positionCount = 2;
@@ -47,6 +53,8 @@ namespace Hotshot.Combat
             _from = transform.position;
             _born = Time.time;
             _seed = Random.value * 50f;
+            if (randomRoll > 0f)
+                transform.localRotation = Quaternion.Euler(0f, 0f, Random.Range(-randomRoll, randomRoll)) * _placed;
             Show();
         }
 
