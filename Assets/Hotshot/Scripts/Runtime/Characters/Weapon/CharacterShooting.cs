@@ -211,7 +211,10 @@ namespace Hotshot.Characters
             }
 
             if (!Weapon.firing.automatic) _semiAutoLatched = true;
-            _nextFireTime = Time.time + Weapon.firing.IntervalAt(_spin.IfFired(Weapon.firing, Time.time));
+            // Shots only leave on a frame. One that came due since the last frame counts from when it was due, not from now, or
+            // every shot would round up to a whole frame and the rate of fire would drop with the frame rate.
+            bool dueThisFrame = Time.time - _nextFireTime < Time.deltaTime;
+            _nextFireTime = (dueThisFrame ? _nextFireTime : Time.time) + Weapon.firing.IntervalAt(_spin.IfFired(Weapon.firing, Time.time));
             _burstLeft = Weapon.firing.burstCount - 1;
             _nextBurstRoundTime = Time.time + Weapon.firing.burstInterval;
             _burstWeapon = Weapon;

@@ -21,6 +21,8 @@ namespace Hotshot.Characters
 
         private const float SpinBenefit = 0.15f;   // how much faster than its own count the server lets the barrel be: lag blurs it
 
+        private const float RateSlack = 1.05f;    // times the gun's rate: an honest gun fires at exactly that, and late packets need room to catch up
+
         private readonly WeaponDefinition _weapon;
         private readonly BarrelSpin _spin;   // the shooter's: outlasts this, so a new form keeps the barrel turning
         private readonly float _originTolerance;
@@ -57,7 +59,7 @@ namespace Hotshot.Characters
             // rate its barrel has reached, going by the shots accepted so far.
             FiringSettings firing = _weapon.firing;
             float interval = firing.IntervalAt(Mathf.Min(1f, _spin.IfFired(firing, now) + SpinBenefit));
-            _fireTokens = Mathf.Min(Capacity, _fireTokens + (now - _lastTokenTime) * firing.burstCount / interval);
+            _fireTokens = Mathf.Min(Capacity, _fireTokens + (now - _lastTokenTime) * firing.burstCount / interval * RateSlack);
             _lastTokenTime = now;
 
             if (_fireTokens < 1f) return Verdict.RejectAndResync;
