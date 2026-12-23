@@ -25,26 +25,37 @@ Force, mass, wetness, electricity, fire and ice are built: see `world-bodies.md`
 
 ## Lineup
 
-| Shotgun | Rifle | Minigun | Launcher |
-|---|---|---|---|
-| Concusser | Tri-Lancer | Torrent | Omni Lobber |
-| Dragon's Breath | Prismatic Lancer | Hornet Drill | Gravity Well |
-| Barb Spitter | Spike Driver | Arc Chainer | Zero-G Shell |
+Each color is a kind of energy, after Jak's eco (revised 2026-12-23; the energy has no name yet). Only what's decided is here. The game still has four families (Shotgun, Rifle, Minigun, Launcher); Green and Light aren't built.
 
-Families: **Shotgun** (power and area, short range and slow), **Rifle** (power and range, poor ammo efficiency, needs precise aim), **Minigun** (rate of fire and range, low power and ammo efficiency; crowd control, strong enemies, chaos; blue, with an electric look; every form fires slowly at first and spins up to full speed over 2.5 s of holding the trigger), **Launcher** (power, destruction and chaos, high ammo cost).
+| Color | Is | Forms |
+|---|---|---|
+| Red (Shotgun) | Power: force and heat | Concusser, Scrapshot, Supercritical |
+| Yellow (Rifle) | Range: precision, and something else (open) | Tri-Lancer, Prismatic Lancer, a third (open) |
+| Blue (Minigun) | Speed: electricity, and something else (open) | Torrent, Hornet Drill, Arc Chainer |
+| Green | Life (open) | Vineshot, the rest open |
+| Dark, purple (Launcher) | Area and gravity, and something else (open) | Launcher, Gravity Well, Zero-G Shell |
+| Light, white | Open | Open |
+
+Every gun has a different use. Every Minigun form fires slowly at first and spins up to full speed over 2.5 s of holding the trigger.
 
 - **Concusser:** multi-pellet blast of force. Built (Shotgun's base): no pellets, a wide flat cone (like Jak 3's Scatter Gun) that hurts and shoves everything in it, swept out as a red wave that flashes on what it passes through and kicks up dust, a camera punch, and in the air a kick that throws you 1.5 m up from a shot at your feet (`character-system.md`).
-- **Dragon's Breath:** short cone of fire or ice; the player cycles between them, like the Omni Lobber. Ice blows targets away and freezes them solid mid-fall.
-- **Barb Spitter:** barbed spikes that hurt and stick in anything (ground, walls, claimants). Stuck barbs give off scent, drawing claimants into a spike field.
+- **Scrapshot** (not built): eat something, then fire it back out. For a quick, hard hit when there's junk around.
+  - Right-click swallows one loose object in front of you (never more than one); fire blasts it out as red-hot shrapnel, a few shots per object, more for a bigger one. It can't swallow living things or anything as big as the vehicle.
+  - What it ate decides the shot: a wooden crate, a wide spray of splinters that sets things alight; a metal one, a few heavy slugs that punch through and knock down; meat or a dead body, splatter that draws claimants to whatever it hits; something frozen, ice shards that chill; something glowing hot, chunks that explode; bare ground, one weak blast of gravel, so it's never empty.
+- **Supercritical** (not built): hold the beam on something until it blows. For setting up something big with a few seconds to spare.
+  - Heat builds up: dull red, orange, then white and shaking with a rising roar, then it explodes. Let go and it slowly cools. Heavier takes longer (a crate about 1 s, a big claimant about 4) and blows bigger. White-hot, any hit sets it off early.
+  - The blast heats what's near, so a stack of crates goes off one after another.
+  - Living things catch fire on the way, and going critical hurts them badly but doesn't always kill. Players can go critical too, slowly enough to always be able to break out of the beam.
+  - The vehicle never explodes: the heat gives it a free burst of boost and some damage. Walls and ground don't explode; they're left burning. Wet things take longer: the water boils off first.
 - **Tri-Lancer:** three-round burst with a 2x scope and laser trails. The dependable baseline. Built (Rifle's base, replacing the old Rifle): plasma bolts (a Projectile Shot, 250 m/s, no drop, so far shots need a little lead), 3 rounds 0.07 s apart every 0.45 s (`Firing > Burst Count`), 12 damage a round (36 a burst), a 2x scope. Bright yellow going orange, like Jak's Blaster, no red or smoke: a yellow spear at the muzzle (`FX_MuzzleFlash Lancer`), a small hot ball with a short ragged tail (`Lancer Bolt`), and a white-yellow ball shrinking to an orange orb with thin streaks where it lands (`FX_Impact Lancer`).
 - **Prismatic Lancer:** a straight upgrade to the Tri-Lancer: the same gun, look and sounds (its burst is a little slower, 0.12 s apart), but its bolts refract off enemies and walls into chaotic crossfire. Best for clearing rooms. Built (Rifle's second form): each bolt hits for the Tri-Lancer's 12, then glances off as a shard of 6 damage (`Shards` 1; more = denser crossfire) that bounces up to 3 more times and goes through whoever it hurts, 60 m in all. Teammates can be hit; you can't be by your own (`character-system.md`, Refraction).
-- **Spike Driver:** fires a spike with a chain (tether) or without (pin), toggled.
 - **Torrent:** the base Minigun: a plain, fast stream of bullets, 14 a second at 9 damage each. Built, and stays as it is: a blue electric crackle at the muzzle and a flying blue tracer (`character-system.md`). It replaced the basic Minigun (2026-12-22).
 - **Hornet Drill:** rapid bolts that home on the target nearest the crosshair and orbit into it like satellites, or spiral out from the muzzle into the distance with nothing to hit (like Jak 3's Needle Lazer). Built (Minigun's second form): about 17 a second at 6 damage, 80 m/s, for targets within 16° of the crosshair and 70 m; well-aimed bolts go straight in, sloppy ones circle first. Never seeks a teammate, the rig or a prop, but can hit them (`character-system.md`, Homing). White-hot needles with ragged blue trails, a small crackle at the muzzle and a little electric zap where they land.
 - **Arc Chainer:** rapid chain lightning that jumps between targets and through metal and wet things. Built (Minigun's third form): an unbroken stream (about 8 hits a second at 8 damage, 30 m) that latches onto the body nearest the crosshair within 12°, then 4 jumps at 75% each. Weak on one target, strong on a crowd; stuns a person held under it in under a second. Your own truck passes it on unharmed while you ride it (`character-system.md`, Lightning).
-- **Omni Lobber:** fire, electric or ice shells on one shared ammo pool; the player cycles elements.
 - **Gravity Well:** pulls everything in, then lets go. Prototype built: a lobbed shell (Launcher's second form, for now) leaves a well that pulls everything to its middle the same, whatever it weighs, for about a second, then drops it (`world-bodies.md`).
 - **Zero-G Shell:** anti-gravity field (like Jak 3's Mass Inverter) that paralyzes anything inside, enemies, players and vehicles alike, and floats it up; it falls and takes some damage when the field ends. Prototype built: Launcher's third form lobs a shell that stands a 6 s column on the ground where it lands; cyan rings spread over the ground and particles rise inside (`world-bodies.md`).
+- **Launcher:** the base: a lobbed shell that explodes. Built.
+- **Vineshot** (not built): a hookshot like Zelda's. It pulls you to things that are fixed or heavier than you, and lighter, loose things to you. The vine is stretchy, like a rubber band. It can also tie two things together like a physics rope, and it takes health from the target and gives it to the user.
 
 ## Special form (later, speculative)
 Tools that change the world without damage. Ideas: Decoy (make one thing the strongest scent), Swap, Rewind (expensive), Echo, Douse (water: puts out fire, makes things conductive, sets up freezes).
