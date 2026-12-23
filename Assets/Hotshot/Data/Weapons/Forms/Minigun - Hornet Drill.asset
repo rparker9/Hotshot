@@ -79,9 +79,9 @@ MonoBehaviour:
     damping: 0.5
   fx:
     tracer: {fileID: 0}
-    muzzleFlash: {fileID: 2390825315703983938, guid: 9345b3824b0827e4baeecdff5931a484, type: 3}
-    impact: {fileID: 8423550820012653042, guid: 0125c74c786d1e0409c7f568af30502d, type: 3}
-    impactOnBodies: 0
+    muzzleFlash: {fileID: 3287572244389234687, guid: 26cbe6ac6904d0747a7cda5c79102e65, type: 3}
+    impact: {fileID: 1321323254386610740, guid: 10233df87f0817d46a350b3214e96501, type: 3}
+    impactOnBodies: 1
   sound:
     fire: {fileID: 11400000, guid: f3c68f94ab55c9743aba2fe94478c5db, type: 2}
     impact: {fileID: 11400000, guid: 556a2b977f57ac9478344e77ddcea235, type: 2}
@@ -108,7 +108,7 @@ MonoBehaviour:
           turnRate: 120
           angle: 16
           range: 70
-          overshoot: 3
+          overshoot: 2
           pullDistance: 12
           pull: 400
           drag: 3

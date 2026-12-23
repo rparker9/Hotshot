@@ -208,7 +208,7 @@ namespace Hotshot.Combat
 
         /// <summary>
         /// The visual's done. A visual with a trail leaves it to fade where it is (its Time): the bolt itself goes at once
-        /// (meshes hidden, particles cleared), the trail stays, then it all goes back to the pool. No trail: back now.
+        /// (meshes and plasma streaks hidden, particles cleared), the trail stays, then it all goes back to the pool. No trail: back now.
         /// </summary>
         private static void Kill(Projectile p)
         {
@@ -233,13 +233,16 @@ namespace Hotshot.Combat
         private static readonly List<TrailRenderer> _trails = new();
         private static readonly List<ParticleSystem> _systems = new();
         private static readonly List<Renderer> _bolt = new();
+        private static readonly List<PlasmaStreak> _streaks = new();
 
-        /// <summary>The visual's meshes (a shell): hidden while its trail fades, shown again when it's reused.</summary>
+        /// <summary>The visual's meshes (a shell) and plasma streaks (a needle): hidden while its trail fades, shown again when it's reused.</summary>
         private static void ShowBolt(Transform visual, bool show)
         {
             visual.GetComponentsInChildren(true, _bolt);
             foreach (Renderer r in _bolt)
                 if (r is MeshRenderer || r is SkinnedMeshRenderer) r.enabled = show;
+            visual.GetComponentsInChildren(true, _streaks);
+            foreach (PlasmaStreak streak in _streaks) streak.enabled = show;   // it hides its own line
         }
     }
 }

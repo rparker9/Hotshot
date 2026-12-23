@@ -58,6 +58,11 @@ namespace Hotshot.Combat
             Show();
         }
 
+        private void OnDisable()   // the bolt landed and only its trail is left
+        {
+            if (_line != null) _line.enabled = false;
+        }
+
         private void LateUpdate() => Show();   // after the bolt has moved
 
         private void Show()
