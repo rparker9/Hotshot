@@ -24,7 +24,7 @@ Character Controller). Rob is the solo developer. Design discussion happens outs
 - `.unity` / `.prefab`: prefer giving Editor steps. Only edit the YAML for small, clear changes, and say so.
 - Don't write `.meta` files; Unity makes them. Remind Rob to commit them.
 - `PlayerControls.cs` is generated: edit `Assets/Hotshot/Input/PlayerControls.inputactions` instead.
-- Don't change third-party assets (`Assets/JMO Assets`, etc.); copy what needs changing into `Assets/Hotshot/`.
+- Don't change third-party assets (`Assets/Pack_Pickup`, etc.); copy what needs changing into `Assets/Hotshot/`.
 - Renaming a serialized field loses its Inspector values: say so, or use `[FormerlySerializedAs]`.
 
 ## Architecture rules
