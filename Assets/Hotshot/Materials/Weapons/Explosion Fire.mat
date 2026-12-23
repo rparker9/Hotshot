@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Explosion Fire
+  m_Shader: {fileID: 4800000, guid: e2b41b5a83561fe4e8e98675370125b3, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs: []
+    m_Ints: []
+    m_Floats:
+    - _BandSoftness: 0.05
+    - _BillowSize: 1.35
+    - _Billows: 0.7
+    - _BreakFrom: 0.35
+    - _Cooling: 0.75
+    - _GroundFade: 0.25
+    - _HotAt: 0.78
+    - _Lit: 0
+    - _MidAt: 0.42
+    - _Roll: 0.7
+    m_Colors:
+    - _Cooled: {r: 0.9, g: 0.2, b: 0.01, a: 1}
+    - _Hot: {r: 4, g: 3.5, b: 1.6, a: 1}
+    - _Mid: {r: 2.6, g: 1.6, b: 0.08, a: 1}
+    - _Rim: {r: 1.9, g: 0.62, b: 0.02, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1
