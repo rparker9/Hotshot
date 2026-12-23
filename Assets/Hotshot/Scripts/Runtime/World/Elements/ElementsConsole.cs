@@ -71,6 +71,33 @@ namespace Hotshot.World
             });
             ConsoleCommands.Add(new ConsoleCommand
             {
+                Name = "havoc", OnHost = true, Summary = "Makes gravity go wild for what's there",
+                Args = new[] { ConsoleArg.Position(optional: true), ConsoleArg.Number("radius", optional: true), ConsoleArg.Number("seconds", optional: true) },
+                Details = "The thing nearest the point (your crosshair if left out), within 2 m; with a radius (1 to 20 m), everything that " +
+                          "near, you included. For 0.5 to 20 seconds, 2 if left out. Radius and seconds come after the position, so " +
+                          "setting them means writing one.",
+                Examples = new[] { "havoc", "havoc ^ ^ ^6 5", "havoc ~ ~1 ~", "havoc ^ ^ ^6 5 4" },
+                Run = call =>
+                {
+                    Vector3 at = call.PositionOrCrosshair();
+                    float radius = call.OptionalNumber("radius", 1f, 20f, 0f);
+                    float seconds = call.OptionalNumber("seconds", 0.5f, 20f, 2f);
+                    call.End();
+                    var by = new Elements.Lighter(call.Me != null ? call.Me.TargetObject.OwnerClientId : 0,
+                                                  call.Me != null ? call.Me.TargetObject.transform : null);
+                    var caught = new List<Elements>();
+                    if (radius > 0f) Elements.Near(at, radius, caught);
+                    else caught.Add(Near(at)[0]);
+                    if (caught.Count == 0) throw new ConsoleError($"nothing within {radius:0.#} m of there");
+                    int done = 0;
+                    foreach (Elements body in caught)
+                        if (body.ServerHavoc(seconds, by)) done++;
+                    if (done == 0) throw new ConsoleError($"{caught[0].name.Replace("(Clone)", "")} can't be thrown right now");
+                    call.Say(done == 1 ? $"havoc: {caught[0].name.Replace("(Clone)", "")}, for {seconds:0.#} s" : $"havoc: {done} things, for {seconds:0.#} s");
+                },
+            });
+            ConsoleCommands.Add(new ConsoleCommand
+            {
                 Name = "wet", OnHost = true, Summary = "Soaks what's there",
                 Args = new[] { ConsoleArg.Position(optional: true), ConsoleArg.Number("seconds", optional: true) },
                 Details = "Everything within 2 m of the point (your crosshair if left out), for 1 to 300 seconds; 10 if left out. " +

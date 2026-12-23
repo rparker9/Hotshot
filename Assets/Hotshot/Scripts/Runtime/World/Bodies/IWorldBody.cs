@@ -57,6 +57,12 @@ namespace Hotshot.World
         /// </summary>
         bool ServerTakeOvercharge() => false;
 
+        /// <summary>Too big for havoc to throw (Elements.Havoc.cs): it's only shoved about (a vehicle).</summary>
+        bool TooBigToThrow => false;
+
+        /// <summary>It works out its own damage from hitting things (a character, a vehicle), so whatever throws it doesn't.</summary>
+        bool HurtsItselfCrashing => false;
+
         /// <summary>The only parts that ice over, for something too big to freeze solid (a vehicle's tyres). Null: all of it.</summary>
         IReadOnlyList<Transform> IcedParts => null;
     }

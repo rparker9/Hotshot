@@ -52,7 +52,7 @@ The stun is only the loss of control. Floating, sparks and twitching belong to w
 
 ## Elements
 
-`World/Elements/Elements.cs`, on every prefab with an `IWorldBody`: what it's made of (`Metal`), and what's happening to it (wet, shocked, burning, frozen, superheated), worked out on the server and synced as two bytes. The rules and effects they share are in `Data/World/Elements` (`ElementSettings`). `Elements.Of(collider)` finds one.
+`World/Elements/Elements.cs`, on every prefab with an `IWorldBody`: what it's made of (`Metal`), and what's happening to it (wet, shocked, burning, frozen, in havoc, superheated), worked out on the server and synced as two bytes. The rules and effects they share are in `Data/World/Elements` (`ElementSettings`). `Elements.Of(collider)` finds one.
 
 - **Wet**: for `Wet Time` (10 s) after it leaves a `WaterZone` (a box with no collider, going down from its origin at the surface; a generated level makes one for its water), or from `ServerWet`.
 - **Charge**: `ServerCharge` adds to it, and it drains at `Charge Drain`. At `Charge To Stun` (100 for a person, 150 a claimant, 300 the vehicle) it's stunned for `Shock Time` (1.5 s), then can't be charged for `Shock Rest` (3 s). A character takes a little longer to get back up.
@@ -77,9 +77,14 @@ The stun is only the loss of control. Floating, sparks and twitching belong to w
   - The vehicle uses the heat itself (`IWorldBody.ServerTakeOvercharge`): a burst of boost that costs no nitro, for `Overcharge Damage` (40).
   - The explosion is Combat's `CriticalBlast` (it listens to `Elements.ServerWentCritical`, as World can't see `BlastEffect`): it superheats what's near (`Chain Heat`), then throws and hurts it. Heavier bodies blow bigger (`Blast Growth`).
   - Looks (`Elements.CriticalLooks.cs`): a glowing, shaking shell (`Hotshot/Superheat`), a light and a rising roar, then `FX_Critical` (the launcher's explosion, scaled to the blast).
+- **Havoc** (`Elements.Havoc.cs`; from a `HavocCore`, below, or the `havoc` command; the gun is to come): `ServerHavoc` makes a body's gravity go wild. Snatched off the ground, it falls at `Havoc Pull` (35 m/s²) up to `Havoc Speed` (12 m/s), another way every 0.25 to 0.55 s, stunned throughout.
+  - The way is random, but about a third of the time it's at another body within `Havoc Reach`, and a third at a wall. High up under open sky it never falls further up.
+  - Crashes do the damage. Characters and vehicles have their own (`IWorldBody.HurtsItselfCrashing`); a claimant takes `Crash Damage` (15) per m/s it loses at once above `Crash Start` (4). Only havoc does this: a claimant falling any other way still takes none.
+  - The vehicle (`TooBigToThrow`) is only shoved from side to side and twisted, and its driver keeps control.
+  - Inside a zero-g field or gravity well, the field moves it (`FieldClaims`).
 - **Seated people** are out of reach (`IWorldBody.IsInside`): the vehicle takes it.
 - **Looks** (every machine): wet things drip, and shine if their materials have a Smoothness (the vehicle's paint and claimants may not). Shocked ones have small arcs crawling over them. Burning ones are covered in flames (`Flames`: each lick starts somewhere on its colliders), with a puff of steam when water puts them out. Frozen ones get a frosty shell (`Hotshot/Frost`, on a copy of each renderer), long icicles that all point the way the cold blew, and cold mist (`Elements.IceLooks.cs`), and shards as they thaw. The server sends the list of bodies an arc went through, and each machine draws the lightning between its own copies: one-off flashes (`ArcBolt`), or for a stream gun (`jumpsOnly`) steady lines (`ArcLink`, drawn by `ArcStream`) that each new hit keeps on a little longer than the last two were apart.
-- **Testing**: `wet`, `shock`, `ignite`, `freeze`, `superheat` and `spawn metalbox` in the console; F3 shows each body's elements.
+- **Testing**: `wet`, `shock`, `ignite`, `freeze`, `superheat`, `havoc` and `spawn metalbox` in the console; F3 shows each body's elements.
 
 Still to do: sound; other things lighting fires (boost exhaust, explosions, lasers); a wooden box burning away; ice on the ground.
 
@@ -119,6 +124,17 @@ Still to do: landing damage for claimants, sound, and a stress test with many bo
 - **Testing**: `spawn well` in the console (the middle goes `Lift` above the point); F3 shows its time left and how many bodies it holds.
 
 Still to do: its own sound, and the stress test with many bodies.
+
+## The havoc core
+
+`World/Fields/HavocCore.cs`: a berserk ball of dark energy that throws whatever is around it, for `Duration` (2.5 s). It's what makes havoc readable: every throw is a visible crack of lightning from the core.
+
+- **Lashing**: up to `Most Bodies` (12) within `Reach` (6 m) and in sight, each every `Lash Every` (0.25 to 0.55 s). A lash (`Elements.ServerLash`) throws the body another way; it falls that way until the next one. Out of reach or behind a wall, it drops.
+- **Its own motion**: each lash kicks it the other way (`Recoil`), it bounces off the world and passes through bodies, and it's drawn back once it's `Stray` (2 m) from where it started. The server moves it; no Rigidbody or collider.
+- **The end**: it collapses over 0.3 s, and everything drops as that starts.
+- **Networking**: a NetworkObject with a `NetworkTransform`, one synced bool (collapsing), and one RPC per lash naming the body, which each machine draws to its own copy.
+- **Looks** (`HavocCore.Looks.cs`): `Hotshot/Dark Core` ball, `FX_Arc Dark` lightning, a light that flares with each lash. No sound yet.
+- **Testing**: `spawn havoc` in the console (1.5 m above the point); F3 shows its time left and how many bodies it's throwing.
 
 ## Networking
 

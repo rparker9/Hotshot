@@ -113,6 +113,31 @@ namespace Hotshot.World
         [Tooltip("Seconds of ice each second of beam melts.")]
         [Min(0f)] public float superheatThaw = 5f;
 
+        [Header("Havoc")]
+        [Tooltip("How hard things fall while their gravity is wild (ordinary gravity is 9.8). Higher = sharper turns and harder crashes. " +
+                 "Much above 50, a turn alone can hurt people.")]
+        [Unit("m/s²")][Min(0f)] public float havocPull = 35f;
+        [Tooltip("The fastest havoc makes anything go. Higher = harder crashes: people are hurt above 9.")]
+        [Unit("m/s")][Min(0f)] public float havocSpeed = 12f;
+        [Tooltip("The speed things are snatched off the ground at as it starts.")]
+        [Unit("m/s")][Min(0f)] public float havocSnap = 6f;
+        [Tooltip("Shortest and longest time before gravity turns another way. Lower = more frantic, but less time to pick up speed.")]
+        [Unit("s")] public Vector2 havocTurn = new(0.25f, 0.55f);
+        [Tooltip("How fast things tumble, changed at each turn.")]
+        [Unit("rad/s")][Min(0f)] public float havocSpin = 4f;
+        [Tooltip("How near other things have to be for one to be thrown at them.")]
+        [Unit("m")][Min(0f)] public float havocReach = 8f;
+        [Tooltip("How long they stay helpless once it ends, as they drop.")]
+        [Unit("s")][Min(0.05f)] public float havocStunAfter = 0.5f;
+        [Tooltip("Speed lost at once below which a crash doesn't hurt a claimant. People and vehicles have their own crash damage.")]
+        [Unit("m/s")][Min(0f)] public float crashStart = 4f;
+        [Tooltip("Damage per m/s above that. At 15, stopping dead from 12 m/s does 120.")]
+        [Min(0f)] public float crashDamage = 15f;
+        [Tooltip("How hard a vehicle is shoved sideways. Its tyres hold up to about 10; higher = it skids more, and may tip.")]
+        [Unit("m/s²")][Min(0f)] public float havocShove = 14f;
+        [Tooltip("How sharply a vehicle is twisted round at each turn, at most.")]
+        [Unit("rad/s")][Min(0f)] public float havocTwist = 0.6f;
+
         [Header("Looks")]
         [Tooltip("The lightning between two bodies, and the small ones crawling over something shocked.")]
         public ArcBolt arc;

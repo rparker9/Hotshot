@@ -229,6 +229,10 @@ namespace Hotshot.Vehicles
             _stun.Stun(seconds);
         }
 
+        public bool TooBigToThrow => true;
+        /// <summary>VehicleDamage does (Impacted).</summary>
+        public bool HurtsItselfCrashing => true;
+
         /// <summary>SERVER: superheated: it doesn't explode, the heat goes into the engine as a free burst of boost.</summary>
         public bool ServerTakeOvercharge()
         {

@@ -30,6 +30,9 @@ namespace Hotshot.Characters
 
         public bool IsInside => _player.IsSeated;
 
+        /// <summary>CharacterRagdoll.Impacts.cs does.</summary>
+        public bool HurtsItselfCrashing => true;
+
         public Vector3 Velocity => _phase switch
         {
             Phase.Down or Phase.Dead => WorldBodies.VelocityOf(_phys),

@@ -12,6 +12,7 @@ namespace Hotshot.World
     ///   - Wet: from water (WaterZone) or ServerWet. Dries by itself.
     ///   - Heat, and burning: Elements.Fire.cs. Cold, and being frozen: Elements.Ice.cs.
     ///   - Superheat, and going critical (exploding): Elements.Critical.cs.
+    ///   - Havoc: its gravity gone wild: Elements.Havoc.cs.
     ///   - Charge: arcs add to it (ServerCharge) and it drains away. Full: the body is stunned (IWorldBody.ServerStun), then
     ///     can't be charged for a while, so a fast gun can't hold anyone down.
     /// An arc's damage isn't here: whatever makes it deals it (Combat's ArcStrike). Someone seated in a vehicle is out of reach.
@@ -22,7 +23,7 @@ namespace Hotshot.World
     public sealed partial class Elements : NetBehaviour
     {
         [Flags]
-        private enum State : byte { Wet = 1, Shocked = 2, Burning = 4, Frozen = 8 }
+        private enum State : byte { Wet = 1, Shocked = 2, Burning = 4, Frozen = 8, Havoc = 16 }
 
         private const float WaterCheck = 0.25f;   // s between looks for water
         private const float WaterDepth = 0.1f;    // m it has to be in to get wet
@@ -130,6 +131,7 @@ namespace Hotshot.World
             }
             if (!enabled || TickCritical()) return;
             FreezeAndThaw();
+            TickHavoc();
             Burn();
             GroundFire.ServerTick(settings);
             Sync();
@@ -142,6 +144,7 @@ namespace Hotshot.World
             if (Time.time < _shockedUntil) now |= State.Shocked;
             if (IsAlight) now |= State.Burning;
             if (IsIced) now |= State.Frozen;
+            if (HavocOn && !_blown) now |= State.Havoc;
             if (_state.Value != (byte)now) _state.Value = (byte)now;
         }
 
@@ -280,6 +283,7 @@ namespace Hotshot.World
             if (IsServer && enabled && !metal)
                 sheet.Row("Heat", IsAlight ? $"burns for {_burnUntil - Time.time:0.0}s"
                                 : Time.time < _coolUntil ? $"can't catch for {_coolUntil - Time.time:0.0}s" : $"{Heat:0} / {heatToBurn:0}");
+            if (IsServer && enabled) DebugHavoc(sheet);
             if (IsServer && enabled)
                 sheet.Row("Superheat", Time.time < _settledAt ? $"can't go critical for {_settledAt - Time.time:0.0}s"
                                      : $"{Superheat * 100f:0}% of {CriticalTime:0.0}s of beam" + (Superheat >= settings.unstable ? "  UNSTABLE" : ""),
