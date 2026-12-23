@@ -87,6 +87,7 @@ namespace Hotshot.Vehicles
             else sheet.Status(source, DebugStyle.Dim);
 
             DamageRows(sheet, _vehicle.Damage);
+            if (_vehicle.TryGetComponent(out Hotshot.World.Elements elements)) elements.DebugRows(sheet);
             if (snap.HasValue) SnapshotRows(sheet, snap.Value);
             sheet.Row("Data", source, DebugStyle.Dim);
 

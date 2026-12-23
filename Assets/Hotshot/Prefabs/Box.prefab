@@ -18,6 +18,7 @@ GameObject:
   - component: {fileID: 3337013554573414095}
   - component: {fileID: 8830774501912876610}
   - component: {fileID: 8972113267932473766}
+  - component: {fileID: 2393004053866135537}
   m_Layer: 9
   m_Name: Box
   m_TagString: Untagged
@@ -268,3 +269,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Hotshot.World::Hotshot.World.PropBody
   ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &2393004053866135537
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4678075100702825276}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 65a0d91202215dc47b5981ed82db23c5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.World::Hotshot.World.Elements
+  ShowTopMostFoldoutHeaderGroup: 1
+  settings: {fileID: 11400000, guid: 06de1d35c65b4e746a42a58373500994, type: 2}
+  metal: 0
+  chargeToStun: 100

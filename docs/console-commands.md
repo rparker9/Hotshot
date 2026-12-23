@@ -70,12 +70,14 @@ Examples: `knockdown @l`, `remove @e[type=claimant]`, `tp @p @s`, `give @e[type=
 
 | Command | Usage | Does |
 | --- | --- | --- |
-| `spawn` | `spawn <claimant \| npc \| food \| zerog \| well> [x y z] [biomass]` | Spawns something |
+| `spawn` | `spawn <claimant \| npc \| food \| zerog \| well \| metalbox> [x y z] [biomass]` | Spawns something |
 | `remove` | `remove <targets>` | Despawns them |
 | `kill` | `kill <targets>` | Kills them |
 | `revive` | `revive <targets>` | Gets the downed up, brings dead players back |
 | `knockdown` | `knockdown <targets>` | Knocks them off their feet |
 | `stun` | `stun <targets> [seconds]` | Takes away their control for a while |
+| `wet` | `wet [x y z] [seconds]` | Soaks what's there |
+| `shock` | `shock [x y z] [charge]` | Lightning that jumps between things |
 | `tp` | `tp <targets> <x y z \| target>` | Moves them |
 | `flip` | `flip <targets>` | Rights vehicles |
 | `give` | `give <targets> <ammo \| forms>` | Refills ammo, or unlocks every gun form |
@@ -93,9 +95,9 @@ Everything that changes the game runs on the host; see Host, clients and errors.
 
 ### spawn
 
-`spawn claimant [x y z] [biomass]` · `spawn npc [x y z]` · `spawn food [x y z]` · `spawn zerog [x y z]` · `spawn well [x y z]`
+`spawn claimant [x y z] [biomass]` · `spawn npc [x y z]` · `spawn food [x y z]` · `spawn zerog [x y z]` · `spawn well [x y z]` · `spawn metalbox [x y z]`
 
-Spawns a claimant, a dummy NPC, a test body (food), a zero-g field or a gravity well (both end by themselves). Host only.
+Spawns a claimant, a dummy NPC, a test body (food), a zero-g field or a gravity well (both end by themselves), or a metal box to shock. Host only.
 
 - **x y z**: where (see Positions). Left out: the point under your crosshair.
 - **biomass** (claimants only): within the claimant profile’s Min to Max Biomass (3 to 207 now); left out, its Starting Biomass (20 now). It sets the claimant’s size. A claimant hunts the vehicle nearest where it spawns, so there has to be one.
@@ -167,6 +169,30 @@ Takes away their control for 0.1 to 60 seconds (3 if left out). Characters go li
 stun @s
 stun @l 5
 stun @e[type=vehicle] 3
+```
+
+### wet
+
+`wet [x y z] [seconds]`
+
+Soaks everything within 2 m of the point for 1 to 300 seconds (10 if left out), crates included. Seconds come after the position, so setting them means writing one. Host only.
+
+```
+wet
+wet ~ ~1 ~
+wet ^ ^ ^5 60
+```
+
+### shock
+
+`shock [x y z] [charge]`
+
+Lightning strikes the thing nearest the point, within 2 m, and jumps to up to 4 more, losing a fifth of its strength each time. It does 10 damage. Charge is 1 to 1000 (130 if left out): 100 stuns a person, 300 the vehicle. Prints what it went through. Host only.
+
+```
+shock
+shock ~ ~1 ~
+shock ^ ^ ^5 400
 ```
 
 ### tp

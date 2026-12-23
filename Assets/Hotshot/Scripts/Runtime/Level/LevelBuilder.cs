@@ -249,8 +249,8 @@ namespace Hotshot.Level
 
         /// <summary>
         /// One flat surface over the whole level at the water line. The terrain hides it wherever the
-        /// ground is above it, so it shows only over ground below the line. No collider yet: things
-        /// sink to the bottom.
+        /// ground is above it, so it shows only over ground below the line. No collider: things sink to
+        /// the bottom, and get wet (WaterZone).
         /// </summary>
         void CreateWater(PlanToWorld planToWorld)
         {
@@ -269,6 +269,11 @@ namespace Hotshot.Level
             go.transform.SetParent(root.transform, false);
             go.GetComponent<MeshFilter>().sharedMesh = mesh;
             go.GetComponent<MeshRenderer>().sharedMaterial = region.waterMaterial;
+
+            var zone = new GameObject("Water Zone");
+            zone.transform.SetParent(go.transform, false);
+            zone.transform.localPosition = new Vector3(x * 0.5f, h, z * 0.5f);
+            zone.AddComponent<WaterZone>().Configure(new Vector3(x, h + 10f, z));   // to well below the lowest ground
         }
 
         // ---------- Roads ----------

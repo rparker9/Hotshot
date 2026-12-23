@@ -2098,6 +2098,7 @@ GameObject:
   - component: {fileID: -4705548068796739799}
   - component: {fileID: 8386646784144045731}
   - component: {fileID: 3685024223348955854}
+  - component: {fileID: 2176560142198238157}
   m_Layer: 8
   m_Name: Vehicle
   m_TagString: Untagged
@@ -2492,6 +2493,22 @@ MonoBehaviour:
   flameTime: 0.7
   flashLight: {fileID: 0}
   flashIntensity: 8
+--- !u!114 &2176560142198238157
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3430703773991628202}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 65a0d91202215dc47b5981ed82db23c5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.World::Hotshot.World.Elements
+  ShowTopMostFoldoutHeaderGroup: 1
+  settings: {fileID: 11400000, guid: 06de1d35c65b4e746a42a58373500994, type: 2}
+  metal: 1
+  chargeToStun: 300
 --- !u!1 &3480582597879332454
 GameObject:
   m_ObjectHideFlags: 0

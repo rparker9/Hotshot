@@ -87,6 +87,7 @@ namespace Hotshot.Characters
                           _health.Current < _health.Max * LowHealth ? DebugStyle.Bad : DebugStyle.Ok);
             if (_root.Life != null) _root.Life.DebugRows(sheet);
             if (_root.Sightline != null) _root.Sightline.DebugRows(sheet);
+            if (_root.TryGetComponent(out Hotshot.World.Elements elements)) elements.DebugRows(sheet);
             HeldRows(sheet);
 
             if (_loadout != null)

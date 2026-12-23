@@ -15,6 +15,9 @@ namespace Hotshot.World
         /// <summary>Its middle (world): what a field pulls it by. Every machine.</summary>
         Vector3 Center { get; }
 
+        /// <summary>Seated inside a vehicle, which takes everything instead (elements don't reach it). Every machine.</summary>
+        bool IsInside => false;
+
         /// <summary>SERVER: how fast it's moving (world, m/s), all of it together.</summary>
         Vector3 Velocity { get; }
 

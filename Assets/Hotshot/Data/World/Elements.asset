@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8278a7f71bc91ac40a2f3d1dee27f0fa, type: 3}
+  m_Name: Elements
+  m_EditorClassIdentifier: Hotshot.World::Hotshot.World.ElementSettings
+  wetTime: 10
+  shockTime: 1.5
+  shockRest: 3
+  chargeDrain: 20
+  arcReach: 5
+  conductorReach: 10
+  arc: {fileID: 4893823541789758640, guid: 4a829100ac4f3e9489fc9edebc0a2144, type: 3}
+  zap: {fileID: 1321323254386610740, guid: 10233df87f0817d46a350b3214e96501, type: 3}
+  dripMaterial: {fileID: 2100000, guid: 41f35a535a23a4c479fd3922cdafae22, type: 2}
+  dripsPerSecond: 24
+  wetSmoothness: 0.9
+  crawlsPerSecond: 24

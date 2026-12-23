@@ -12,14 +12,15 @@ Forms change object properties, not targets. Every object has the same few reada
 - Each effect leaves something behind, reads at a glance (one color and sound per property), and brute force drains the family's ammo pool.
 
 ## World systems
-Force and mass are built: see `world-bodies.md`. The rest isn't yet.
+Force, mass, wetness and electricity are built: see `world-bodies.md`. The rest isn't yet: fire is next, then ice.
 
 - **Force:** pushes, scaled by mass.
 - **Mass:** how far things fly, rig handling, whether claimants can drag or climb something, crush damage. No form changes mass directly; forms read it (Gravity Well changes it only if code needs that for the intended effect).
 - **Scent:** claimants are carnivores and hunt meat (players and each other). Scent is the readable part the gun plays with; fire burns scent off.
 - **Surface:** normal or slick.
 - **Temperature:** fire spreads only to nearby things, burns scent and oil; cold freezes solid (frozen things are brittle, slide, can't be eaten); ice puts out fire, fire thaws ice.
-- **Electricity:** arcs through metal and wet things and stuns.
+- **Electricity:** hurts, and jumps to what's near, further to metal and wet things. Charge builds up and stuns when full, with a rest after, so a fast gun can't hold anyone down. Built, no gun uses it yet.
+- **Wet:** from water. Conducts now; later puts out fire and freezes faster.
 - **Constraints:** tethers pull, pins hold; both snap under load.
 
 ## Lineup

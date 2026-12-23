@@ -88,6 +88,7 @@ namespace Hotshot.Claimants
                           $"{_biomass.Amount:0.0}  size ×{_body.Scale:0.00}", DebugStyle.Ok);
             if (_health != null)
                 sheet.Bar("Health", _health.Current, _health.Max, $"{_health.Current:0} / {_health.Max:0}", DebugStyle.Bad);
+            if (_body.TryGetComponent(out Hotshot.World.Elements elements)) elements.DebugRows(sheet);
 
             sheet.Section("Mind");
             if (sheet.HostOnly("Mind"))

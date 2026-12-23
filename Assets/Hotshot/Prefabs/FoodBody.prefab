@@ -1663,6 +1663,7 @@ GameObject:
   - component: {fileID: 3821057107739392532}
   - component: {fileID: 2245434615204536713}
   - component: {fileID: 1418697879005168425}
+  - component: {fileID: 290066812175261457}
   m_Layer: 7
   m_Name: FoodBody
   m_TagString: Untagged
@@ -1777,6 +1778,22 @@ MonoBehaviour:
   m_EditorClassIdentifier: Hotshot.World::Hotshot.World.PropPoseSync
   ShowTopMostFoldoutHeaderGroup: 1
   followRate: 15
+--- !u!114 &290066812175261457
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5001055542469590568}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 65a0d91202215dc47b5981ed82db23c5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.World::Hotshot.World.Elements
+  ShowTopMostFoldoutHeaderGroup: 1
+  settings: {fileID: 11400000, guid: 06de1d35c65b4e746a42a58373500994, type: 2}
+  metal: 0
+  chargeToStun: 100
 --- !u!1 &5379695334851699557
 GameObject:
   m_ObjectHideFlags: 0

@@ -28,6 +28,8 @@ namespace Hotshot.Characters
 
         public Vector3 Center => pelvis != null ? pelvis.position : transform.position;
 
+        public bool IsInside => _player.IsSeated;
+
         public Vector3 Velocity => _phase switch
         {
             Phase.Down or Phase.Dead => WorldBodies.VelocityOf(_phys),

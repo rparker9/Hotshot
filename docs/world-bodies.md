@@ -50,6 +50,19 @@ Find a body with `WorldBodies.Of(collider)`. The ground and walls give null. Som
 
 The stun is only the loss of control. Floating, sparks and twitching belong to whatever caused it. Test it with the console's `stun`.
 
+## Elements
+
+`World/Elements/Elements.cs`, on every prefab with an `IWorldBody`: what it's made of (`Metal`), and what's happening to it (wet, shocked), worked out on the server and synced as one byte. The rules and effects they share are in `Data/World/Elements` (`ElementSettings`). `Elements.Of(collider)` finds one.
+
+- **Wet**: for `Wet Time` (10 s) after it leaves a `WaterZone` (a box with no collider, going down from its origin at the surface; a generated level makes one for its water), or from `ServerWet`.
+- **Charge**: `ServerCharge` adds to it, and it drains at `Charge Drain`. At `Charge To Stun` (100 for a person, 150 a claimant, 300 the vehicle) it's stunned for `Shock Time` (1.5 s), then can't be charged for `Shock Rest` (3 s). A character takes a little longer to get back up.
+- **Arcs**: anything electric calls `ArcStrike.Server` (Combat): damage and charge to the first body, then on through the nearest others (`ArcChain`), less each jump. It reaches `Arc Reach` (5 m), or `Conductor Reach` (10 m) to metal and wet things, which it prefers; the ground and walls block it.
+- **Seated people** are out of reach (`IWorldBody.IsInside`): the vehicle takes it.
+- **Looks** (every machine): wet things drip, and shine if their materials have a Smoothness (the vehicle's paint and claimants may not). Shocked ones have small arcs crawling over them. The server sends the list of bodies an arc went through, and each machine draws the lightning (`ArcBolt`) between its own copies.
+- **Testing**: `wet`, `shock` and `spawn metalbox` in the console; F3 shows each body's elements.
+
+Still to do: sound, and arcs lighting fires (with fire).
+
 ## Blasts
 
 `BlastEffect` (`Combat/Impacts`), in a shot's On Impact list (the Launcher's). Each body is pushed once and each `Health` hurt once, by whichever part is closest to the centre.
@@ -103,12 +116,12 @@ Pushes run on the server only. Other machines see the result through whatever al
 
 ## Not built yet
 
-- **World properties** (conductive, flammable, slick, temperature, wet): one server-written, synced component per body, reached through `IWorldBody`. Each property arrives with the first form that uses it. Ground and walls have no body, so patches on them need their own system.
+- **More elements** (fire, then ice), on `Elements`. Ground and walls have no body, so patches on them need their own system.
 - **Scent**: its own component with a registry like `Organic.All`, since barbs and decoys smell but aren't food. `ClaimantSenses` reads it, and following a scent that isn't food needs a new urge.
 - **Nudging a standing character** without knocking them down.
 
 ## Adding a loose prop
 
-1. `NetworkObject` and `PropBody` on the root.
+1. `NetworkObject`, `PropBody` and `Elements` (Settings: `Data/World/Elements`; `Metal` if it is) on the root.
 2. One Rigidbody: `NetworkTransform` + `NetworkRigidbody`. Several, jointed: `PropPoseSync`.
 3. Register it in `DefaultNetworkPrefabs`.

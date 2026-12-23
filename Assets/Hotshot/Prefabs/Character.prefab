@@ -318,6 +318,7 @@ GameObject:
   - component: {fileID: 2890948589390795441}
   - component: {fileID: 3575807851140400736}
   - component: {fileID: -6279677249980577324}
+  - component: {fileID: 4928582043678421458}
   m_Layer: 3
   m_Name: Character
   m_TagString: Player
@@ -909,6 +910,22 @@ MonoBehaviour:
   promptAnchor: {fileID: 0}
   promptRadius: 0.35
   interactRange: 2.5
+--- !u!114 &4928582043678421458
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 754087115129105432}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 65a0d91202215dc47b5981ed82db23c5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hotshot.World::Hotshot.World.Elements
+  ShowTopMostFoldoutHeaderGroup: 1
+  settings: {fileID: 11400000, guid: 06de1d35c65b4e746a42a58373500994, type: 2}
+  metal: 0
+  chargeToStun: 100
 --- !u!1 &790930942084468401
 GameObject:
   m_ObjectHideFlags: 0
