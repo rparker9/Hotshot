@@ -36,6 +36,7 @@ namespace Hotshot.Combat
             0f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
         private Hitbox[] _hitboxes;
+        private Elements _elements;   // none: it can't freeze, so it's never brittle
 
         public float Max => maxHealth;
         /// <summary>Synced: right on every machine.</summary>
@@ -52,7 +53,11 @@ namespace Hotshot.Combat
         // LIFECYCLE
         // ============================================================
 
-        private void Awake() => CollectHitboxes();
+        private void Awake()
+        {
+            CollectHitboxes();
+            _elements = GetComponent<Elements>();
+        }
 
         /// <summary>
         /// Every Hitbox below, in hierarchy order (the same on every machine for the same prefab, so an index is safe to
@@ -109,11 +114,17 @@ namespace Hotshot.Combat
             _current.Value = Mathf.Min(maxHealth, _current.Value + amount);
         }
 
-        /// <summary>SERVER: take damage. Logs an error if called anywhere else.</summary>
-        public void ServerApplyDamage(in DamageInfo info)
+        /// <summary>
+        /// SERVER: take damage. Logs an error if called anywhere else. Frozen things are brittle: they take more, and one
+        /// killed by it shatters (Elements.Ice.cs). Damaged gets what it really took.
+        /// </summary>
+        public void ServerApplyDamage(DamageInfo info)
         {
             if (!RequireServer()) return;
             if (IsDead || info.Amount <= 0f) return;
+            float brittle = _elements != null ? _elements.Brittle : 1f;
+            info.Amount *= brittle;
+            if (brittle > 1f && info.Amount >= _current.Value) _elements.ServerShatter();   // before it dies: it dies loose
             _current.Value = Mathf.Max(0f, _current.Value - info.Amount);
             Damaged?.Invoke(info);
         }

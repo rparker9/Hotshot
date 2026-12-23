@@ -227,7 +227,24 @@ namespace Hotshot.Claimants
                 }
             }
             if (limp && groundMask != 0) LieOnGround(groundMask, Width);
+            Shape(squeeze);
+        }
 
+        /// <summary>Every frame while frozen, instead of Draw: the shape it had, carried along by the knot, pushed up by the ground.</summary>
+        public void DrawFrozen(Vector3 root, int groundMask)
+        {
+            Vector3 moved = root - _nodes[0];
+            for (int i = 0; i < Nodes; i++) _nodes[i] += moved;
+            LieOnGround(groundMask, Width);
+            for (int i = 0; i < Nodes; i++) _previous[i] = _nodes[i];   // no speed of its own when it thaws
+            Shape(_squeeze);
+        }
+
+        private float _squeeze = 1f;
+
+        private void Shape(float squeeze)
+        {
+            _squeeze = squeeze;
             for (int i = 0; i < Nodes; i++)
             {
                 float k = i / (Nodes - 1f);

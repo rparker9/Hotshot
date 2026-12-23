@@ -52,16 +52,21 @@ namespace Hotshot.World
             }
         }
 
+        /// <summary>Frozen solid: it can't be eaten until it thaws. Every machine.</summary>
+        public bool IsFrozen => _elements != null && _elements.IsFrozen;
+
         /// <summary>What it really is, if it's more than a prop (a character), or null.</summary>
         public IFoodBody FoodBody { get; private set; }
 
         private Rigidbody _body;
         private NetworkObject _net;
+        private Elements _elements;
         private float _totalMass;
 
         private void Awake()
         {
             FoodBody = GetComponent<IFoodBody>();
+            _elements = GetComponent<Elements>();   // missing: Elements.Of says so
             if (NetworkObject == null)
                 Debug.LogError($"[Organic] {name}: no NetworkObject on the same object, so claimants can't show they're eating it.", this);
             if (FoodBody == null && CenterBody == null)

@@ -284,6 +284,7 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   flammable: 1
   heatToBurn: 30
+  coldToFreeze: 60
   settings: {fileID: 11400000, guid: 06de1d35c65b4e746a42a58373500994, type: 2}
   metal: 0
   chargeToStun: 100

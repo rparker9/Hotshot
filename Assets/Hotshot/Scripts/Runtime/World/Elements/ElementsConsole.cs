@@ -5,7 +5,7 @@ using Hotshot.Core;
 
 namespace Hotshot.World
 {
-    /// <summary>wet, ignite: soak or light what's there. spawn metalbox: something metal to shock.</summary>
+    /// <summary>wet, ignite, freeze: soak, light or freeze what's there. spawn metalbox: something metal to shock.</summary>
     public static class ElementsConsole
     {
         /// <summary>How near the point counts (m), for wet and shock.</summary>
@@ -22,6 +22,30 @@ namespace Hotshot.World
                 Details = "The thing nearest the point (your crosshair if left out), within 2 m. With ground: a fire on the ground there.",
                 Examples = new[] { "ignite", "ignite ~ ~1 ~", "ignite ground", "ignite ground ^ ^-1.6 ^4" },
                 Run = Ignite,
+            });
+            ConsoleCommands.Add(new ConsoleCommand
+            {
+                Name = "freeze", OnHost = true, Summary = "Freezes what's there",
+                Args = new[] { ConsoleArg.Position(optional: true) },
+                Details = "The thing nearest the point (your crosshair if left out), within 2 m. A vehicle: its tyres ice over. " +
+                              "The cold blows from you, or into your face if it's you.",
+                Examples = new[] { "freeze", "freeze ~ ~1 ~" },
+                Run = call =>
+                {
+                    Vector3 at = call.PositionOrCrosshair();
+                    call.End();
+                    Elements first = Near(at)[0];
+                    string name = first.name.Replace("(Clone)", "");
+                    Vector3 wind = Vector3.zero;
+                    if (call.Me != null)
+                    {
+                        Transform me = call.Me.TargetObject.transform;
+                        wind = first.transform == me ? -me.forward : first.Center - (me.position + Vector3.up * 1.5f);
+                    }
+                    if (!first.ServerFreeze(wind))
+                        throw new ConsoleError($"{name} won't freeze: " + (first.IsFrozen ? "it's frozen already" : "it thawed a moment ago"));
+                    call.Say($"froze {name}");
+                },
             });
             ConsoleCommands.Add(new ConsoleCommand
             {
@@ -63,6 +87,7 @@ namespace Hotshot.World
             string name = first.name.Replace("(Clone)", "");
             if (first.ServerIgnite(lighter)) call.Say($"lit {name}");
             else throw new ConsoleError($"{name} won't burn: " + (first.IsMetal ? "it's metal" : first.IsWet ? "it's wet"
+                                        : first.IsFrozen ? "it's frozen"
                                         : first.IsBurning ? "it's burning already" : "it burnt a moment ago"));
         }
 

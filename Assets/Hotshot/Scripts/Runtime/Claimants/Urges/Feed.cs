@@ -55,6 +55,14 @@ namespace Hotshot.Claimants
                 return;
             }
 
+            if (_target.IsFrozen)   // solid ice: it leaves it alone until it thaws
+            {
+                _target = null;
+                End();
+                Me.Tentacles.DropWork();
+                return;
+            }
+
             int holding = 0;
             for (int i = 0; i < Me.Tentacles.Slots; i++)
                 if (Me.Motor.Jobs[i].Kind == JobKind.Eat && Me.Body.IsTouching(i)) holding++;
@@ -109,7 +117,7 @@ namespace Hotshot.Claimants
             float bestScore = 0f, current = 0f;
             foreach (Organic food in Organic.All)
             {
-                if (!Me.Senses.Sense(food, out float distance)) continue;
+                if (food.IsFrozen || !Me.Senses.Sense(food, out float distance)) continue;
                 float score = ScoreOf(food, distance);
                 if (food == _target) current = score;
                 if (score <= bestScore) continue;

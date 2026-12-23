@@ -16,8 +16,8 @@ namespace Hotshot.World
         public Vector3 DebugAnchor => _elements.Center + Vector3.up * 0.6f;
 
         public void DebugTag(DebugTag tag) =>
-            tag.Set(DebugName + (_elements.IsShocked ? "  SHOCKED" : "") + (_elements.IsBurning ? "  BURNING" : "") + (_elements.IsWet ? "  wet" : ""),
-                    _elements.IsShocked || _elements.IsBurning ? DebugStyle.Warn : DebugStyle.Text);
+            tag.Set(DebugName + (_elements.IsShocked ? "  SHOCKED" : "") + (_elements.IsBurning ? "  BURNING" : "") + (_elements.IsFrozen ? "  FROZEN" : "") + (_elements.IsWet ? "  wet" : ""),
+                    _elements.IsShocked || _elements.IsBurning || _elements.IsFrozen ? DebugStyle.Warn : DebugStyle.Text);
 
         public void DebugSheet(DebugSheet sheet) => _elements.DebugRows(sheet);
 

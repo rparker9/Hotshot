@@ -52,7 +52,7 @@ The stun is only the loss of control. Floating, sparks and twitching belong to w
 
 ## Elements
 
-`World/Elements/Elements.cs`, on every prefab with an `IWorldBody`: what it's made of (`Metal`), and what's happening to it (wet, shocked, burning), worked out on the server and synced as one byte. The rules and effects they share are in `Data/World/Elements` (`ElementSettings`). `Elements.Of(collider)` finds one.
+`World/Elements/Elements.cs`, on every prefab with an `IWorldBody`: what it's made of (`Metal`), and what's happening to it (wet, shocked, burning, frozen), worked out on the server and synced as one byte. The rules and effects they share are in `Data/World/Elements` (`ElementSettings`). `Elements.Of(collider)` finds one.
 
 - **Wet**: for `Wet Time` (10 s) after it leaves a `WaterZone` (a box with no collider, going down from its origin at the surface; a generated level makes one for its water), or from `ServerWet`.
 - **Charge**: `ServerCharge` adds to it, and it drains at `Charge Drain`. At `Charge To Stun` (100 for a person, 150 a claimant, 300 the vehicle) it's stunned for `Shock Time` (1.5 s), then can't be charged for `Shock Rest` (3 s). A character takes a little longer to get back up.
@@ -64,11 +64,17 @@ The stun is only the loss of control. Floating, sparks and twitching belong to w
   - Getting wet or into the truck puts it out, and wet things don't heat up. Metal never burns: heat does it `Scorch` damage.
   - A burning claimant is quickly terrified (`Fear From Fire` on its profile), so it flees, unless it's hungry and aggressive enough to stand it.
 - **Fires on the ground** (`GroundFire`): not bodies and not NetworkObjects. The server sends where one starts, each machine shows its own for `Ground Fire Time` (5 s), and the server heats what stands in it, whoever lit it included; only a burning body's own trail spares that body. At most `Max Ground Fires` (40), oldest out first. None under water. Someone joining doesn't see those already burning.
+- **Ice** (`Elements.Ice.cs`): `ServerChill` builds up cold, which drains at `Cold Drain`; wet things take it twice over (`Wet Cold`). At `Cold To Freeze` (100 for a person, 150 a claimant, 60 a box, 300 the vehicle) it's frozen solid for `Freeze Time` (4 s), then thaws, wet, and can't freeze again for `Freeze Rest` (3 s). `ServerFreeze` does it at once. Both are told which way the cold blows.
+  - The body hears it from `IWorldBody.ServerSetFrozen`, always in a physics step. `FrozenBodies` does the physics for all of them: jointed bodies are welded stiff in the pose they have, and everything slides.
+  - A character falls like a statue (`CharacterRagdoll.Frozen.cs`): an ordinary knockdown with a stiff skeleton, so the pose stream shows it to the others and nothing more is sent. A claimant is stunned, with its tentacles held in their shape instead of hanging (each machine holds its own, so they can differ a little). Frozen food can't be eaten (`Organic.IsFrozen`).
+  - The vehicle doesn't freeze solid: its tyres ice over (`IcedParts`) and keep `Iced Grip` (0.25) of their grip.
+  - Frozen solid is brittle: `Health` takes `Brittle` (2) times the damage. Killed by it, it bursts into shards (looks only: the body stays, loose).
+  - Any cold puts out a burning body. Heat thaws a frozen one: `Thaw By Heat` seconds of ice per heat. An arc doesn't light something frozen.
 - **Seated people** are out of reach (`IWorldBody.IsInside`): the vehicle takes it.
-- **Looks** (every machine): wet things drip, and shine if their materials have a Smoothness (the vehicle's paint and claimants may not). Shocked ones have small arcs crawling over them. Burning ones are covered in flames (`Flames`: each lick starts somewhere on its colliders), with a puff of steam when water puts them out. The server sends the list of bodies an arc went through, and each machine draws the lightning (`ArcBolt`) between its own copies.
-- **Testing**: `wet`, `shock`, `ignite` and `spawn metalbox` in the console; F3 shows each body's elements.
+- **Looks** (every machine): wet things drip, and shine if their materials have a Smoothness (the vehicle's paint and claimants may not). Shocked ones have small arcs crawling over them. Burning ones are covered in flames (`Flames`: each lick starts somewhere on its colliders), with a puff of steam when water puts them out. Frozen ones get a frosty shell (`Hotshot/Frost`, on a copy of each renderer), long icicles that all point the way the cold blew, and cold mist (`Elements.IceLooks.cs`), and shards as they thaw. The server sends the list of bodies an arc went through, and each machine draws the lightning (`ArcBolt`) between its own copies.
+- **Testing**: `wet`, `shock`, `ignite`, `freeze` and `spawn metalbox` in the console; F3 shows each body's elements.
 
-Still to do: sound; other things lighting fires (boost exhaust, explosions, lasers); a wooden box burning away.
+Still to do: sound; other things lighting fires (boost exhaust, explosions, lasers); a wooden box burning away; ice on the ground.
 
 ## Blasts
 
@@ -123,7 +129,6 @@ Pushes run on the server only. Other machines see the result through whatever al
 
 ## Not built yet
 
-- **Ice**, on `Elements`.
 - **Scent**: its own component with a registry like `Organic.All`, since barbs and decoys smell but aren't food. `ClaimantSenses` reads it, and following a scent that isn't food needs a new urge.
 - **Nudging a standing character** without knocking them down.
 

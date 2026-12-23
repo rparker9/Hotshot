@@ -78,6 +78,7 @@ Examples: `knockdown @l`, `remove @e[type=claimant]`, `tp @p @s`, `give @e[type=
 | `stun` | `stun <targets> [seconds]` | Takes away their control for a while |
 | `wet` | `wet [x y z] [seconds]` | Soaks what's there |
 | `ignite` | `ignite [ground] [x y z]` | Sets fire to what's there |
+| `freeze` | `freeze [x y z]` | Freezes what's there |
 | `shock` | `shock [x y z] [charge]` | Lightning that jumps between things |
 | `tp` | `tp <targets> <x y z \| target>` | Moves them |
 | `flip` | `flip <targets>` | Rights vehicles |
@@ -188,12 +189,23 @@ wet ^ ^ ^5 60
 
 `ignite [ground] [x y z]`
 
-Sets fire to the thing nearest the point, within 2 m; says so if it won't burn (metal, wet, or burnt a moment ago). With `ground`, it leaves a fire on the ground there instead. Host only.
+Sets fire to the thing nearest the point, within 2 m; says so if it won't burn (metal, wet, frozen, or burnt a moment ago). With `ground`, it leaves a fire on the ground there instead. Host only.
 
 ```
 ignite
 ignite ~ ~1 ~
 ignite ground
+```
+
+### freeze
+
+`freeze [x y z]`
+
+Freezes the thing nearest the point solid, within 2 m; says so if it can't (frozen already, or thawed a moment ago). The vehicle's tyres ice over instead. The cold blows from you (into your face, if it's you): icicles point that way. Host only.
+
+```
+freeze
+freeze ~ ~1 ~
 ```
 
 ### shock

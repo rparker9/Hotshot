@@ -56,6 +56,20 @@ namespace Hotshot.World
         [Tooltip("The most in the world at once; past it the oldest goes out.")]
         [Min(1)] public int maxGroundFires = 40;
 
+        [Header("Ice")]
+        [Tooltip("How long something stays frozen solid (or a vehicle's tyres iced).")]
+        [Unit("s")][Min(0.5f)] public float freezeTime = 4f;
+        [Tooltip("After thawing, how long before it can freeze again. Higher = more of a chance to fight back.")]
+        [Unit("s")][Min(0f)] public float freezeRest = 3f;
+        [Tooltip("How much cold drains away each second. Higher = it takes a faster gun to freeze something.")]
+        [Min(0f)] public float coldDrain = 20f;
+        [Tooltip("How many times the cold wet things take. 2 = they freeze twice as fast.")]
+        [Min(1f)] public float wetCold = 2f;
+        [Tooltip("Seconds of ice melted per heat. 0.05 = a fire on the ground (60 a second) thaws something in about 1 s.")]
+        [Min(0f)] public float thawByHeat = 0.05f;
+        [Tooltip("How many times the damage something frozen takes.")]
+        [Min(1f)] public float brittle = 2f;
+
         [Header("Looks")]
         [Tooltip("The lightning between two bodies, and the small ones crawling over something shocked.")]
         public ArcBolt arc;
@@ -77,8 +91,34 @@ namespace Hotshot.World
         [Tooltip("Played as water puts something out.")]
         public GameObject steam;
 
+        [Tooltip("The frosty shell over something frozen (Hotshot/Frost).")]
+        public Material frost;
+        [Tooltip("One icicle, growing along +Z: 1 long, 1 in radius (each is scaled).")]
+        public Mesh icicle;
+        [Tooltip("The icicles, and the shards in the bursts. Tick Enable GPU Instancing on it.")]
+        public Material ice;
+        [Tooltip("Icicles on something the size of a person. Higher = more iced up.")]
+        [Min(0f)] public float icicles = 80f;
+        [Tooltip("Shortest and longest icicle on something the size of a person; most are nearer the shortest.")]
+        [Unit("m")] public Vector2 icicleLength = new(0.12f, 0.6f);
+        [Tooltip("The cold mist sinking off it (Hotshot/Puff).")]
+        public Material mist;
+        [Tooltip("Puffs of it a second.")]
+        [Min(0f)] public float mistPerSecond = 10f;
+        [Tooltip("Played as something thaws.")]
+        public GameObject thaw;
+        [Tooltip("Played when a hit kills something frozen.")]
+        public GameObject shatter;
+
         private void OnValidate()
         {
+            if (frost == null) Debug.LogWarning($"[ElementSettings] {name}: no Frost, so frozen things aren't frosted over. Assign Materials/Frost.", this);
+            if (icicle == null) Debug.LogWarning($"[ElementSettings] {name}: no Icicle, so none grow on frozen things. Assign Data/World/Icicle.", this);
+            if (ice == null) Debug.LogWarning($"[ElementSettings] {name}: no Ice, so no icicles grow on frozen things. Assign Materials/Ice.", this);
+            else if (!ice.enableInstancing) Debug.LogWarning($"[ElementSettings] {name}: Ice ({ice.name}) has Enable GPU Instancing off, so no icicles grow on frozen things. Tick it on the material.", this);
+            if (mist == null) Debug.LogWarning($"[ElementSettings] {name}: no Mist, so none comes off frozen things. Assign Materials/Frost Mist.", this);
+            if (thaw == null) Debug.LogWarning($"[ElementSettings] {name}: no Thaw, so nothing shows as ice breaks up. Assign Prefabs/FX_Ice Thaw.", this);
+            if (shatter == null) Debug.LogWarning($"[ElementSettings] {name}: no Shatter, so frozen things don't burst when killed. Assign Prefabs/FX_Ice Shatter.", this);
             if (burning == null) Debug.LogWarning($"[ElementSettings] {name}: no Burning, so nothing shows on things that burn. Assign Prefabs/FX_Burning.", this);
             if (groundFire == null) Debug.LogWarning($"[ElementSettings] {name}: no Ground Fire, so fires on the ground are invisible. Assign Prefabs/FX_Ground Fire.", this);
             if (steam == null) Debug.LogWarning($"[ElementSettings] {name}: no Steam, so nothing shows as water puts a fire out. Assign Prefabs/FX_Steam.", this);

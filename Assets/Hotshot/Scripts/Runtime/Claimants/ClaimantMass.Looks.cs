@@ -72,7 +72,9 @@ namespace Hotshot.Claimants
             _excite = Mathf.Lerp(_excite, excite, blend);
             _anger = Mathf.Lerp(_anger, anger, blend);
             _pale = Mathf.Lerp(_pale, pale, blend);
-            _life = Mathf.MoveTowards(_life, dead ? 0f : 1f, dt / DeathFadeTime);
+            // Frozen: still, and dull under the ice. Quickly, since the shader's wobble would push it through the frost.
+            bool frozen = IsFrozen;
+            _life = Mathf.MoveTowards(_life, dead || frozen ? 0f : 1f, dt / (frozen || (!dead && _life < 1f) ? 0.2f : DeathFadeTime));
 
             // The extra pulse from excitement is counted here, so speeding up never jumps the pulse's phase.
             float extra = _bodyMaterial.GetFloat(PulseSpeedId) * (_bodyMaterial.GetFloat(ExcitePulseId) - 1f) * _excite;
@@ -122,6 +124,7 @@ namespace Hotshot.Claimants
             // Dead bodies roll along the way they were going, and can be picked up; live ones can't (the Pickup only lists itself while enabled).
             bool dead = _dead || (_motor != null && _motor.Situation == ClaimantSituation.Dead);
 
+            bool frozen = IsFrozen;          // everything stays exactly as it was, whatever else it is
             bool limp = dead || IsStunned;   // its tentacles hang; only a dead one rolls and can be picked up
 
             // The Pickup is enabled only when the body is dead, so the player can pick it up.
@@ -129,7 +132,7 @@ namespace Hotshot.Claimants
                 _pickup.enabled = dead;
 
             // The knot rolls along the way it was going, as far as it travelled: it stops rolling when it stops sliding.
-            if (dead && (_pickup == null || !_pickup.IsHeld))
+            if (dead && !frozen && (_pickup == null || !_pickup.IsHeld))
             {
                 // Rolls along the way it's going, as far as it travelled: it stops rolling when it stops sliding.
                 Vector3 flat = Flat(velocity);
@@ -143,7 +146,7 @@ namespace Hotshot.Claimants
             for (int i = 0; i < Lumps.Length; i++)
             {
                 Vector3 shove = -_lumpOffset[i] * stiffness - _lumpVelocity[i] * damping - push * ((0.5f + Lumps[i].w) * looseness * 0.5f);
-                _lumpVelocity[i] += shove * dt;
+                _lumpVelocity[i] = frozen ? Vector3.zero : _lumpVelocity[i] + shove * dt;
                 _lumpOffset[i] = Vector3.ClampMagnitude(_lumpOffset[i] + _lumpVelocity[i] * dt, Radius * 0.5f);
                 _lumpCenter[i] = _roll * ((Vector3)Lumps[i] * Radius) + _lumpOffset[i];
                 _lumpRadius[i] = Lumps[i].w * Radius;
@@ -175,6 +178,13 @@ namespace Hotshot.Claimants
                 tentacle.Show(true);
 
                 Vector3 root = RootOf(tentacle, knot);
+                if (frozen && tentacle.Drawn)
+                {
+                    tentacle.StopWork();
+                    tentacle.DrawFrozen(root, GroundMask);
+                    SpanParts(i, tentacle);
+                    continue;
+                }
                 Vector3? tip = null;
                 if (limp) { }   // everything free
                 else if (job == JobKind.Hold)

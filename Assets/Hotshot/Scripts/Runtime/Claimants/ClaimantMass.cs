@@ -173,6 +173,8 @@ namespace Hotshot.Claimants
                 frictionCombine = PhysicsMaterialCombine.Minimum, bounceCombine = PhysicsMaterialCombine.Minimum,
             };
 
+            _elements = GetComponent<Hotshot.World.Elements>();   // missing: Elements.Of says so
+
             // Build the knot's lumps and the tentacles' chains (ClaimantMass.Looks.cs).
             BuildLooks();
 
@@ -241,6 +243,7 @@ namespace Hotshot.Claimants
             if (!RequireServer()) return;
             _dead = true;
             foreach (ClaimantTentacle tentacle in _tentacles) tentacle.LetGo(float.MaxValue);
+            _ice.Thaw();   // or thawing later would put back the grip it had alive
 
             // Alive it glides (low friction suits the rope pulls); dead it's a heavy lump that skids to a stop.
             _shape.sharedMaterial = new PhysicsMaterial("Claimant (dead)")
@@ -329,16 +332,32 @@ namespace Hotshot.Claimants
         private StunTimer _stun;
 
         /// <summary>
-        /// Stunned: every tentacle hangs limp, holding and pulling nothing, and its mind stands still (ClaimantMind). Every
+        /// Stunned (or frozen): every tentacle hangs limp (frozen: stays as it was), holding and pulling nothing, and its mind stands still (ClaimantMind). Every
         /// machine.
         /// </summary>
-        public bool IsStunned => IsServer ? _stun.IsOn && !_dead : _netStunned.Value;
+        public bool IsStunned => IsServer ? (_stun.IsOn || _frozen) && !_dead : _netStunned.Value;
 
         /// <summary>SERVER: stunned for this long: it lets go of everything on the next physics step (Think).</summary>
         public void ServerStun(float seconds)
         {
             if (!_built || !RequireServer() || _dead) return;
             _stun.Stun(seconds);
+        }
+
+        private readonly FrozenBodies _ice = new();
+        private Hotshot.World.Elements _elements;
+        private bool _frozen;   // server
+
+        /// <summary>Frozen solid: drawn exactly as it was, not limp. Every machine.</summary>
+        private bool IsFrozen => _elements != null && _elements.IsFrozen;
+
+        /// <summary>SERVER: frozen: stunned until it thaws, and its body slides. Dead ones freeze too.</summary>
+        public void ServerSetFrozen(bool frozen)
+        {
+            if (!_built || !RequireServer()) return;
+            _frozen = frozen;
+            if (frozen) _ice.Freeze(new[] { _rb }, new Collider[] { _shape });
+            else _ice.Thaw();
         }
 
         private void FixedUpdate()

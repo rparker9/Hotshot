@@ -9,7 +9,7 @@ namespace Hotshot.World
     /// Fire. SERVER: heat builds up in a body and drains away; at Heat To Burn it catches. It burns for a while, hurting it,
     /// heating what's near, and leaving fires on the ground it passes over. Then it can't catch again for a rest: long for
     /// something flammable (it's charred), so a pile of crates burns through once and doesn't relight itself for ever.
-    /// Water puts it out, and wet things don't heat up. Metal never burns: heat only scorches it.
+    /// Water and cold put it out, and wet things don't heat up. Heat thaws something frozen. Metal never burns: heat only scorches it.
     /// </summary>
     public sealed partial class Elements
     {
@@ -58,6 +58,12 @@ namespace Hotshot.World
         public void ServerHeat(float amount, Vector3 from, in Lighter lighter)
         {
             if (!RequireServer() || !enabled || IsInside) return;
+            _cold = 0f;
+            if (IsIced)
+            {
+                _frozenUntil -= amount * settings.thawByHeat;
+                return;
+            }
             if (metal)
             {
                 Hurt(amount * settings.scorch, Surface(from), lighter);
@@ -69,11 +75,11 @@ namespace Hotshot.World
             if (_heat >= heatToBurn) ServerIgnite(lighter);
         }
 
-        /// <summary>SERVER: on fire now. False if it can't be: metal, wet, burning already, or burnt out a moment ago.</summary>
+        /// <summary>SERVER: on fire now. False if it can't be: metal, wet, frozen, burning already, or burnt out a moment ago.</summary>
         public bool ServerIgnite(in Lighter lighter)
         {
             if (!RequireServer() || !enabled || IsInside || metal) return false;
-            if (Time.time < _wetUntil || IsAlight || Time.time < _coolUntil) return false;
+            if (Time.time < _wetUntil || IsIced || IsAlight || Time.time < _coolUntil) return false;
             _heat = 0f;
             _lighter = lighter;
             _burnUntil = Time.time + settings.burnTime;
@@ -85,7 +91,7 @@ namespace Hotshot.World
             return true;
         }
 
-        /// <summary>SERVER: out at once (water, getting into the truck).</summary>
+        /// <summary>SERVER: out at once (water, cold, getting into the truck).</summary>
         private void PutOut()
         {
             _heat = 0f;

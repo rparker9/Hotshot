@@ -177,6 +177,7 @@ namespace Hotshot.Characters
             _keptDown = false;
             _getUpTeleported = false;
             _stun.Clear();
+            _frozen = false;
             _poses.Clear();
         }
 

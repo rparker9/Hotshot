@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using Hotshot.Core;
 
@@ -11,6 +12,7 @@ namespace Hotshot.World
     public sealed class PropBody : NetBehaviour, IWorldBody
     {
         private Rigidbody[] _bodies = new Rigidbody[0];
+        private readonly FrozenBodies _ice = new();
 
         public float Mass => WorldBodies.MassOf(_bodies);
 
@@ -39,5 +41,19 @@ namespace Hotshot.World
 
         /// <summary>Nothing: a prop has no control to lose.</summary>
         public void ServerStun(float seconds) { }
+
+        public void ServerSetFrozen(bool frozen)
+        {
+            if (!RequireServer()) return;
+            if (!frozen)
+            {
+                _ice.Thaw();
+                return;
+            }
+            var colliders = new List<Collider>();
+            foreach (Collider part in GetComponentsInChildren<Collider>())
+                if (part.attachedRigidbody != null && System.Array.IndexOf(_bodies, part.attachedRigidbody) >= 0) colliders.Add(part);
+            _ice.Freeze(_bodies, colliders);
+        }
     }
 }

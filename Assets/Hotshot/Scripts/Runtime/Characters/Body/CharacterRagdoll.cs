@@ -203,6 +203,7 @@ namespace Hotshot.Characters
                         RememberSafePlace();      // CharacterRagdoll.Safety.cs
                         ServerCheckTriggers(dt);  // CharacterRagdoll.Triggers.cs
                         if (_phase == Phase.Up) GoLimpIfStunned();   // CharacterRagdoll.Body.cs
+                        if (_phase == Phase.Up) FallIfFrozen();      // CharacterRagdoll.Frozen.cs
                         break;
 
                     case Phase.Down:
@@ -218,7 +219,7 @@ namespace Hotshot.Characters
                         _stillTime = PhysPelvis.linearVelocity.magnitude < settleSpeed ? _stillTime + dt : 0f;
                         StayDownWhileStunned();   // CharacterRagdoll.Body.cs
                         if (_downTime >= minDownTime && (_stillTime >= settleTime || _downTime >= maxDownTime)
-                            && Time.time >= _pinnedUntil && !_stun.IsOn)
+                            && Time.time >= _pinnedUntil && !_stun.IsOn && !_frozen)
                             ServerGetUp();
                         break;
 
@@ -226,6 +227,7 @@ namespace Hotshot.Characters
                         ServerOutOfWorld = BelowWorld;
                         break;
                 }
+                MatchIce();   // CharacterRagdoll.Frozen.cs
             }
 
             // The owner moves the root (its NetworkTransform) with the body, wherever the body is simulated.

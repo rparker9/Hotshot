@@ -94,12 +94,12 @@ namespace Hotshot.Characters
         }
 
         /// <summary>
-        /// SERVER, every physics step while down: stunned, they don't settle, and Max Down Time waits. When it wears off
+        /// SERVER, every physics step while down: stunned or frozen, they don't settle, and Max Down Time waits. When it wears off
         /// they get up once they lie still, not in the middle of a fall.
         /// </summary>
         private void StayDownWhileStunned()
         {
-            if (!_stun.IsOn) return;
+            if (!_stun.IsOn && !_frozen) return;
             _stillTime = 0f;
             _downTime = Mathf.Min(_downTime, minDownTime);
         }

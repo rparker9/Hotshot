@@ -31,6 +31,12 @@ MonoBehaviour:
   groundFireHeat: 60
   groundFireGap: 1.2
   maxGroundFires: 40
+  freezeTime: 4
+  freezeRest: 3
+  coldDrain: 20
+  wetCold: 2
+  thawByHeat: 0.05
+  brittle: 2
   arc: {fileID: 4893823541789758640, guid: 4a829100ac4f3e9489fc9edebc0a2144, type: 3}
   zap: {fileID: 1321323254386610740, guid: 10233df87f0817d46a350b3214e96501, type: 3}
   dripMaterial: {fileID: 2100000, guid: 41f35a535a23a4c479fd3922cdafae22, type: 2}
@@ -40,3 +46,12 @@ MonoBehaviour:
   burning: {fileID: 194649361555032282, guid: a86856b33ca785f49955e0d55907f8ab, type: 3}
   groundFire: {fileID: 4491983137274973368, guid: deadd1c141f2a5441a791728519b94f1, type: 3}
   steam: {fileID: 7828123231683091004, guid: 5b61b4c6e558e2e4c87980b5665f94e4, type: 3}
+  frost: {fileID: 2100000, guid: bf938e859f7468848bbe91014722c852, type: 2}
+  icicle: {fileID: 4300000, guid: efe2c892694a8bd4fa9791d23fc4112e, type: 2}
+  ice: {fileID: 2100000, guid: 58023733e3fed8f4fa59090a4d67b82f, type: 2}
+  icicles: 80
+  icicleLength: {x: 0.05, y: 0.12}
+  mist: {fileID: 2100000, guid: 8fb5a44798a63894daff703bffcbcdaf, type: 2}
+  mistPerSecond: 20
+  thaw: {fileID: 4805009784313540075, guid: 89135d5f8e204574daca9896c6f8a42a, type: 3}
+  shatter: {fileID: 8343336924650341246, guid: eca0fd7a381d0114d925a51655857851, type: 3}

@@ -102,11 +102,13 @@ namespace Hotshot.World
             _flames.Glow(Center + Vector3.up * 0.5f, _blaze);
         }
 
-        /// <summary>Every machine. Water put it out: a puff of steam.</summary>
+        /// <summary>Every machine. Water or ice put it out: a puff of steam. It thawed: a burst of shards.</summary>
         private void OnStateChanged(byte before, byte now)
         {
-            bool doused = ((State)before & State.Burning) != 0 && ((State)now & State.Burning) == 0 && ((State)now & State.Wet) != 0;
+            bool doused = ((State)before & State.Burning) != 0 && ((State)now & State.Burning) == 0 && ((State)now & (State.Wet | State.Frozen)) != 0;
             if (doused && enabled && settings.steam != null) FxPool.Play(settings.steam, Center, Quaternion.identity, life: ZapLife);
+            bool thawed = ((State)before & State.Frozen) != 0 && ((State)now & State.Frozen) == 0;
+            if (thawed && enabled && _body.IcedParts == null) FxPool.Play(settings.thaw, Center, Quaternion.identity, life: ZapLife);
         }
 
         private void Crawl()

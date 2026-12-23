@@ -2262,6 +2262,7 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   centerOfMass: {x: 0, y: 0.75, z: 0.25}
   maxAngularVelocity: 12
+  icedGrip: 0.25
   impactSpeedThreshold: 1.5
   tipAngle: 60
   stuckSpeed: 0.05
@@ -2506,6 +2507,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Hotshot.World::Hotshot.World.Elements
   ShowTopMostFoldoutHeaderGroup: 1
+  flammable: 0
+  heatToBurn: 100
+  coldToFreeze: 300
   settings: {fileID: 11400000, guid: 06de1d35c65b4e746a42a58373500994, type: 2}
   metal: 1
   chargeToStun: 300

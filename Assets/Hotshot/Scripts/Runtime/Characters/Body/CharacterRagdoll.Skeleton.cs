@@ -217,7 +217,7 @@ namespace Hotshot.Characters
                 Vector3 offset = _bones[i].position - com;
                 Vector3 v = launch + Vector3.Cross(tumble, offset);
                 Vector3 w = tumble;
-                if (i > 0)   // the pelvis carries the body; the limbs flail around it
+                if (i > 0 && !_frozen)   // the pelvis carries the body; the limbs flail around it (not a statue's)
                 {
                     v += Random.onUnitSphere * flail;
                     w += Random.onUnitSphere * flailSpin;
@@ -229,6 +229,7 @@ namespace Hotshot.Characters
 
         private void PhysicsOff()
         {
+            _ice.Thaw();   // while it's still there to undo
             if (_physRoot != null) _physRoot.gameObject.SetActive(false);
         }
 

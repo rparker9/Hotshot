@@ -8,19 +8,20 @@ namespace Hotshot.World
 {
     /// <summary>
     /// What the elements do to one body: beside the IWorldBody of a prop, the vehicle, a claimant, a character. What it's
-    /// made of (metal) is set here; what's happening to it (wet, shocked) is worked out on the SERVER and synced.
+    /// made of (metal) is set here; what's happening to it (wet, shocked, burning, frozen) is worked out on the SERVER and synced.
     ///   - Wet: from water (WaterZone) or ServerWet. Dries by itself.
-    ///   - Heat, and burning: Elements.Fire.cs.
+    ///   - Heat, and burning: Elements.Fire.cs. Cold, and being frozen: Elements.Ice.cs.
     ///   - Charge: arcs add to it (ServerCharge) and it drains away. Full: the body is stunned (IWorldBody.ServerStun), then
     ///     can't be charged for a while, so a fast gun can't hold anyone down.
     /// An arc's damage isn't here: whatever makes it deals it (Combat's ArcStrike). Someone seated in a vehicle is out of reach.
     /// Elements.Looks.cs shows it.
     /// </summary>
     [DisallowMultipleComponent]
+    [DefaultExecutionOrder(100)]   // LateUpdate: ice is drawn on the body once it has moved (Elements.IceLooks.cs)
     public sealed partial class Elements : NetBehaviour
     {
         [Flags]
-        private enum State : byte { Wet = 1, Shocked = 2, Burning = 4 }
+        private enum State : byte { Wet = 1, Shocked = 2, Burning = 4, Frozen = 8 }
 
         private const float WaterCheck = 0.25f;   // s between looks for water
         private const float WaterDepth = 0.1f;    // m it has to be in to get wet
@@ -93,7 +94,7 @@ namespace Hotshot.World
         /// <summary>SERVER: wet for at least this long.</summary>
         public void ServerWet(float seconds)
         {
-            if (!RequireServer() || !enabled || IsInside) return;
+            if (!RequireServer() || !enabled || IsInside || IsIced) return;   // ice doesn't get wet: it thaws wet
             _wetUntil = Mathf.Max(_wetUntil, Time.time + seconds);
             PutOut();
             Sync();
@@ -123,6 +124,7 @@ namespace Hotshot.World
                 if (!IsInside && WaterZone.Any && WaterZone.Covers(Bottom(), WaterDepth)) ServerWet(settings.wetTime);
             }
             if (!enabled) return;
+            FreezeAndThaw();
             Burn();
             GroundFire.ServerTick(settings);
             Sync();
@@ -134,6 +136,7 @@ namespace Hotshot.World
             if (Time.time < _wetUntil) now |= State.Wet;
             if (Time.time < _shockedUntil) now |= State.Shocked;
             if (IsAlight) now |= State.Burning;
+            if (IsIced) now |= State.Frozen;
             if (_state.Value != (byte)now) _state.Value = (byte)now;
         }
 
@@ -185,18 +188,28 @@ namespace Hotshot.World
         private readonly List<Collider> _shape = new();
         private float _shapeAt = float.NegativeInfinity;
 
-        /// <summary>Its solid colliders, hitboxes included, looked up again every second (a claimant's come and go). Not
-        /// those of someone riding in it.</summary>
+        private static int _hitboxLayer = -1;
+
+        /// <summary>Its solid colliders, looked up again every second (a claimant's come and go). Not those of someone riding
+        /// in it. With hitboxes, only those: they follow the body, while a character's walking capsule stays upright when it's
+        /// down.</summary>
         private List<Collider> Shape()
         {
             if (Time.time - _shapeAt > 1f)
             {
                 _shapeAt = Time.time;
                 _shape.Clear();
+                if (_hitboxLayer < 0) _hitboxLayer = LayerMask.NameToLayer("Hitbox");
+                bool hitboxes = false;
                 GetComponentsInChildren(false, Found);
                 foreach (Collider part in Found)
-                    if (!part.isTrigger && part is not WheelCollider && part is not MeshCollider { convex: false } &&
-                        part.GetComponentInParent<IWorldBody>() == _body) _shape.Add(part);
+                {
+                    if (part.isTrigger || part is WheelCollider or MeshCollider { convex: false } ||
+                        part.GetComponentInParent<IWorldBody>() != _body) continue;
+                    _shape.Add(part);
+                    hitboxes |= part.gameObject.layer == _hitboxLayer;
+                }
+                if (hitboxes) _shape.RemoveAll(part => part.gameObject.layer != _hitboxLayer);
             }
             return _shape;
         }
@@ -251,17 +264,20 @@ namespace Hotshot.World
         /// <summary>Its row on a debug sheet (F3).</summary>
         public void DebugRows(DebugSheet sheet)
         {
-            string text = (IsShocked ? "SHOCKED " : "") + (IsBurning ? "BURNING " : "") + (IsWet ? "wet" : "");
+            string text = (IsShocked ? "SHOCKED " : "") + (IsBurning ? "BURNING " : "") + (IsFrozen ? "FROZEN " : "") + (IsWet ? "wet" : "");
             if (text.Length == 0) text = "-";
             if (metal) text += "  (metal)";
             else if (flammable) text += "  (flammable)";
             if (IsServer && enabled)
                 text += Time.time < _restUntil && !IsShocked ? $"  can't be charged for {_restUntil - Time.time:0.0}s"
                                                             : $"  charge {Charge:0} / {chargeToStun:0}";
-            sheet.Row("Elements", text, IsShocked || IsBurning ? DebugStyle.Warn : (Color?)null);
+            sheet.Row("Elements", text, IsShocked || IsBurning || IsFrozen ? DebugStyle.Warn : (Color?)null);
             if (IsServer && enabled && !metal)
                 sheet.Row("Heat", IsAlight ? $"burns for {_burnUntil - Time.time:0.0}s"
                                 : Time.time < _coolUntil ? $"can't catch for {_coolUntil - Time.time:0.0}s" : $"{Heat:0} / {heatToBurn:0}");
+            if (IsServer && enabled)
+                sheet.Row("Cold", IsIced ? $"frozen for {_frozenUntil - Time.time:0.0}s"
+                                : Time.time < _warmUntil ? $"can't freeze for {_warmUntil - Time.time:0.0}s" : $"{Cold:0} / {coldToFreeze:0}");
         }
 
         // With domain reload off, statics survive between plays.

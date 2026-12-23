@@ -44,6 +44,8 @@ namespace Hotshot.Vehicles
 
         // ---- Read-only state ----
         public bool IsDriven => isDriven;
+        /// <summary>The wheel's mesh. Null if there isn't one.</summary>
+        public Transform Visual => visual;
         public bool HasBrake => hasBrake;
         public bool SlidesOnHandbrake => slidesOnHandbrake;
         public bool IsGrounded { get; private set; }
@@ -108,7 +110,7 @@ namespace Hotshot.Vehicles
             rb.AddForceAtPosition(up * Load, _hit.point);
 
             // ---- Tire forces ----
-            float grip = Surface != null ? Surface.Grip : 1f;
+            float grip = (Surface != null ? Surface.Grip : 1f) * Vehicle.TyreGrip;
             float rollMul = Surface != null ? Surface.RollingResistance : 1f;
             float massShare = Vehicle.MassPerWheel;
 

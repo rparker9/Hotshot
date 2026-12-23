@@ -807,6 +807,7 @@ MonoBehaviour:
   knockOverSpeed: 4
   debugLaunchSpeed: 5
   debugLift: 3
+  frozenTopple: 1.2
   headDamage: 2.5
   bodyDamage: 1
   limbDamage: 0.75
@@ -925,6 +926,7 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   flammable: 0
   heatToBurn: 100
+  coldToFreeze: 100
   settings: {fileID: 11400000, guid: 06de1d35c65b4e746a42a58373500994, type: 2}
   metal: 0
   chargeToStun: 100

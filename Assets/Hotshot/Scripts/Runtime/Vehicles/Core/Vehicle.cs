@@ -30,6 +30,9 @@ namespace Hotshot.Vehicles
         [Tooltip("Fastest it can spin (radians per second). Lower = drifts and crashes spin out less wildly.")]
         [Unit("Rad/s")][SerializeField] private float maxAngularVelocity = 5f;
 
+        [Tooltip("How much grip the tyres keep while iced over (Elements): 0.25 = a quarter. Lower = more helpless on ice.")]
+        [SerializeField, Range(0f, 1f)] private float icedGrip = 0.25f;
+
         [Header("Events")]
         [Tooltip("Collisions at least this fast (m/s) raise Impacted: sounds, damage and dents. " +
                  "Lower = softer knocks count, such as each landing of a roll.")]
@@ -225,6 +228,31 @@ namespace Hotshot.Vehicles
             if (!RequireServer()) return;
             _stun.Stun(seconds);
         }
+
+        /// <summary>SERVER: too big to freeze solid: its tyres ice over, and it can still be driven, with less grip.</summary>
+        public void ServerSetFrozen(bool frozen)
+        {
+            if (!RequireServer()) return;
+            _iced = frozen;
+        }
+
+        /// <summary>Every machine: what ices over (its wheels).</summary>
+        public IReadOnlyList<Transform> IcedParts
+        {
+            get
+            {
+                if (_icedParts.Count == 0)
+                    foreach (VehicleWheel wheel in _wheels)
+                        if (wheel.Visual != null) _icedParts.Add(wheel.Visual);
+                return _icedParts;
+            }
+        }
+
+        /// <summary>SERVER: the share of their grip the tyres have (1 unless iced).</summary>
+        public float TyreGrip => _iced ? icedGrip : 1f;
+
+        private bool _iced;
+        private readonly List<Transform> _icedParts = new();
 
         /// <summary>SERVER: stunned right now. Always false elsewhere.</summary>
         public bool IsStunned => _stun.IsOn;

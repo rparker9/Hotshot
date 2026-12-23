@@ -1708,7 +1708,7 @@ MonoBehaviour:
   Ownership: 1
   AlwaysReplicateAsRoot: 0
   SynchronizeTransform: 1
-  m_InScenePlaced: 1
+  m_InScenePlaced: 0
   ActiveSceneSynchronization: 0
   SceneMigrationSynchronization: 0
   SpawnWithObservers: 1
@@ -1793,6 +1793,7 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   flammable: 0
   heatToBurn: 100
+  coldToFreeze: 100
   settings: {fileID: 11400000, guid: 06de1d35c65b4e746a42a58373500994, type: 2}
   metal: 0
   chargeToStun: 100

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Hotshot.World
@@ -42,5 +43,15 @@ namespace Hotshot.World
         /// driver; a prop has no control to lose.
         /// </summary>
         void ServerStun(float seconds);
+
+        /// <summary>
+        /// SERVER, in a physics step: frozen solid, or thawed (Elements says when). Frozen, it's stiff in the pose it's in, it
+        /// slides, and it has no control of itself: a character falls like a statue, a claimant lets go of everything. A
+        /// vehicle's tyres lose their grip.
+        /// </summary>
+        void ServerSetFrozen(bool frozen);
+
+        /// <summary>The only parts that ice over, for something too big to freeze solid (a vehicle's tyres). Null: all of it.</summary>
+        IReadOnlyList<Transform> IcedParts => null;
     }
 }
