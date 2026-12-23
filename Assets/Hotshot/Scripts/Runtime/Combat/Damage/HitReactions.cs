@@ -7,7 +7,8 @@ namespace Hotshot.Combat
     /// <summary>
     /// EVERY MACHINE, cosmetic: what a hit looks like, shared by every weapon path (hitscan in HitscanShot,
     /// projectiles in ProjectileSystem). A body (IHitReactor) shows its own impact and flinches; anything else gets
-    /// the weapon's world impact.
+    /// the weapon's world impact. A weapon with Impact On Bodies shows its impact on bodies too, with theirs (a
+    /// plasma burst on flesh).
     /// </summary>
     public static class HitReactions
     {
@@ -25,18 +26,22 @@ namespace Hotshot.Combat
             hitbox != null && hitbox.Owner != null && hitbox.Owner.TryGetComponent(out IHitReactor body) ? body : null;
 
         /// <summary>
-        /// The impact at a hit: the body's own if it has one, else the world one. Returns true if it played a sound
-        /// (callers cap how many one shot plays).
+        /// The impact at a hit: the body's own if it has one, else the world one; with worldOnBodies, the world one as
+        /// well (the body's sound only, so they don't stack). Returns true if it played a sound (callers cap how many
+        /// one shot plays).
         /// </summary>
         public static bool PlayImpact(IHitReactor body, GameObject worldPrefab, SoundDef worldSound, Vector3 point,
-                                      Vector3 normal, bool withSound)
+                                      Vector3 normal, bool withSound, bool worldOnBodies = false)
         {
             SurfaceFx fx = body?.HitFx;
             GameObject prefab = fx != null ? fx.impactPrefab : worldPrefab;
             SoundDef sound = fx != null ? fx.impactSound : worldSound;
 
+            Quaternion facing = Quaternion.LookRotation(normal);
             if (prefab != null)
-                FxPool.Play(prefab, point, Quaternion.LookRotation(normal), life: ImpactLife);
+                FxPool.Play(prefab, point, facing, life: ImpactLife);
+            if (fx != null && worldOnBodies && worldPrefab != null && worldPrefab != prefab)
+                FxPool.Play(worldPrefab, point, facing, life: ImpactLife);
             if (!withSound || sound == null) return false;
             AudioService.PlayAt(sound, point);
             return true;

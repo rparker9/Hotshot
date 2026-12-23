@@ -73,6 +73,7 @@ namespace Hotshot.Combat
             if (!authoritative && shot.visual != null)
                 p.Visual = FxPool.Play(shot.visual, visualStart, Quaternion.LookRotation(p.Velocity),
                                        life: shot.lifetime + 1f, waitsForRelease: true).transform;   // released when it lands; the life is a backstop
+            if (p.Visual != null) ShowBolt(p.Visual, true);   // hidden if this copy last ended with its trail fading
 
             // Fast-forward to make up for network delay, so this copy lines up with the shooter's.
             if (catchUp > 0f && Step(p, catchUp))
@@ -154,7 +155,8 @@ namespace Hotshot.Combat
                 body = HitReactions.Of(hitbox);
                 body?.Flinch(hit.point, p.Velocity.normalized, HitReactions.Strength(p.Def.damage.amount * hitbox.Multiplier));
             }
-            HitReactions.PlayImpact(body, p.Def.fx.impact, p.Def.sound.impact, hit.point, hit.normal, withSound: true);
+            HitReactions.PlayImpact(body, p.Def.fx.impact, p.Def.sound.impact, hit.point, hit.normal, withSound: true,
+                                    worldOnBodies: p.Def.fx.impactOnBodies);
         }
 
         /// <summary>SERVER: the weapon's Damage to what it hit directly, with its hitbox's multiplier.</summary>
@@ -181,9 +183,40 @@ namespace Hotshot.Combat
                 p.Visual.rotation = Quaternion.LookRotation(p.Velocity);
         }
 
+        /// <summary>
+        /// The visual's done. A visual with a trail leaves it to fade where it is (its Time): the bolt itself goes at once
+        /// (meshes hidden, particles cleared), the trail stays, then it all goes back to the pool. No trail: back now.
+        /// </summary>
         private static void Kill(Projectile p)
         {
-            if (p.Visual != null) FxPool.Release(p.Visual.gameObject);
+            if (p.Visual == null) return;
+            p.Visual.position = p.Position;   // the trail ends where it landed
+
+            float linger = 0f;
+            p.Visual.GetComponentsInChildren(_trails);
+            foreach (TrailRenderer trail in _trails) linger = Mathf.Max(linger, trail.time);
+            if (linger <= 0f)
+            {
+                FxPool.Release(p.Visual.gameObject);
+                return;
+            }
+
+            ShowBolt(p.Visual, false);
+            p.Visual.GetComponentsInChildren(_systems);
+            foreach (ParticleSystem system in _systems) system.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+            FxPool.ReleaseAfter(p.Visual.gameObject, linger);
+        }
+
+        private static readonly List<TrailRenderer> _trails = new();
+        private static readonly List<ParticleSystem> _systems = new();
+        private static readonly List<Renderer> _bolt = new();
+
+        /// <summary>The visual's meshes (a shell): hidden while its trail fades, shown again when it's reused.</summary>
+        private static void ShowBolt(Transform visual, bool show)
+        {
+            visual.GetComponentsInChildren(true, _bolt);
+            foreach (Renderer r in _bolt)
+                if (r is MeshRenderer || r is SkinnedMeshRenderer) r.enabled = show;
         }
     }
 }

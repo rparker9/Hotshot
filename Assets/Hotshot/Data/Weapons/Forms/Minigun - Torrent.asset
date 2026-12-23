@@ -16,6 +16,8 @@ MonoBehaviour:
   firing:
     automatic: 1
     interval: 0.07
+    burstCount: 1
+    burstInterval: 0.07
   handling:
     drawTime: 0.1
     adsTime: 0.18
@@ -78,7 +80,7 @@ MonoBehaviour:
   fx:
     tracer: {fileID: 5009966377432985916, guid: 42adb1d07dd78c449ae89f60b74f15d5, type: 3}
     muzzleFlash: {fileID: 4989447846221461375, guid: 020396ab33cb20a47a0927a738dcbea3, type: 3}
-    impact: {fileID: 100006, guid: 9e95c7b2183a4f345aaf86846f8f1918, type: 3}
+    impact: {fileID: 8423550820012653042, guid: 0125c74c786d1e0409c7f568af30502d, type: 3}
   sound:
     fire: {fileID: 11400000, guid: f3c68f94ab55c9743aba2fe94478c5db, type: 2}
     impact: {fileID: 11400000, guid: 556a2b977f57ac9478344e77ddcea235, type: 2}
@@ -94,6 +96,8 @@ MonoBehaviour:
         pellets: 1
         spreadDegrees: 0.5
         hipSpreadMultiplier: 1.5
+        onImpact:
+        - rid: 1001
         cone:
           length: 0
           angle: 30
@@ -102,8 +106,6 @@ MonoBehaviour:
           lift: 1.5
           knocksDown: 0
           maxSpeed: 20
-        onImpact:
-        - rid: 1001
     - rid: 1001
       type: {class: PushEffect, ns: Hotshot.Combat, asm: Hotshot.Combat}
       data:

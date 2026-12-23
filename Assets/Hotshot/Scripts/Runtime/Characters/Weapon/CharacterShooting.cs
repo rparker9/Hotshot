@@ -77,6 +77,10 @@ namespace Hotshot.Characters
         private float _lastShotTime = float.NegativeInfinity;
         private bool _triggerHeld;
         private bool _semiAutoLatched;
+        private int _burstLeft;                 // rounds of the current burst still to fire
+        private float _nextBurstRoundTime;
+        private WeaponDefinition _burstWeapon;  // a burst stops if the gun in hand changes
+        private int _burstHand;
         private float _aimStartTime = float.NegativeInfinity;
         private bool _wasArmed;
         private float _drawEndTime = float.NegativeInfinity;
@@ -162,6 +166,7 @@ namespace Hotshot.Characters
             if (Weapon == null)
             {
                 _wasArmed = false;
+                _burstLeft = 0;
                 return;
             }
             int hand = _loadout.InHand;
@@ -171,6 +176,8 @@ namespace Hotshot.Characters
             else if (!armed && _wasArmed) BeginHolster(Weapon);      // picked something up, took the wheel...
             _wasArmed = armed;
 
+            if (_burstLeft > 0) TickBurst(hand, armed);   // a burst finishes whether or not the trigger is still held
+
             if (!_triggerHeld)
             {
                 _semiAutoLatched = false;
@@ -178,7 +185,7 @@ namespace Hotshot.Characters
             }
 
             // From the hip or aimed down sights, but not mid-raise (the gun is moving between the two).
-            if (!armed || IsRaisingToAim || _semiAutoLatched || IsDrawing || Time.time < _nextFireTime)
+            if (!armed || IsRaisingToAim || _semiAutoLatched || IsDrawing || _burstLeft > 0 || Time.time < _nextFireTime)
                 return;
 
             if (AmmoIn(hand) <= 0)
@@ -197,6 +204,31 @@ namespace Hotshot.Characters
 
             if (!Weapon.firing.automatic) _semiAutoLatched = true;
             _nextFireTime = Time.time + Weapon.firing.interval;
+            _burstLeft = Weapon.firing.burstCount - 1;
+            _nextBurstRoundTime = Time.time + Weapon.firing.burstInterval;
+            _burstWeapon = Weapon;
+            _burstHand = hand;
+            FireRound(hand);
+        }
+
+        /// <summary>OWNER: the rest of a burst, Burst Interval apart. Stops if the gun changes, is put away or runs dry.</summary>
+        private void TickBurst(int hand, bool armed)
+        {
+            if (Weapon != _burstWeapon || hand != _burstHand || !armed || IsDrawing || AmmoIn(hand) <= 0)
+            {
+                _burstLeft = 0;
+                return;
+            }
+            if (Time.time < _nextBurstRoundTime) return;
+
+            _burstLeft--;
+            _nextBurstRoundTime += Weapon.firing.burstInterval;
+            FireRound(hand);
+        }
+
+        /// <summary>OWNER: one round: counted against the pool at once, then fired.</summary>
+        private void FireRound(int hand)
+        {
             _uncounted[hand]++;
             _lastShotTime = Time.time;
             FireLocal();

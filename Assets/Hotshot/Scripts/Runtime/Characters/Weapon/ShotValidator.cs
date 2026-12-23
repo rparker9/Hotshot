@@ -32,9 +32,11 @@ namespace Hotshot.Characters
             _originTolerance = originTolerance;
             _burstAllowance = burstAllowance;
 
-            _fireTokens = 1 + burstAllowance;
+            _fireTokens = Capacity;
             _lastTokenTime = now;
         }
+
+        private float Capacity => _weapon.firing.burstCount + _burstAllowance;
 
         /// <summary>
         /// Checks one shot and, if accepted, spends a fire token.
@@ -46,8 +48,10 @@ namespace Hotshot.Characters
             // Written as !(a <= b) so NaN from a bad client fails the check.
             if (!((origin - serverEye).sqrMagnitude <= _originTolerance * _originTolerance)) return Verdict.Reject;
 
-            // Token bucket: refills at the weapon's fire rate, so bunched packets still pass.
-            _fireTokens = Mathf.Min(1 + _burstAllowance, _fireTokens + (now - _lastTokenTime) / _weapon.firing.interval);
+            // Token bucket: refills at the weapon's fire rate (a burst's rounds each count, over its Interval), and holds
+            // a whole burst plus the allowance, so a burst and bunched packets still pass.
+            FiringSettings firing = _weapon.firing;
+            _fireTokens = Mathf.Min(Capacity, _fireTokens + (now - _lastTokenTime) * firing.burstCount / firing.interval);
             _lastTokenTime = now;
 
             if (_fireTokens < 1f) return Verdict.RejectAndResync;

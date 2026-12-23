@@ -76,7 +76,7 @@ namespace Hotshot.Combat
                                  HitReactions.Strength(def.damage.amount * hitbox.Multiplier));
                 }
                 if (HitReactions.PlayImpact(body, def.fx.impact, def.sound.impact, hits[i].Point, hits[i].Normal,
-                                            withSound: sounds < ImpactSoundsPerShot))
+                                            withSound: sounds < ImpactSoundsPerShot, worldOnBodies: def.fx.impactOnBodies))
                     sounds++;
             }
         }

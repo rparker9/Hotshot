@@ -57,6 +57,10 @@ namespace Hotshot.Combat
                 Debug.LogError($"[WeaponDefinition] {name}: no Shot, so it can't fire. Pick a shot type (Hitscan, Projectile, Wave) in its Shot dropdown.", this);
             else
                 shot.Validate(this);
+            if (firing.burstCount > 1 && firing.BurstSpan >= firing.interval)
+                Debug.LogWarning($"[WeaponDefinition] {name}: its burst ({firing.burstCount} rounds, {firing.BurstSpan:0.##} s) " +
+                                 $"doesn't fit inside Firing > Interval ({firing.interval:0.##} s). Raise Interval or lower " +
+                                 "Burst Count / Burst Interval, or the server will refuse rounds.", this);
             if (sound.fire == null)
                 Debug.LogWarning($"[WeaponDefinition] {name}: no Fire Sound, so its shots are silent.", this);
             if (sound.impact == null)

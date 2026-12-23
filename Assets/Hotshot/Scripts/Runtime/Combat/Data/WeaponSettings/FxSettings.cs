@@ -15,5 +15,8 @@ namespace Hotshot.Combat
         [Tooltip("Where each bullet or projectile hits a surface (a body with its own Hit Fx shows that instead). " +
                  "Empty = none.")]
         public GameObject impact;
+        [Tooltip("Impact plays on bodies too, alongside their own hit effect (a plasma burst on flesh). Off = a body " +
+                 "shows only its own (right for bullets, whose impact is a hole in concrete).")]
+        public bool impactOnBodies;
     }
 }
