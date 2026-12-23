@@ -6,7 +6,7 @@ The debug console runs typed commands, Minecraft style: a verb first, then targe
 
 ## Using the console
 
-Press the **backquote** key (`` ` ``, left of 1) to open the console at the top of the screen; press it again or **Esc** to close it. While it’s open, the cursor is free and gameplay input stops, so it’s also how you click the debug overlay’s chips, tags and buttons.
+Press the **backquote** key (`` ` ``, left of 1) to open the console at the top of the screen; press it again or **Esc** to close it. With Shift it types `~` instead of closing. While it’s open, the cursor is free and gameplay input stops, so it’s also how you click the debug overlay’s chips, tags and buttons.
 
 | Key | Does |
 | --- | --- |

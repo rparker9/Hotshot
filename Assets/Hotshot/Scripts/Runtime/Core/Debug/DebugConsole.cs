@@ -108,7 +108,8 @@ namespace Hotshot.Core
             Keyboard kb = Keyboard.current;
             if (kb == null) return;
 
-            if (kb[ToggleKey].wasPressedThisFrame)
+            // Open, Shift with it types a ~ (positions) instead of closing.
+            if (kb[ToggleKey].wasPressedThisFrame && !(IsOpen && kb.shiftKey.isPressed))
             {
                 if (IsOpen) Close();
                 else Open();
@@ -399,7 +400,7 @@ namespace Hotshot.Core
         private void Keys(Event e)
         {
             if (e.type != EventType.KeyDown) return;
-            if (e.keyCode == KeyCode.BackQuote || e.character == '`' || e.character == '\t' || e.character == '\n')
+            if ((e.keyCode == KeyCode.BackQuote && !e.shift) || e.character == '`' || e.character == '\t' || e.character == '\n')
             {
                 e.Use();
                 return;
