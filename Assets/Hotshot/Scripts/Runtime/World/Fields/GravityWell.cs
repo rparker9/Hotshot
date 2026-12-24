@@ -111,9 +111,7 @@ namespace Hotshot.World
             _inside.Clear();
 
             Vector3 middle = Middle;
-            int count;
-            while ((count = Physics.OverlapSphereNonAlloc(middle, radius, _overlap, ~0, QueryTriggerInteraction.Ignore)) == _overlap.Length)
-                _overlap = new Collider[_overlap.Length * 2];   // full: there may be more
+            int count = PhysicsQuery.OverlapSphere(middle, radius, ref _overlap, ~0);
 
             for (int i = 0; i < count; i++)
             {

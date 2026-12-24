@@ -303,9 +303,7 @@ namespace Hotshot.Combat
         {
             hit = default;
             body = null;
-            int count;
-            while ((count = Physics.RaycastNonAlloc(from, way, _ahead, distance, mask, QueryTriggerInteraction.Ignore)) == _ahead.Length)
-                _ahead = new RaycastHit[_ahead.Length * 2];   // full: there may be more
+            int count = PhysicsQuery.Raycast(from, way, ref _ahead, distance, mask);
             bool found = false;
             for (int i = 0; i < count; i++)
             {

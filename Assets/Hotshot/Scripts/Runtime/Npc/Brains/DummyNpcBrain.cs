@@ -3,6 +3,7 @@ using UnityEngine;
 using Hotshot.Characters;
 using Hotshot.Claimants;
 using Hotshot.Combat;
+using Hotshot.Core;
 
 namespace Hotshot.Npc
 {
@@ -48,7 +49,7 @@ namespace Hotshot.Npc
         private float _nextRetarget;
         private float _burstClock;          // counts up through a burst, then a pause, then starts over
         private static readonly List<CharacterRoot> Everyone = new();
-        private static readonly RaycastHit[] Hits = new RaycastHit[16];
+        private static RaycastHit[] _hits = new RaycastHit[16];
 
         public bool IsPlayerControlled => false;
 
@@ -171,17 +172,16 @@ namespace Hotshot.Npc
         {
             Vector3 delta = to - from;
             float distance = delta.magnitude;
-            int count = Physics.RaycastNonAlloc(from, delta / distance, Hits, distance, Physics.DefaultRaycastLayers,
-                                                QueryTriggerInteraction.Ignore);
+            int count = PhysicsQuery.Raycast(from, delta / distance, ref _hits, distance, Physics.DefaultRaycastLayers);
             float nearest = float.MaxValue;
             Transform first = null;
             for (int i = 0; i < count; i++)
             {
-                Transform t = Hits[i].collider.transform;
+                Transform t = _hits[i].collider.transform;
                 if (t.IsChildOf(transform)) continue;   // us
-                if (Hits[i].distance < nearest)
+                if (_hits[i].distance < nearest)
                 {
-                    nearest = Hits[i].distance;
+                    nearest = _hits[i].distance;
                     first = t;
                 }
             }

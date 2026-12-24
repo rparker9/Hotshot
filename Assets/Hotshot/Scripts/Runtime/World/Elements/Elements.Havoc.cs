@@ -205,9 +205,7 @@ namespace Hotshot.World
         private bool Solid(Vector3 way, float reach, out float distance)
         {
             distance = float.MaxValue;
-            int count;
-            while ((count = Physics.RaycastNonAlloc(Center, way, _between, reach, ~0, QueryTriggerInteraction.Ignore)) == _between.Length)
-                _between = new RaycastHit[_between.Length * 2];
+            int count = PhysicsQuery.Raycast(Center, way, ref _between, reach, ~0);
             for (int i = 0; i < count; i++)
                 if (_between[i].distance < distance && WorldBodies.Of(_between[i].collider) == null) distance = _between[i].distance;
             return distance < float.MaxValue;

@@ -161,9 +161,7 @@ namespace Hotshot.World
         public static void Near(Vector3 at, float reach, List<Elements> into)
         {
             into.Clear();
-            int count;
-            while ((count = Physics.OverlapSphereNonAlloc(at, reach, _overlap, ~0, QueryTriggerInteraction.Ignore)) == _overlap.Length)
-                _overlap = new Collider[_overlap.Length * 2];   // full: there may be more
+            int count = PhysicsQuery.OverlapSphere(at, reach, ref _overlap, ~0);
             for (int i = 0; i < count; i++)
             {
                 Elements elements = Of(_overlap[i]);
@@ -177,9 +175,7 @@ namespace Hotshot.World
             Vector3 way = to - from;
             float length = way.magnitude;
             if (length < 0.01f) return false;
-            int count;
-            while ((count = Physics.RaycastNonAlloc(from, way / length, _between, length, ~0, QueryTriggerInteraction.Ignore)) == _between.Length)
-                _between = new RaycastHit[_between.Length * 2];
+            int count = PhysicsQuery.Raycast(from, way / length, ref _between, length, ~0);
             for (int i = 0; i < count; i++)
                 if (WorldBodies.Of(_between[i].collider) == null) return true;
             return false;

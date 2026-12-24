@@ -85,9 +85,7 @@ namespace Hotshot.Core
         private static IDebugSubject UnderCrosshair(Camera cam, Func<IDebugSubject, bool> include)
         {
             Transform eye = cam.transform;
-            int count;
-            while ((count = Physics.RaycastNonAlloc(eye.position, eye.forward, _hits, LookRange, ~0, QueryTriggerInteraction.Ignore)) == _hits.Length)
-                _hits = new RaycastHit[_hits.Length * 2];   // full: there may be more
+            int count = PhysicsQuery.Raycast(eye.position, eye.forward, ref _hits, LookRange, ~0);
 
             IDebugSubject nearest = null;
             float best = float.MaxValue;

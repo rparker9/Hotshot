@@ -67,10 +67,7 @@ namespace Hotshot.Combat
 
             // Everything near the cone; the angle to each decides.
             float radius = range * Mathf.Tan(angle * Mathf.Deg2Rad);
-            int count;
-            while ((count = Physics.OverlapCapsuleNonAlloc(origin, origin + way * range, radius, s_found, s_mask,
-                                                           QueryTriggerInteraction.Ignore)) == s_found.Length)
-                s_found = new Collider[s_found.Length * 2];
+            int count = PhysicsQuery.OverlapCapsule(origin, origin + way * range, radius, ref s_found, s_mask);
 
             Hitbox best = null;
             float bestScore = float.MaxValue;

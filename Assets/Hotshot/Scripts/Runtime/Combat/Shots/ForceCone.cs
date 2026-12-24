@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Hotshot.Core;
 using Hotshot.World;
 
 namespace Hotshot.Combat
@@ -38,9 +39,7 @@ namespace Hotshot.Combat
             float halfTall = Mathf.Tan(cone.angle * cone.aspect * 0.5f * Mathf.Deg2Rad);
             Transform vehicle = shooter.Vehicle;
 
-            int count;
-            while ((count = Physics.OverlapSphereNonAlloc(origin, length, _overlap, shooter.HitMask, QueryTriggerInteraction.Ignore)) == _overlap.Length)
-                _overlap = new Collider[_overlap.Length * 2];   // full: there may be more
+            int count = PhysicsQuery.OverlapSphere(origin, length, ref _overlap, shooter.HitMask);
 
             GameObject me = shooter.Root.gameObject;
             IWorldBody self = shooter.Body;

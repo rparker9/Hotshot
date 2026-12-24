@@ -156,9 +156,7 @@ namespace Hotshot.World
             foreach (IWorldBody body in _before.Keys)
                 if (body is Component there && there != null && Vector3.Distance(body.Center, middle) <= Radius * 1.5f) Carry(body);
 
-            int count;
-            while ((count = Physics.OverlapSphereNonAlloc(middle, Radius, _overlap, ~0, QueryTriggerInteraction.Ignore)) == _overlap.Length)
-                _overlap = new Collider[_overlap.Length * 2];   // full: there may be more
+            int count = PhysicsQuery.OverlapSphere(middle, Radius, ref _overlap, ~0);
             bool shooterTouched = false;
             for (int i = 0; i < count; i++)
             {

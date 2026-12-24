@@ -129,10 +129,7 @@ namespace Hotshot.Combat
             }
 
             float radius = range * Mathf.Tan(angle * Mathf.Deg2Rad);
-            int count;
-            while ((count = Physics.OverlapCapsuleNonAlloc(origin, origin + way * range, radius, s_found, shooter.HitMask,
-                                                           QueryTriggerInteraction.Ignore)) == s_found.Length)
-                s_found = new Collider[s_found.Length * 2];   // full: there may be more
+            int count = PhysicsQuery.OverlapCapsule(origin, origin + way * range, radius, ref s_found, shooter.HitMask);
 
             s_seen.Clear();
             Elements held = HeldArc.TargetOf(shooter.Root);

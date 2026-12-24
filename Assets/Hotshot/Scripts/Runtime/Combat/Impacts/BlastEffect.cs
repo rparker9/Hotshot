@@ -35,7 +35,7 @@ namespace Hotshot.Combat
             public Hitbox Hitbox;   // damage only
         }
 
-        private static Collider[] _overlap = new Collider[128];   // grows when a blast catches more
+        private static Collider[] _overlap = new Collider[128];
         private static readonly Dictionary<Health, Reach> _hurt = new();
         private static readonly Dictionary<IWorldBody, Reach> _pushed = new();
 
@@ -50,9 +50,7 @@ namespace Hotshot.Combat
         /// <param name="unhurt">Takes no damage, but is thrown. Null = nobody.</param>
         public void ServerBlast(Vector3 center, float damage, int mask, ulong attackerClientId, Transform attacker, Health unhurt = null)
         {
-            int count;
-            while ((count = Physics.OverlapSphereNonAlloc(center, radius, _overlap, mask, QueryTriggerInteraction.Ignore)) == _overlap.Length)
-                _overlap = new Collider[_overlap.Length * 2];   // full: there may be more
+            int count = PhysicsQuery.OverlapSphere(center, radius, ref _overlap, mask);
 
             _hurt.Clear();
             _pushed.Clear();

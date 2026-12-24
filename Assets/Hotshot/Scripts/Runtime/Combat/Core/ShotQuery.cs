@@ -1,4 +1,5 @@
 using UnityEngine;
+using Hotshot.Core;
 
 namespace Hotshot.Combat
 {
@@ -8,7 +9,7 @@ namespace Hotshot.Combat
     /// </summary>
     public static class ShotQuery
     {
-        private static readonly RaycastHit[] Buffer = new RaycastHit[32];
+        private static RaycastHit[] _hits = new RaycastHit[32];
 
         /// <param name="ignoreA">Usually the shooter's root.</param>
         /// <param name="ignoreB">Usually the vehicle the shooter is seated in (or null).</param>
@@ -21,8 +22,8 @@ namespace Hotshot.Combat
                                 Transform ignoreA, Transform ignoreB, Transform ignoreC, out RaycastHit hit)
         {
             int count = radius > 0f
-                ? Physics.SphereCastNonAlloc(origin, radius, direction, Buffer, distance, layerMask, QueryTriggerInteraction.Ignore)
-                : Physics.RaycastNonAlloc(origin, direction, Buffer, distance, layerMask, QueryTriggerInteraction.Ignore);
+                ? PhysicsQuery.SphereCast(origin, radius, direction, ref _hits, distance, layerMask)
+                : PhysicsQuery.Raycast(origin, direction, ref _hits, distance, layerMask);
 
             hit = default;
             float best = float.MaxValue;
@@ -30,7 +31,7 @@ namespace Hotshot.Combat
 
             for (int i = 0; i < count; i++)
             {
-                RaycastHit h = Buffer[i];
+                RaycastHit h = _hits[i];
                 Transform t = h.collider.transform;
                 if (ignoreA != null && t.IsChildOf(ignoreA)) continue;
                 if (ignoreB != null && t.IsChildOf(ignoreB)) continue;

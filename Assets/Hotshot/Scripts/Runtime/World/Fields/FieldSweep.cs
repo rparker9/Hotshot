@@ -1,4 +1,5 @@
 using UnityEngine;
+using Hotshot.Core;
 
 namespace Hotshot.World
 {
@@ -12,9 +13,7 @@ namespace Hotshot.World
         public static bool World(Vector3 at, float radius, Vector3 way, float distance, out RaycastHit hit)
         {
             hit = default;
-            int count;
-            while ((count = Physics.SphereCastNonAlloc(at, radius, way, _ahead, distance, ~0, QueryTriggerInteraction.Ignore)) == _ahead.Length)
-                _ahead = new RaycastHit[_ahead.Length * 2];
+            int count = PhysicsQuery.SphereCast(at, radius, way, ref _ahead, distance, ~0);
             bool found = false;
             for (int i = 0; i < count; i++)
             {
@@ -30,9 +29,7 @@ namespace Hotshot.World
         public static bool Ground(Vector3 from, float reach, out Vector3 ground)
         {
             ground = from;
-            int count;
-            while ((count = Physics.RaycastNonAlloc(from, Vector3.down, _ahead, reach, ~0, QueryTriggerInteraction.Ignore)) == _ahead.Length)
-                _ahead = new RaycastHit[_ahead.Length * 2];
+            int count = PhysicsQuery.Raycast(from, Vector3.down, ref _ahead, reach, ~0);
             float nearest = float.MaxValue;
             for (int i = 0; i < count; i++)
             {

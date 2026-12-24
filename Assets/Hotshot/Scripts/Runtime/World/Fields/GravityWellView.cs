@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Hotshot.Core;
 
 namespace Hotshot.World
 {
@@ -116,9 +117,7 @@ namespace Hotshot.World
         private void FixedUpdate()
         {
             if (_releasedAt >= 0f) return;
-            int count;
-            while ((count = Physics.OverlapSphereNonAlloc(transform.position, _radius, _overlap, ~0, QueryTriggerInteraction.Ignore)) == _overlap.Length)
-                _overlap = new Collider[_overlap.Length * 2];   // full: there may be more
+            int count = PhysicsQuery.OverlapSphere(transform.position, _radius, ref _overlap, ~0);
 
             Camera eye = Camera.main;
             for (int i = 0; i < count; i++)

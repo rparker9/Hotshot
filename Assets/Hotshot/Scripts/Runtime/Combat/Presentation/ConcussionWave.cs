@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Hotshot.Core;
 using Hotshot.World;
 
 namespace Hotshot.Combat
@@ -31,7 +32,7 @@ namespace Hotshot.Combat
         private static readonly int AgeId = Shader.PropertyToID("_Age");
         private static readonly int RadiusId = Shader.PropertyToID("_Radius");
         private static readonly int TrailTimeId = Shader.PropertyToID("_TrailTime");
-        private static readonly RaycastHit[] Hits = new RaycastHit[16];
+        private static RaycastHit[] _hits = new RaycastHit[16];
 
         private struct Spot   // where the cone meets a surface: dust, once the wave gets there
         {
@@ -309,14 +310,14 @@ namespace Hotshot.Combat
         private static bool FirstHit(Vector3 from, Vector3 way, float length, Transform shooter, out RaycastHit first)
         {
             first = default;
-            int count = Physics.RaycastNonAlloc(from, way, Hits, length, ~0, QueryTriggerInteraction.Ignore);
+            int count = PhysicsQuery.Raycast(from, way, ref _hits, length, ~0);
             float nearest = float.MaxValue;
             for (int i = 0; i < count; i++)
             {
-                if (Hits[i].distance >= nearest) continue;
-                if (shooter != null && Hits[i].collider.transform.IsChildOf(shooter)) continue;
-                nearest = Hits[i].distance;
-                first = Hits[i];
+                if (_hits[i].distance >= nearest) continue;
+                if (shooter != null && _hits[i].collider.transform.IsChildOf(shooter)) continue;
+                nearest = _hits[i].distance;
+                first = _hits[i];
             }
             return nearest < float.MaxValue;
         }

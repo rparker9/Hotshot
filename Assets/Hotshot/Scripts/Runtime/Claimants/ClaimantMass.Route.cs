@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Hotshot.Core;
 using Hotshot.World;
 
 namespace Hotshot.Claimants
@@ -24,7 +25,7 @@ namespace Hotshot.Claimants
         private float _wayLeft;       // m along the route, from the knot
         private float _nextRoute;
         private readonly List<Vector3> _route = new();
-        private readonly RaycastHit[] _sightHits = new RaycastHit[16];
+        private RaycastHit[] _sightHits = new RaycastHit[16];
 
         /// <summary>Where it's heading now: its goal, or the next bit of the way round to it.</summary>
         public Vector3 Steer => _routing ? _steer : Goal;
@@ -134,8 +135,7 @@ namespace Hotshot.Claimants
             Vector3 way = to - from;
             float distance = way.magnitude;
             if (distance <= EndSlack) return true;
-            int count = Physics.RaycastNonAlloc(from, way / distance, _sightHits, distance - EndSlack, mask,
-                                                QueryTriggerInteraction.Ignore);
+            int count = PhysicsQuery.Raycast(from, way / distance, ref _sightHits, distance - EndSlack, mask);
             for (int i = 0; i < count; i++)
                 if (_sightHits[i].collider.attachedRigidbody == null) return false;   // the place itself, not something loose
             return true;

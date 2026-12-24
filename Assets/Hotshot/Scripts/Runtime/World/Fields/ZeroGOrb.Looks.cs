@@ -167,9 +167,7 @@ namespace Hotshot.World
         private void LookForTouched()
         {
             Vector3 middle = transform.position;
-            int count;
-            while ((count = Physics.OverlapSphereNonAlloc(middle, Radius, _overlap, ~0, QueryTriggerInteraction.Ignore)) == _overlap.Length)
-                _overlap = new Collider[_overlap.Length * 2];   // full: there may be more
+            int count = PhysicsQuery.OverlapSphere(middle, Radius, ref _overlap, ~0);
             _touching = 0;
             for (int i = 0; i < count; i++)
             {
