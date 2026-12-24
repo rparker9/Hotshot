@@ -69,6 +69,24 @@ namespace Hotshot.Audio
         }
 
         /// <summary>
+        /// A loop on this object, playing already but silent: its owner moves the volume, up to full, and it goes with the object. Null
+        /// (with an error) if this isn't set up.
+        /// </summary>
+        /// <param name="full">Volume Max.</param>
+        public AudioSource AddLoop(GameObject on, bool spatial, out float full)
+        {
+            full = 0f;
+            var source = on.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.dopplerLevel = 0f;
+            if (!SetUpLoop(source, spatial)) return null;
+            full = source.volume;
+            source.volume = 0f;
+            source.Play();
+            return source;
+        }
+
+        /// <summary>
         /// For a looping source its owner keeps (an engine on a vehicle): picks a clip and applies the output and 3D
         /// settings, set to loop. Volume starts at Volume Max and pitch at 1; the owner moves them from there.
         /// Not through AudioService: the owner plays, follows and stops it. False (with an error) if not set up.

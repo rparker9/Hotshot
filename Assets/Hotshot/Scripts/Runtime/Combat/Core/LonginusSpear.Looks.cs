@@ -78,12 +78,7 @@ namespace Hotshot.Combat
             else Debug.LogError($"[LonginusSpear] {name}: no Body, so the spear can't be placed. Assign the child with its mesh on the prefab.", this);
             if (skin == null) Debug.LogError($"[LonginusSpear] {name}: no Skin, so its glow never changes. Assign the mesh under Body on the prefab.", this);
 
-            if (hum == null) return;   // OnValidate says so
-            _humming = gameObject.AddComponent<AudioSource>();
-            _humming.playOnAwake = false;
-            _humming.dopplerLevel = 0f;
-            _humVolume = hum.SetUpLoop(_humming, spatial: true) ? _humming.volume : 0f;   // SoundDef logged why
-            if (_humVolume > 0f) _humming.Play();
+            if (hum != null) _humming = hum.AddLoop(gameObject, spatial: true, out _humVolume);   // OnValidate says so
         }
 
         private void ShowLooks(in Shown shown)
@@ -144,11 +139,7 @@ namespace Hotshot.Combat
             }
             if (glow != null) glow.intensity = brightness * light;
             if (wake != null && wake.activeSelf != carrying) wake.SetActive(carrying);
-            if (drip != null && drip.isEmitting == carrying)
-            {
-                if (carrying) drip.Stop(false, ParticleSystemStopBehavior.StopEmitting);
-                else drip.Play();
-            }
+            Particles.Run(drip, !carrying);
             if (_humming != null) _humming.volume = _humVolume * Mathf.Min(1f, light);
         }
 

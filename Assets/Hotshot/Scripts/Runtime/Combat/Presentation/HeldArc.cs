@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 using Hotshot.World;
 
@@ -13,7 +12,7 @@ namespace Hotshot.Combat
     /// Looks only: who's struck is ArcShot's. One per shooter (Of); it goes when the shooter does.
     /// </summary>
     [DefaultExecutionOrder(110)]   // LateUpdate: after the gun and the bodies have moved
-    public sealed class HeldArc : MonoBehaviour
+    public sealed class HeldArc : HeldLook<HeldArc>
     {
         private const float FadeIn = 0.03f, FadeOut = 0.12f;   // s
         private const float JumpTime = 0.035f;    // s: how fast the far end leaps to a new target
@@ -27,15 +26,11 @@ namespace Hotshot.Combat
         private const float DimLeast = 0.45f;     // how bright the thinnest stream would be
         private const float SpitLife = 0.09f, ForkLife = 0.08f;
 
-        private static readonly Dictionary<Transform, HeldArc> s_byShooter = new();
-
-        private Transform _root;
         private IShooter _shooter;
         private ArcShot _shot;
         private WeaponDefinition _def;
         private Elements _target;
         private ArcStream _stream;
-        private Light _light;
         private Vector3 _way, _slip;   // way: where the loose end points, trailing the aim. Slip: what's left of a leap
         private Vector3 _scorched = Vector3.positiveInfinity;
         private bool _leaps;
@@ -60,29 +55,18 @@ namespace Hotshot.Combat
         private bool Firing => Time.time < _until;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() => s_byShooter.Clear();
+        private static void ResetStatics() => Forget();
 
-        /// <summary>This shooter's stream, made the first time they fire one.</summary>
-        public static HeldArc Of(Transform shooter)
+        protected override void Make()
         {
-            if (s_byShooter.TryGetValue(shooter, out HeldArc arc) && arc != null) return arc;
-            arc = new GameObject($"{shooter.name} Arc").AddComponent<HeldArc>();
-            arc._root = shooter;
-            arc._seed = Random.value * 100f;
-            arc._light = new GameObject("Light").AddComponent<Light>();
-            arc._light.transform.SetParent(arc.transform, false);
-            arc._light.type = LightType.Point;
-            arc._light.color = LightColor;
-            arc._light.range = LightRange;
-            arc._light.shadows = LightShadows.None;
-            arc._light.enabled = false;
-            s_byShooter[shooter] = arc;
-            return arc;
+            _seed = Random.value * 100f;
+            Light.color = LightColor;
+            Light.range = LightRange;
         }
 
         /// <summary>Who this shooter's stream is on now, or null.</summary>
         public static Elements TargetOf(Transform shooter) =>
-            s_byShooter.TryGetValue(shooter, out HeldArc arc) && arc != null && arc.Firing ? arc._target : null;
+            TryOf(shooter, out HeldArc arc) && arc.Firing ? arc._target : null;
 
         /// <summary>One shot: start the stream or keep it on, onto this target (null = loose).</summary>
         public void Feed(ArcShot shot, WeaponDefinition def, IShooter shooter, Elements target)
@@ -110,18 +94,14 @@ namespace Hotshot.Combat
 
         private void LateUpdate()
         {
-            if (_root == null)
-            {
-                Destroy(gameObject);
-                return;
-            }
+            if (Orphaned()) return;
             float dt = Time.deltaTime;
             _level = Mathf.MoveTowards(_level, Firing ? 1f : 0f, dt / (Firing ? FadeIn : FadeOut));
             if (_shot == null || _stream == null) return;
             if (_level <= 0f)
             {
                 _stream.Hide();
-                _light.enabled = false;
+                Light.enabled = false;
                 _target = null;
                 return;
             }
@@ -132,9 +112,9 @@ namespace Hotshot.Combat
             float length = Vector3.Distance(from, End);
             _stream.Draw(from, _shooter.AimDirection * (length * Leave), End, _shot.width * _power, _shot.writhe * _power,
                          _level * Mathf.Lerp(DimLeast, 1f, _power), Lands);
-            _light.enabled = _shot.light > 0f;
-            _light.intensity = _shot.light * _power * _level * Random.Range(0.6f, 1f);
-            _light.transform.position = from + _shooter.AimDirection * LightAhead;
+            Light.enabled = _shot.light > 0f;
+            Light.intensity = _shot.light * _power * _level * Random.Range(0.6f, 1f);
+            Light.transform.position = from + _shooter.AimDirection * LightAhead;
             if (Firing) Spit(from, dt);
         }
 
@@ -162,7 +142,7 @@ namespace Hotshot.Combat
                 _way = Vector3.Slerp(_way, _shooter.AimDirection, 1f - Mathf.Exp(-_shot.follow * dt)).normalized;
                 Vector3 thrown = Quaternion.Euler(wander * Thrash) * _way;
                 float range = _def.damage.range;
-                Lands = ShotQuery.Cast(eye, thrown, 0f, range, _shooter.HitMask, _root, _shooter.Vehicle, out RaycastHit hit);
+                Lands = ShotQuery.Cast(eye, thrown, 0f, range, _shooter.HitMask, Root, _shooter.Vehicle, out RaycastHit hit);
                 goal = Lands ? hit.point : eye + thrown * range;
                 Normal = Lands ? hit.normal : -thrown;
                 On = Lands ? hit.collider : null;
@@ -183,19 +163,14 @@ namespace Hotshot.Combat
             _spitDue = Mathf.Min(_spitDue + _shot.crackle / _def.firing.interval * _power * dt, 4f);
             for (; _spitDue >= 1f; _spitDue -= 1f)
                 ArcBolt.Play(_shot.bolt, from, from + (ahead + Random.insideUnitSphere).normalized * Random.Range(0.2f, 0.5f),
-                             _shot.width * _power * 0.3f, SpitLife, _root);
+                             _shot.width * _power * 0.3f, SpitLife, Root);
             _forkDue = Mathf.Min(_forkDue + _shot.forks * _power * dt, 4f);
             for (; _forkDue >= 1f; _forkDue -= 1f)
             {
                 Vector3 spot = _stream.Spot(out Vector3 way);
                 ArcBolt.Play(_shot.bolt, spot, spot + (way + Random.insideUnitSphere).normalized * Random.Range(0.4f, 1.3f),
-                             _shot.width * _power * 0.4f, ForkLife, _root);
+                             _shot.width * _power * 0.4f, ForkLife, Root);
             }
-        }
-
-        private void OnDestroy()
-        {
-            if (_root is not null && s_byShooter.TryGetValue(_root, out HeldArc arc) && ReferenceEquals(arc, this)) s_byShooter.Remove(_root);
         }
     }
 }

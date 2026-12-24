@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 using Hotshot.World;
 
@@ -11,7 +10,7 @@ namespace Hotshot.Combat
     /// been held on one spot of ground (ServerLights). One per shooter (Of); it goes when the shooter does.
     /// </summary>
     [DefaultExecutionOrder(110)]   // LateUpdate: after the gun and the bodies have moved
-    public sealed class HeldBeam : MonoBehaviour
+    public sealed class HeldBeam : HeldLook<HeldBeam>
     {
         private const float FadeIn = 0.05f, FadeOut = 0.12f;   // s
         private const float ColdLook = 0.25f;     // how hot the beam looks on something cold
@@ -23,15 +22,11 @@ namespace Hotshot.Combat
         private static readonly int FadeId = Shader.PropertyToID("_Fade");
         private static readonly int LengthId = Shader.PropertyToID("_Length");
 
-        private static readonly Dictionary<Transform, HeldBeam> s_byShooter = new();
-
-        private Transform _root;
         private IShooter _shooter;
         private HeatShot _shot;
         private WeaponDefinition _def;
         private LineRenderer _line;
         private MaterialPropertyBlock _block;
-        private Light _light;
         private float _until, _level, _heat;
 
         private Vector3 _spot, _lit;                       // server: the ground it's on, and the last fire it lit
@@ -44,30 +39,19 @@ namespace Hotshot.Combat
         public Collider On { get; private set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() => s_byShooter.Clear();
+        private static void ResetStatics() => Forget();
 
-        /// <summary>This shooter's beam, made the first time they fire one.</summary>
-        public static HeldBeam Of(Transform shooter)
+        protected override void Make()
         {
-            if (s_byShooter.TryGetValue(shooter, out HeldBeam beam) && beam != null) return beam;
-            beam = new GameObject($"{shooter.name} Beam").AddComponent<HeldBeam>();
-            beam._root = shooter;
-            beam._block = new MaterialPropertyBlock();
-            beam._line = beam.gameObject.AddComponent<LineRenderer>();
-            beam._line.useWorldSpace = true;
-            beam._line.positionCount = 2;
-            beam._line.textureMode = LineTextureMode.Stretch;
-            beam._line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            beam._line.receiveShadows = false;
-            beam._line.enabled = false;
-            beam._light = new GameObject("Light").AddComponent<Light>();
-            beam._light.transform.SetParent(beam.transform, false);
-            beam._light.type = LightType.Point;
-            beam._light.range = LightRange;
-            beam._light.shadows = LightShadows.None;
-            beam._light.enabled = false;
-            s_byShooter[shooter] = beam;
-            return beam;
+            _block = new MaterialPropertyBlock();
+            _line = gameObject.AddComponent<LineRenderer>();
+            _line.useWorldSpace = true;
+            _line.positionCount = 2;
+            _line.textureMode = LineTextureMode.Stretch;
+            _line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            _line.receiveShadows = false;
+            _line.enabled = false;
+            Light.range = LightRange;
         }
 
         /// <summary>One shot: start the beam or keep it on.</summary>
@@ -102,16 +86,12 @@ namespace Hotshot.Combat
 
         private void LateUpdate()
         {
-            if (_root == null)
-            {
-                Destroy(gameObject);
-                return;
-            }
+            if (Orphaned()) return;
             if (_shot == null) return;
             bool firing = Time.time < _until;
             _level = Mathf.MoveTowards(_level, firing ? 1f : 0f, Time.deltaTime / (firing ? FadeIn : FadeOut));
             _line.enabled = _level > 0f && _shot.beam != null;
-            _light.enabled = _level > 0f && _shot.light > 0f && On != null;
+            Light.enabled = _level > 0f && _shot.light > 0f && On != null;
             if (_level <= 0f)
             {
                 _heat = 0f;
@@ -131,9 +111,9 @@ namespace Hotshot.Combat
             _block.SetFloat(LengthId, Vector3.Distance(from, End));
             _line.SetPropertyBlock(_block);
 
-            _light.transform.position = End + Normal * LightOff;
-            _light.color = Color.Lerp(Red, White, _heat);
-            _light.intensity = _shot.light * _level * Mathf.Lerp(0.4f, 1f, _heat) * Random.Range(0.8f, 1f);
+            Light.transform.position = End + Normal * LightOff;
+            Light.color = Color.Lerp(Red, White, _heat);
+            Light.intensity = _shot.light * _level * Mathf.Lerp(0.4f, 1f, _heat) * Random.Range(0.8f, 1f);
         }
 
         /// <summary>Where the far end is now: every machine works it out from the shooter's aim, between shots too.</summary>
@@ -144,11 +124,6 @@ namespace Hotshot.Combat
             End = lands ? hit.point : eye + way * _def.damage.range;
             Normal = lands ? hit.normal : -way;
             On = lands ? hit.collider : null;
-        }
-
-        private void OnDestroy()
-        {
-            if (_root is not null && s_byShooter.TryGetValue(_root, out HeldBeam beam) && ReferenceEquals(beam, this)) s_byShooter.Remove(_root);
         }
     }
 }

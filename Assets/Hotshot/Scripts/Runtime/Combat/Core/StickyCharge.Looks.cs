@@ -88,13 +88,7 @@ namespace Hotshot.Combat
             }
             if (glow != null) glow.enabled = false;
 
-            if (hiss == null) return;   // OnValidate says so
-            _hissing = gameObject.AddComponent<AudioSource>();
-            _hissing.playOnAwake = false;
-            _hissing.dopplerLevel = 0f;
-            _hissVolume = hiss.SetUpLoop(_hissing, spatial: true) ? _hissing.volume : 0f;   // SoundDef logged why
-            _hissing.volume = 0f;
-            if (_hissVolume > 0f) _hissing.Play();
+            if (hiss != null) _hissing = hiss.AddLoop(gameObject, spatial: true, out _hissVolume);   // OnValidate says so
         }
 
         private void ShowLooks()
@@ -131,16 +125,9 @@ namespace Hotshot.Combat
                 glow.color = Color.Lerp(LightRed, LightWhite, final);
                 glow.intensity = brightest * final * (0.6f + 0.4f * pulse);
             }
-            Run(steam, heat >= FinalHeat * 0.5f && final <= 0f);
-            Run(jets, final > 0f);
+            Particles.Run(steam, heat >= FinalHeat * 0.5f && final <= 0f);
+            Particles.Run(jets, final > 0f);
             if (_hissing != null) _hissing.volume = _hissVolume * (0.1f + 0.9f * heat * heat);
-        }
-
-        private static void Run(ParticleSystem system, bool on)
-        {
-            if (system == null || system.isEmitting == on) return;
-            if (on) system.Play();
-            else system.Stop(false, ParticleSystemStopBehavior.StopEmitting);
         }
 
         /// <summary>Another's explosion went into it: it jumps, and is bigger from now on.</summary>
