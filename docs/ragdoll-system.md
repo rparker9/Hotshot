@@ -121,7 +121,7 @@ Why separate: rigidbodies under a parent that moves get disturbed by it. Keeping
 - The server sends once per network tick while down: server clock time, knockdown number, pelvis position, every rotation packed into 4 bytes ("smallest three", about 0.1°). About 70 bytes a tick per downed character.
 - Clients keep a sorted buffer (16 max). A straggler from an older knockdown is ignored; one from a newer knockdown clears the buffer.
 - Playback runs `Pose Delay` (0.1 s) behind the newest snapshot, interpolating between the two around the playback time. The playback clock runs on local frame time and is nudged toward "newest minus delay", so the machines' clocks never need to agree. Lost or late packets hold the last pose; a long stall jumps.
-- The pelvis is set in world space every frame, because the root moves under it.
+- The pelvis is set in world space every frame, because the root moves under it (and, pinned to the vehicle, the vehicle too).
 
 **Server**:
 - `CharacterRoot.ServerRefuseWhileDown(request)`: using things (seats included), throwing, shots and form changes are refused with a warning while `IsDownSynced`. Input is blocked on the owner once its phase catches up; this catches requests in flight.
@@ -216,4 +216,4 @@ The network side doesn't change: the server still streams the resulting pose.
 
 ## Held by a spear
 
-`CharacterRagdoll.Skewered.cs` (server). A Longinus spear knocks them down at its own speed and holds one physics bone with a joint. Every physics step it renews a short stun, so they can't get up, and restarts the crash watch, so the slam does no damage. Pinned, the living kick at random. The owner of a downed player sends each press of Jump (`OwnerStruggle`), which shortens the hold. Nothing else is sent: the pose stream shows it all. Let go, they fall and get up like after any knockdown.
+`CharacterRagdoll.Skewered.cs` (server). A Longinus spear knocks them down at its own speed and holds one physics bone with a joint. Every physics step it renews a short stun, so they can't get up, and restarts the crash watch, so the slam does no damage. Pinned, the living kick at random. The owner of a downed player sends each press of Jump (`OwnerStruggle`), which shortens the hold. Nothing else is sent: the pose stream shows it all. Pinned to the vehicle, the pelvis is sent measured from the vehicle (`PoseSnapshot.Ride`), and each machine puts it back on its own copy. Let go, they fall and get up like after any knockdown.

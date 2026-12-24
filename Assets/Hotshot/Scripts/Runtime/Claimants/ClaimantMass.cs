@@ -87,12 +87,12 @@ namespace Hotshot.Claimants
         /// the person it's after (Grab).
         /// </summary>
         public bool IsTouching(int tentacle) => tentacle < _touching.Length && _touching[tentacle];
-        /// <summary>Tentacles holding on to this body.</summary>
+        /// <summary>Tentacles holding on to this body (not ones nailed to it).</summary>
         public int HoldsOn(Rigidbody body)
         {
             int n = 0;
             foreach (ClaimantTentacle tentacle in _tentacles)
-                if (tentacle.Now == ClaimantTentacle.State.Holding && body != null && tentacle.HoldBody == body) n++;
+                if (tentacle.Now == ClaimantTentacle.State.Holding && !tentacle.Nailed && body != null && tentacle.HoldBody == body) n++;
             return n;
         }
         /// <summary>Which tentacle this hitbox is on. False for the knot.</summary>

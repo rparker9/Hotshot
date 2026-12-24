@@ -16,6 +16,8 @@ namespace Hotshot.Characters
         private const int MostStruggles = 3;       // a physics step: more is a bad client
 
         private float _nextStruggle;
+        private Rigidbody _pinnedTo;   // it moves: the pose is sent from there (MakePose)
+        private float _rideUntil;
         private int _struggles;   // presses since the spear last asked
 
         public Rigidbody ServerSkewer(Collider hit, Vector3 velocity)
@@ -36,10 +38,12 @@ namespace Hotshot.Characters
             return PhysPelvis;
         }
 
-        public int ServerHeld(bool pinned)
+        public int ServerHeld(bool pinned, Rigidbody on = null)
         {
             if (!_ready || !RequireServer() || !IsLimp) return 0;
             _stun.Stun(HeldFor);
+            _pinnedTo = on;
+            _rideUntil = Time.time + HeldFor;
             _limpWatchFresh = true;   // being slammed into a wall isn't a crash: the spear's damage was it
             int struggles = Mathf.Min(_struggles, MostStruggles);
             _struggles = 0;

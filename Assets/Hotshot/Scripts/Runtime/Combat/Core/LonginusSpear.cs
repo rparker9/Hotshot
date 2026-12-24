@@ -9,7 +9,8 @@ namespace Hotshot.Combat
     /// The Longinus's spear, from the moment it hits something (SkewerEffect; until then it's an ordinary projectile). Characters and
     /// props are run through and dragged off with it, up to a few in a row, and pinned to the first solid thing behind them. With
     /// nothing behind them it slows down and lets go. What can't be carried (a claimant's tentacle, or a big one) is nailed to what's right
-    /// behind it; with nothing there, or if it's the vehicle, it only sticks in.
+    /// behind it; with nothing there it only sticks in. The vehicle counts as something solid: they're pinned to it and ride along, until
+    /// it shakes them off.
     ///
     /// The SERVER flies it and holds them with joints (LonginusSpear.Carry.cs). What's sent is only what it's in and which way it
     /// points: while it carries, each machine draws it through its own copy of the first one it caught, so the two can't come apart

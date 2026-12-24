@@ -13,6 +13,7 @@ namespace Hotshot.World
     {
         private Rigidbody[] _bodies = new Rigidbody[0];
         private readonly FrozenBodies _ice = new();
+        private PropPoseSync _pose;   // only a jointed prop has one
 
         public float Mass => WorldBodies.MassOf(_bodies);
 
@@ -23,6 +24,7 @@ namespace Hotshot.World
         private void Awake()
         {
             _bodies = GetComponentsInChildren<Rigidbody>(true);
+            TryGetComponent(out _pose);
             if (_bodies.Length == 0)
                 Debug.LogError($"[PropBody] {name}: no Rigidbody on it or under it, so nothing can push it. Add one.", this);
         }
@@ -49,6 +51,12 @@ namespace Hotshot.World
             if (part == null || part.isKinematic || System.Array.IndexOf(_bodies, part) < 0) return null;   // kinematic: being carried
             JointedPush.Push(_bodies, velocity - Velocity, Center, ForceMode.VelocityChange);
             return part;
+        }
+
+        public int ServerHeld(bool pinned, Rigidbody on = null)
+        {
+            if (_pose != null) _pose.ServerRide(on);
+            return 0;
         }
 
         public void ServerSetFrozen(bool frozen)

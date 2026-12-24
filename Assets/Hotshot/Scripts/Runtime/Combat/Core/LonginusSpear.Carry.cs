@@ -35,6 +35,11 @@ namespace Hotshot.Combat
         [Unit("N")][SerializeField, Min(1f)] private float snapForce = 8000f;
         [Tooltip("How much sooner a pinned player gets free for each press of Jump.")]
         [Unit("s")][SerializeField, Min(0f)] private float struggleWorth = 0.6f;
+        [Tooltip("Pinned to the vehicle: how hard it has to speed up, brake or swerve before that shakes them loose. Higher = they stay " +
+                 "on through more. Hard cornering is about 10.")]
+        [Unit("m/s²")][SerializeField, Min(0f)] private float shakeStart = 8f;
+        [Tooltip("How much sooner they come off for each m/s of a swerve or crash beyond that. Higher = shaken off faster.")]
+        [Unit("s")][SerializeField, Min(0f)] private float shakeWorth = 0.3f;
         [Tooltip("How long it stays standing in something it can't carry, or a wall.")]
         [Unit("s")][SerializeField, Min(0.1f)] private float standsFor = 3f;
 
@@ -44,6 +49,7 @@ namespace Hotshot.Combat
             public Rigidbody Part;
             public ConfigurableJoint Joint;
             public INail Nail;   // instead of a part and a joint: it's nailed where it was, not carried
+            public float Along;  // m on from the first one
             public float Left;   // s
         }
 
@@ -61,11 +67,17 @@ namespace Hotshot.Combat
         private float _depth;         // ...and this thick
         private float _gone, _stuckFor, _left;
         private bool _snaps;
+        private Rigidbody _on;        // the vehicle they're pinned to...
+        private bool _rides;          // ...if they are (it may be destroyed)
+        private Vector3 _onVelocity, _shake;
 
         /// <summary>SERVER: how many it holds.</summary>
         public int Holding => _caught.Count;
         /// <summary>SERVER: how long it holds the first of them still (s), or stands there.</summary>
         public float Left => _caught.Count > 0 ? _caught[0].Left : _left;
+
+        /// <summary>SERVER: how hard what it's pinned to is throwing it about (m/s²). 0 in a wall.</summary>
+        public float Shake => _shake.magnitude;
 
         /// <summary>SERVER, before it spawns: this is what it hit. That's been hurt already.</summary>
         public void ServerHit(in Impact impact)
@@ -84,7 +96,8 @@ namespace Hotshot.Combat
             // Worked out first: caught, a body's pose is the physics' from here on.
             StuckTo place = StuckTo.To(impact.Collider, _at, _way);
             bool carries = Catch(impact.Collider, impact.Point, 0f);
-            if (!carries && Nail(impact.Collider, impact.Point)) place = StuckTo.InWorld(_at, _way);
+            if (!carries && Nail(impact.Collider, impact.Point, out RaycastHit wall))
+                place = _rides ? StuckTo.To(wall.collider, _at, _way) : StuckTo.InWorld(_at, _way);
             _now = new Shown { Carrying = carries, Way = _way, Place = place };
         }
 
@@ -96,17 +109,19 @@ namespace Hotshot.Combat
             if (body == null) return false;
             Itself.Clear();
             Itself.Add(body);
-            return Ahead(point, way, NailReach, mask, attacker, Itself, out wall, out IWorldBody between) && between == null &&
+            return Ahead(point, way, NailReach, mask, attacker, Itself, out wall, out IWorldBody between) &&
+                   (between == null || between.PinsTo != null) &&
                    body.CanNail(hit, point, wall.point);
         }
 
         /// <summary>It can't be carried: nailed to what's behind it, if it can be. The spear goes on into that.</summary>
-        private bool Nail(Collider hit, Vector3 point)
+        private bool Nail(Collider hit, Vector3 point, out RaycastHit wall)
         {
-            if (!FindNail(hit, point, _way, _mask, _attacker, out RaycastHit wall)) return false;
+            if (!FindNail(hit, point, _way, _mask, _attacker, out wall)) return false;
             IWorldBody body = WorldBodies.Of(hit);
-            INail nail = body.ServerNail(hit, point, wall.point, wall.normal, snapForce);
+            INail nail = body.ServerNail(hit, point, wall, snapForce);
             if (nail == null) return false;
+            RideOn(WorldBodies.Of(wall.collider)?.PinsTo);
             _caught.Add(new Caught { Body = body, Nail = nail, Left = holdTime });
             _at = wall.point - _way * (Tip - Buried);
             transform.position = _at;
@@ -147,11 +162,14 @@ namespace Hotshot.Combat
 
             while (Ahead(_at + _way * _reach, _way, _depth + Lead + move, _mask, _attacker, _met, out RaycastHit hit, out IWorldBody body))
             {
-                if (body == null)   // a wall: on until the last one's back is against it
+                Rigidbody pinsTo = body?.PinsTo;
+                if (body == null || pinsTo != null)   // a wall, or the vehicle: on until the last one's back is against it
                 {
                     float room = hit.distance - _depth;
                     if (room > move) break;
-                    Stop(StuckTo.InWorld(_at + _way * Mathf.Max(0f, room), _way));
+                    Vector3 end = _at + _way * Mathf.Max(0f, room);
+                    if (pinsTo != null) PinTo(pinsTo, end);
+                    Stop(pinsTo != null ? StuckTo.To(hit.collider, end, _way) : StuckTo.InWorld(end, _way));
                     return;
                 }
                 if (_caught.Count >= mostCaught)
@@ -173,6 +191,42 @@ namespace Hotshot.Combat
             _gone += move;
             _at += _way * move;
             _rb.MovePosition(_at);
+        }
+
+        private void RideOn(Rigidbody on)
+        {
+            _on = on;
+            _rides = on != null;
+            if (_rides) _onVelocity = on.GetPointVelocity(_at);
+        }
+
+        /// <summary>Into the vehicle: from here on that holds them, not the spear, so they move with it and it feels their weight.</summary>
+        private void PinTo(Rigidbody on, Vector3 end)
+        {
+            RideOn(on);
+            foreach (Caught one in _caught)
+            {
+                if (one.Joint == null) continue;
+                ConfigurableJoint old = one.Joint;
+                one.Joint = Join(one.Part, old.anchor, on, Quaternion.Inverse(on.rotation) * (end + _way * one.Along - on.position),
+                                 old.angularXMotion == ConfigurableJointMotion.Locked);
+                old.xMotion = old.yMotion = old.zMotion = ConfigurableJointMotion.Free;   // it's only gone at the end of the frame
+                old.angularXMotion = old.angularYMotion = old.angularZMotion = ConfigurableJointMotion.Free;
+                Destroy(old);
+            }
+        }
+
+        private static ConfigurableJoint Join(Rigidbody part, Vector3 anchor, Rigidbody to, Vector3 there, bool stiff)
+        {
+            var joint = part.gameObject.AddComponent<ConfigurableJoint>();
+            joint.autoConfigureConnectedAnchor = false;
+            joint.connectedBody = to;
+            joint.anchor = anchor;
+            joint.connectedAnchor = there;
+            joint.xMotion = joint.yMotion = joint.zMotion = ConfigurableJointMotion.Locked;
+            if (stiff) joint.angularXMotion = joint.angularYMotion = joint.angularZMotion = ConfigurableJointMotion.Locked;
+            joint.enablePreprocessing = false;   // steadier when a wall and the spear pull it two ways
+            return joint;
         }
 
         private void Stop(StuckTo place)
@@ -242,16 +296,9 @@ namespace Hotshot.Combat
             if (part == null) return false;
 
             bool loose = !part.TryGetComponent(out Joint _);   // one solid thing: it doesn't swing on the spear
-            var joint = part.gameObject.AddComponent<ConfigurableJoint>();
-            joint.autoConfigureConnectedAnchor = false;
-            joint.connectedBody = _rb;
-            joint.anchor = part.transform.InverseTransformPoint(point);
-            joint.connectedAnchor = Vector3.forward * along;
-            joint.xMotion = joint.yMotion = joint.zMotion = ConfigurableJointMotion.Locked;
-            if (loose) joint.angularXMotion = joint.angularYMotion = joint.angularZMotion = ConfigurableJointMotion.Locked;
-            joint.enablePreprocessing = false;   // steadier when a wall and the spear pull it two ways
+            ConfigurableJoint joint = Join(part, part.transform.InverseTransformPoint(point), _rb, Vector3.forward * along, stiff: loose);
 
-            _caught.Add(new Caught { Body = body, Part = part, Joint = joint, Left = holdTime });
+            _caught.Add(new Caught { Body = body, Part = part, Joint = joint, Along = along, Left = holdTime });
             _reach = along;
             _depth = depth;
             _now.Reach = along;
@@ -272,10 +319,11 @@ namespace Hotshot.Combat
                 foreach (Caught one in _caught)
                     if (one.Joint != null) one.Joint.breakForce = snapForce;
             }
+            float shaken = Shaken(dt);
             for (int i = _caught.Count - 1; i >= 0; i--)
             {
                 Caught one = _caught[i];
-                one.Left -= dt + one.Body.ServerHeld(pinned: true) * struggleWorth;
+                one.Left -= dt + shaken + one.Body.ServerHeld(pinned: true, on: _on) * struggleWorth;
                 if (one.Left > 0f) continue;
                 Release(one);
                 _caught.RemoveAt(i);
@@ -286,13 +334,26 @@ namespace Hotshot.Combat
             if (_left <= 0f || !_now.Place.TryPlace(out _, out _)) NetworkObject.Despawn(true);
         }
 
+        /// <summary>How much sooner they come off (s) for how the vehicle threw them about this step.</summary>
+        private float Shaken(float dt)
+        {
+            if (_on == null) return 0f;
+            Vector3 velocity = _on.GetPointVelocity(transform.position);
+            Vector3 change = (velocity - _onVelocity) / dt;
+            _onVelocity = velocity;
+            if (!_snaps) return 0f;   // the slam itself
+            _shake = Vector3.Lerp(_shake, change, 1f - Mathf.Exp(-12f * dt));   // a bump in the road is over before it counts
+            return Mathf.Max(0f, _shake.magnitude - shakeStart) * shakeWorth * dt;
+        }
+
         /// <summary>Torn off, blown up, despawned, or back on their feet (revived).</summary>
         private void DropLost()
         {
             for (int i = _caught.Count - 1; i >= 0; i--)
             {
                 Caught one = _caught[i];
-                bool there = one.Nail != null ? one.Nail.Holds
+                bool there = _rides && _on == null ? false   // the vehicle is gone
+                    : one.Nail != null ? one.Nail.Holds
                     : one.Joint != null && one.Part != null && one.Part.gameObject.activeInHierarchy &&
                       !(one.Part.GetComponentInParent<Elements>() is { IsGone: true });
                 if (there) continue;

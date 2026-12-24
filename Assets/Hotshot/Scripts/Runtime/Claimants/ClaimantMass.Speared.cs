@@ -12,6 +12,8 @@ namespace Hotshot.Claimants
     ///  - Through a tentacle: its tip is nailed to what's behind. It can't let go, and it's a leash: the knot gets no further than the
     ///    tentacle is long. Straining against it (its other ropes pulling away) tears the tentacle off in the end, sooner the bigger
     ///    it is. The others only draw it (NetHold.Nailed).
+    ///  - Nailed to the vehicle, all of that moves with it, and pulls back on it. Yanked along harder than it could pull itself (it's
+    ///    caught on something), the tentacle comes off.
     /// </summary>
     public sealed partial class ClaimantMass
     {
@@ -20,6 +22,7 @@ namespace Hotshot.Claimants
         private const float HaulIn = 6f;             // 1/s: how quickly
         private const float MostHaul = 8f;           // m/s
         private const float KnotReach = 1f;          // m behind the knot: something solid there, and a big one is held to it
+        private const float MostPullBack = 30f;     // m/s²: the most a leash slows down what it's nailed to, by the claimant's mass
         private const float DraggedTears = 1.1f;     // times its length: dragged off by another spear, a nailed tentacle goes
 
         private sealed class TentacleNail : INail
@@ -92,7 +95,7 @@ namespace Hotshot.Claimants
             return _rb;
         }
 
-        public int ServerHeld(bool pinned)
+        public int ServerHeld(bool pinned, Rigidbody on = null)
         {
             if (!pinned) _draggedUntil = Time.time + DraggedFor;
             return 0;
@@ -106,9 +109,10 @@ namespace Hotshot.Claimants
             return _nails[i] == null && JobOf(i) != JobKind.Severed && Vector3.Distance(_rb.position, to) <= _tentacles[i].Length * NailStretch;
         }
 
-        public INail ServerNail(Collider hit, Vector3 from, Vector3 to, Vector3 normal, float strength)
+        public INail ServerNail(Collider hit, Vector3 from, in RaycastHit wall, float strength)
         {
-            if (!RequireServer() || !CanNail(hit, from, to)) return null;
+            if (!RequireServer() || !CanNail(hit, from, wall.point)) return null;
+            Rigidbody on = wall.rigidbody;   // null: the ground
             INail nail;
             if (TryFindTentacle(hit, out int i))
             {
@@ -116,18 +120,22 @@ namespace Hotshot.Claimants
                 nail = _nails[i] = new TentacleNail { On = this, Tentacle = i };
                 _motor.ServerSetJob(i, TentacleJob.Hold);   // drawn holding on, whatever it was doing
                 tentacle.Nailed = true;
-                tentacle.World = true;
-                tentacle.Collider = null;
-                tentacle.Local = to;
-                tentacle.LocalNormal = normal;
+                tentacle.World = on == null;
+                tentacle.Collider = on == null ? null : wall.collider;
+                tentacle.Local = on == null ? wall.point : wall.collider.transform.InverseTransformPoint(wall.point);
+                tentacle.LocalNormal = on == null ? wall.normal : wall.collider.transform.InverseTransformDirection(wall.normal);
                 tentacle.Now = ClaimantTentacle.State.Holding;
             }
             else
             {
-                var joint = _rb.gameObject.AddComponent<ConfigurableJoint>();   // to the world, where it is
+                var joint = _rb.gameObject.AddComponent<ConfigurableJoint>();   // where it is
+                joint.autoConfigureConnectedAnchor = false;
+                joint.anchor = Vector3.zero;
+                joint.connectedBody = on;
+                joint.connectedAnchor = on == null ? _rb.position : Quaternion.Inverse(on.rotation) * (_rb.position - on.position);
                 joint.xMotion = joint.yMotion = joint.zMotion = ConfigurableJointMotion.Locked;
                 joint.breakForce = strength * Mass / _motor.Profile.clinging.heaviestCarried;   // for its size: its own ropes don't tear it out
-                _rb.linearVelocity = Vector3.zero;   // stopped by the spear, not by the joint: that would break it
+                _rb.linearVelocity = on == null ? Vector3.zero : on.GetPointVelocity(_rb.position);   // stopped by the spear, not by the joint: that would break it
                 nail = new KnotNail { Joint = joint };
             }
             Speared?.Invoke();
@@ -149,22 +157,30 @@ namespace Hotshot.Claimants
             {
                 TentacleNail nail = _nails[i];
                 if (nail == null) continue;
-                if (JobOf(i) == JobKind.Severed)   // shot off
+                ClaimantTentacle tentacle = _tentacles[i];
+                if (JobOf(i) == JobKind.Severed || !tentacle.HoldIsThere)   // shot off, or what it's nailed to is gone
                 {
                     Unnail(i);
                     continue;
                 }
-                ClaimantTentacle tentacle = _tentacles[i];
                 Vector3 away = _rb.position - tentacle.Hold;
                 float distance = away.magnitude, over = distance - tentacle.Length;
                 if (over <= 0f) continue;
                 away /= distance;
 
                 float most = -Mathf.Min(over * HaulIn, MostHaul);   // how fast it may go away from it: not at all, and back in
-                float going = Vector3.Dot(_rb.linearVelocity + (_effort + Physics.gravity) * dt, away);
-                if (going > most) _rb.AddForce(away * (most - going), ForceMode.VelocityChange);
+                float going = Vector3.Dot(_rb.linearVelocity - tentacle.HoldVelocity + (_effort + Physics.gravity) * dt, away);
+                float yank = Mathf.Max(0f, going - most);   // m/s, this step
+                if (yank > 0f) _rb.AddForce(away * -yank, ForceMode.VelocityChange);
 
-                float straining = Mathf.Clamp01(Vector3.Dot(_effort, away) / Mathf.Max(0.1f, mostPull * -Physics.gravity.y));
+                float strongest = Mathf.Max(0.1f, mostPull * -Physics.gravity.y);
+                float straining = Mathf.Clamp01(Vector3.Dot(_effort, away) / strongest);
+                Rigidbody held = tentacle.HoldBody;
+                if (held != null && !held.isKinematic)
+                {
+                    held.AddForceAtPosition(away * (Mathf.Min(yank, MostPullBack * dt) * _rb.mass), tentacle.Hold, ForceMode.Impulse);
+                    straining += Mathf.Max(0f, yank / dt / strongest - 1f);
+                }
                 nail.Strain += straining * Scale * dt / _motor.Profile.clinging.nailedTearTime;
                 if (nail.Strain < 1f && !(IsDragged && distance > tentacle.Length * DraggedTears)) continue;
                 Unnail(i);

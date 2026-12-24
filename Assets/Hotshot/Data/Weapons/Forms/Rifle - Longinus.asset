@@ -111,7 +111,7 @@ MonoBehaviour:
         onImpact:
         - rid: 8922445043874660503
         speed: 140
-        gravityScale: 0.3
+        gravityScale: 1
         radius: 0.06
         lifetime: 2
         visual: {fileID: 2544404788209264626, guid: 383a4e3277fc7b540a53274c69eaf4fb, type: 3}

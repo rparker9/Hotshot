@@ -25,6 +25,7 @@ namespace Hotshot.Combat
             if (!_spear.IsServer) return;
             sheet.Row("Holds", $"{_spear.Holding}");
             if (!_spear.IsCarrying) sheet.Row("Left", $"{_spear.Left:0.0}s");
+            if (_spear.Shake > 0f) sheet.Row("Shake", $"{_spear.Shake:0.0} m/s²");
         }
 
         public void DebugLines(DebugLines lines) { }

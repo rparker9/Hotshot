@@ -230,6 +230,8 @@ namespace Hotshot.Vehicles
         }
 
         public bool TooBigToThrow => true;
+        /// <summary>What a spear carries into it is pinned to it, and rides along.</summary>
+        public Rigidbody PinsTo => _rb;
         /// <summary>VehicleDamage does (Impacted).</summary>
         public bool HurtsItselfCrashing => true;
 

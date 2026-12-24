@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
 using Hotshot.Core;
+using Hotshot.World;
 
 namespace Hotshot.Characters
 {
@@ -28,7 +29,8 @@ namespace Hotshot.Characters
         {
             public double Time;          // the server's clock when taken
             public ushort Knockdowns;    // which knockdown it belongs to (older ones are ignored)
-            public Vector3 PelvisPos;    // world
+            public Ride Ride;            // what the pelvis is measured from: the world, or what it's pinned to
+            public Vector3 PelvisPos;
             public uint PelvisRot;       // packed
             public uint[] Bones;         // packed local rotations, bone order (index 0, the pelvis, unused)
 
@@ -36,6 +38,7 @@ namespace Hotshot.Characters
             {
                 serializer.SerializeValue(ref Time);
                 serializer.SerializeValue(ref Knockdowns);
+                serializer.SerializeNetworkSerializable(ref Ride);
                 serializer.SerializeValue(ref PelvisPos);
                 serializer.SerializeValue(ref PelvisRot);
                 int count = Bones?.Length ?? 0;
@@ -91,12 +94,16 @@ namespace Hotshot.Characters
         {
             _sendBones ??= new uint[_bones.Length];   // written out as soon as it's sent, so it can be reused
             for (int i = 1; i < _bones.Length; i++) _sendBones[i] = PackedRotation.Pack(_bones[i].localRotation);
+            pelvis.GetPositionAndRotation(out Vector3 at, out Quaternion turn);
+            Ride ride = Ride.On(Time.time < _rideUntil ? _pinnedTo : null);   // CharacterRagdoll.Skewered.cs
+            ride.ToSent(ref at, ref turn);
             return new PoseSnapshot
             {
                 Time = NetworkManager.LocalTime.Time,
                 Knockdowns = _knockdowns,
-                PelvisPos = pelvis.position,
-                PelvisRot = PackedRotation.Pack(pelvis.rotation),
+                Ride = ride,
+                PelvisPos = at,
+                PelvisRot = PackedRotation.Pack(turn),
                 Bones = _sendBones,
             };
         }
@@ -203,8 +210,10 @@ namespace Hotshot.Characters
             for (int i = 1; i < _bones.Length; i++)   // 0 is the pelvis, placed below
                 _bones[i].localRotation = Quaternion.Slerp(PackedRotation.Unpack(from.Bones[i]), PackedRotation.Unpack(to.Bones[i]), t);
             // Set in the world every frame: the root (and so the bone's parent) moves under it with the network.
-            pelvis.SetPositionAndRotation(Vector3.Lerp(from.PelvisPos, to.PelvisPos, t),
-                                          Quaternion.Slerp(PackedRotation.Unpack(from.PelvisRot), PackedRotation.Unpack(to.PelvisRot), t));
+            Vector3 a = from.PelvisPos, b = to.PelvisPos;
+            Quaternion turnA = PackedRotation.Unpack(from.PelvisRot), turnB = PackedRotation.Unpack(to.PelvisRot);
+            if (!from.Ride.ToWorld(ref a, ref turnA) || !to.Ride.ToWorld(ref b, ref turnB)) return;   // what it's pinned to isn't here
+            pelvis.SetPositionAndRotation(Vector3.Lerp(a, b, t), Quaternion.Slerp(turnA, turnB, t));
         }
 
         /// <summary>For the readout: snapshots waiting, and how far behind the newest we're showing (s).</summary>

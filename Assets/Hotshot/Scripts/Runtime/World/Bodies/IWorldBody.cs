@@ -61,8 +61,12 @@ namespace Hotshot.World
         /// SERVER, every physics step a spear holds it: it can't get up, and what it's slammed into doesn't hurt it.
         /// </summary>
         /// <param name="pinned">Stuck to something, not still being dragged along: the living struggle.</param>
+        /// <param name="on">What it's pinned to, if that moves (a vehicle): it's shown riding on that.</param>
         /// <returns>How many times its player has tried to break free since the last step.</returns>
-        int ServerHeld(bool pinned) => 0;
+        int ServerHeld(bool pinned, Rigidbody on = null) => 0;
+
+        /// <summary>SERVER: others can be pinned to it, by this Rigidbody (a vehicle). Null: a spear doesn't pin anything to it.</summary>
+        Rigidbody PinsTo => null;
 
         /// <summary>SERVER: ServerNail would take: this part can be nailed there.</summary>
         /// <param name="from">Where the spear went in.</param>
@@ -73,8 +77,9 @@ namespace Hotshot.World
         /// SERVER: it isn't carried off, but the part that was hit is nailed to what's right behind it (a claimant's tentacle, or
         /// one too heavy to carry). Null: that can't be nailed.
         /// </summary>
+        /// <param name="wall">What's behind it: solid ground, or something with PinsTo, which it then rides on.</param>
         /// <param name="strength">N: a harder pull tears it out. A claimant's body scales it by its size; its tentacles tear off instead.</param>
-        INail ServerNail(Collider hit, Vector3 from, Vector3 to, Vector3 normal, float strength) => null;
+        INail ServerNail(Collider hit, Vector3 from, in RaycastHit wall, float strength) => null;
 
         /// <summary>
         /// SERVER: it's full of superheat (Elements.Critical.cs). True = it uses the heat itself (a vehicle: a burst of boost)

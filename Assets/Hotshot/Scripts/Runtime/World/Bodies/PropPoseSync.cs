@@ -27,14 +27,17 @@ namespace Hotshot.World
         private struct Pose : INetworkSerializable
         {
             public int Sequence;
-            public Vector3 Position;   // the first body's, world
-            public uint Rotation;      // the first body's, world, packed
+            public Ride Ride;          // what the next two are measured from
+            public Vector3 Position;   // the first body's
+            public uint Rotation;      // the first body's, packed
             public uint[] Limbs;       // the others' local rotations, packed, in hierarchy order
 
             public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
             {
                 serializer.SerializeValue(ref Sequence);
-                NetPosition.Serialize(serializer, ref Position);
+                serializer.SerializeNetworkSerializable(ref Ride);
+                if (Ride.OnBody) serializer.SerializeValue(ref Position);
+                else NetPosition.Serialize(serializer, ref Position);
                 serializer.SerializeValue(ref Rotation);
                 int count = Limbs?.Length ?? 0;
                 serializer.SerializeValue(ref count);
@@ -49,6 +52,8 @@ namespace Hotshot.World
         // Server
         private int _sequence, _lastTick = -1;
         private bool _restSent;
+        private Rigidbody _on;       // pinned to this
+        private float _onUntil;
 
         // The others
         private Pose _pose;
@@ -95,6 +100,13 @@ namespace Hotshot.World
         // SERVER
         // ============================================================
 
+        /// <summary>SERVER, every physics step it's held by a spear: what it's pinned to, if that moves.</summary>
+        public void ServerRide(Rigidbody on)
+        {
+            _on = on;
+            _onUntil = Time.time + 0.25f;
+        }
+
         private void ServerSend()
         {
             int tick = NetworkManager.LocalTime.Tick;
@@ -125,10 +137,10 @@ namespace Hotshot.World
             var limbs = new uint[_bodies.Length - 1];
             for (int i = 0; i < limbs.Length; i++) limbs[i] = PackedRotation.Pack(_bodies[i + 1].transform.localRotation);
             Transform first = _bodies[0].transform;
-            return new Pose
-            {
-                Sequence = ++_sequence, Position = first.position, Rotation = PackedRotation.Pack(first.rotation), Limbs = limbs,
-            };
+            first.GetPositionAndRotation(out Vector3 at, out Quaternion turn);
+            Ride ride = Ride.On(Time.time < _onUntil ? _on : null);
+            ride.ToSent(ref at, ref turn);
+            return new Pose { Sequence = ++_sequence, Ride = ride, Position = at, Rotation = PackedRotation.Pack(turn), Limbs = limbs };
         }
 
         [Rpc(SendTo.Server)]
@@ -167,12 +179,15 @@ namespace Hotshot.World
         {
             if (!_hasPose) return;
             Transform first = _bodies[0].transform;
-            bool snap = !_placed || Vector3.Distance(first.position, _pose.Position) > SnapDistance;
+            Vector3 at = _pose.Position;
+            Quaternion turn = PackedRotation.Unpack(_pose.Rotation);
+            if (!_pose.Ride.ToWorld(ref at, ref turn)) return;
+            bool snap = !_placed || _pose.Ride.OnBody || Vector3.Distance(first.position, at) > SnapDistance;   // riding: easing would trail behind
             float t = snap ? 1f : 1f - Mathf.Exp(-followRate * dt);
             _placed = true;
 
-            first.SetPositionAndRotation(Vector3.Lerp(first.position, _pose.Position, t),
-                                         Quaternion.Slerp(first.rotation, PackedRotation.Unpack(_pose.Rotation), t));
+            first.SetPositionAndRotation(Vector3.Lerp(first.position, at, t),
+                                         Quaternion.Slerp(first.rotation, turn, t));
             for (int i = 0; i < _pose.Limbs.Length; i++)
             {
                 Transform limb = _bodies[i + 1].transform;
