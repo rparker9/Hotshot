@@ -319,20 +319,15 @@ namespace Hotshot.Combat
         }
 
         /// <summary>The next ones it runs through: the weapon's damage, as the first took from the projectile.</summary>
-        private void Hurt(RaycastHit hit)
-        {
-            if (!hit.collider.TryGetComponent(out Hitbox hitbox) || hitbox.Owner == null || !hitbox.Owner.DamagedByPlayers) return;
-            if (hitbox.Owner.IsPlayer && _weapon.shot is ProjectileShot { sparesPlayers: true }) return;
-            hitbox.Owner.ServerApplyDamage(new DamageInfo
+        private void Hurt(RaycastHit hit) =>
+            DirectHit.ServerHurt(hit.collider, new DamageInfo
             {
-                Amount = _weapon.damage.amount * hitbox.Multiplier,
+                Amount = _weapon.damage.amount,
                 Point = hit.point,
                 Direction = _way,
                 AttackerClientId = _attackerId,
-                Hitbox = hitbox,
                 Attacker = _attacker,
-            });
-        }
+            }, _weapon.shot is ProjectileShot { sparesPlayers: true });
 
         // ============================================================
         // HOLDING

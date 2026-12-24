@@ -276,21 +276,16 @@ namespace Hotshot.Combat
         }
 
         /// <summary>SERVER: its damage (the weapon's, or a shard's) to what it hit directly, with its hitbox's multiplier.</summary>
-        private static void ServerHitDamage(Projectile p, RaycastHit hit, bool sparesLimb)
-        {
-            if (!hit.collider.TryGetComponent(out Hitbox hitbox) || hitbox.Owner == null || !hitbox.Owner.DamagedByPlayers) return;
-            if (p.Shot.sparesPlayers && hitbox.Owner.IsPlayer) return;
-            hitbox.Owner.ServerApplyDamage(new DamageInfo
+        private static void ServerHitDamage(Projectile p, RaycastHit hit, bool sparesLimb) =>
+            DirectHit.ServerHurt(hit.collider, new DamageInfo
             {
-                Amount = p.Damage * hitbox.Multiplier,
+                Amount = p.Damage,
                 Point = hit.point,
                 Direction = p.Velocity.normalized,
                 AttackerClientId = p.AttackerClientId,
-                Hitbox = hitbox,
                 Attacker = p.IgnoreShooter,
                 SparesLimb = sparesLimb,
-            });
-        }
+            }, p.Shot.sparesPlayers);
 
         private void UpdateVisual(Projectile p)
         {
