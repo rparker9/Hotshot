@@ -196,20 +196,22 @@ namespace Hotshot.Combat
         // SERVER: EXPLODING
         // ============================================================
 
+        /// <summary>Every machine: this one's explosion goes into that one: on the same body, or close by.</summary>
+        private bool Feeds(StickyCharge other)
+        {
+            Stuck mine = _stuck.Value, its = other._stuck.Value;
+            return (mine.OnBody && its.OnBody && its.Body.Equals(mine.Body)) ||
+                   Vector3.Distance(other.transform.position, transform.position) <= feedRange;
+        }
+
         private void ServerExplode()
         {
             Live.Remove(this);
             float size = Pressure, thrown = 1f + (size - 1f) * LaunchShare;
             Vector3 middle = transform.position + transform.forward * Heart;
 
-            Stuck stuck = _stuck.Value;
             foreach (StickyCharge other in Live)
-            {
-                Stuck its = other._stuck.Value;
-                bool together = stuck.OnBody && its.OnBody && its.Body.Equals(stuck.Body);
-                if ((together || Vector3.Distance(other.transform.position, transform.position) <= feedRange) && other._fed.Value < byte.MaxValue)
-                    other._fed.Value++;
-            }
+                if (Feeds(other) && other._fed.Value < byte.MaxValue) other._fed.Value++;
 
             Blast.radius = blast.radius * size;
             Blast.launchSpeed = blast.launchSpeed * thrown;
@@ -221,6 +223,10 @@ namespace Hotshot.Combat
 
         // With domain reload off, statics survive between plays.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() => Live.Clear();
+        private static void ResetStatics()
+        {
+            Live.Clear();
+            Shown.Clear();
+        }
     }
 }

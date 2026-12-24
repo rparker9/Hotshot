@@ -88,9 +88,9 @@ MonoBehaviour:
     tremble: 0
   fx:
     tracer: {fileID: 0}
-    muzzleFlash: {fileID: 242597591335515278, guid: b59c629250245cf4b8bb55b9cab7356d, type: 3}
+    muzzleFlash: {fileID: 8663127508408982946, guid: 3f3ee9536e674054cb3b55d4ac7afc90, type: 3}
     charge: {fileID: 0}
-    impact: {fileID: 8423550820012653042, guid: 0125c74c786d1e0409c7f568af30502d, type: 3}
+    impact: {fileID: 2052866692493122719, guid: 51fc817543b14c84a8dcd731bfa2bd0d, type: 3}
     impactOnBodies: 0
   sound:
     fire: {fileID: 11400000, guid: ca446fb77b6e88041b04576f7099be1a, type: 2}
