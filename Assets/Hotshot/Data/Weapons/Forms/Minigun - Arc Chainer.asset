@@ -16,11 +16,15 @@ MonoBehaviour:
   firing:
     automatic: 1
     interval: 0.12
+    rounds: 1
     burstCount: 1
     burstInterval: 0.07
     spinUp: 2.5
     windDown: 1.5
     startRate: 0.35
+    chargeTime: 0
+    chargeRounds: 1
+    overload: 0
   handling:
     drawTime: 0.1
     adsTime: 0.18
@@ -85,6 +89,7 @@ MonoBehaviour:
   fx:
     tracer: {fileID: 0}
     muzzleFlash: {fileID: 0}
+    charge: {fileID: 0}
     impact: {fileID: 1321323254386610740, guid: 10233df87f0817d46a350b3214e96501, type: 3}
     impactOnBodies: 0
   sound:
@@ -108,7 +113,7 @@ MonoBehaviour:
         width: 0.1
         startLook: 0.35
         writhe: 0.06
-        follow: 9
+        follow: 6
         forks: 18
         crackle: 5
         light: 4.5
