@@ -1,4 +1,3 @@
-// Scripts/Editor/Level/LevelPreviewWindow.Roads.cs
 using UnityEditor;
 using UnityEngine;
 using Hotshot.Level;

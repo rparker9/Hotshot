@@ -1,6 +1,6 @@
 # World bodies: pushing things
 
-One way to push anything: a crate, the vehicle, a claimant, a character. The mod gun's forms build on it (`mod-gun.md`). Code: `Assets/Hotshot/Scripts/Runtime/World/Bodies` (assembly `Hotshot.World`).
+One way to push anything: a crate, the vehicle, a claimant, a character. The mod gun's forms build on it (`mod-gun.md`). Code: `Assets/Hotshot/Scripts/Runtime/Environment/World/Bodies` (assembly `Hotshot.World`).
 
 ## The contract
 
@@ -98,7 +98,7 @@ Still to do: sound; other things lighting fires (boost exhaust, explosions, lase
 
 ## The zero-g orb
 
-`World/Fields/ZeroGOrb.cs`, fired by the Zero-G form (`ZeroGShot`). A bubble of `Radius` (3 m) that drifts along the aim at `Drift Speed` (4 m/s) for `Duration` (6 s) and carries off what it touches.
+`World/Fields/ZeroG/ZeroGOrb.cs`, fired by the Zero-G form (`ZeroGShot`). A bubble of `Radius` (3 m) that drifts along the aim at `Drift Speed` (4 m/s) for `Duration` (6 s) and carries off what it touches.
 
 - **Moving**: it leaves the gun at `Launch Speed` (12 m/s), slowing as it swells over `Grow Time` (0.7 s). It goes through bodies, and through the world all but its `Heart` (0.7 m): ground turns it along itself, a wall stops it for good, and it hovers there. While it holds something it climbs at `Climb Speed` (1 m/s), up to a ceiling. The server moves it; no Rigidbody or collider, so shots go through.
 - **Carrying**: any body that touches it and is in sight of its middle, whatever it weighs, the truck included. Stunned, gravity cancelled, it's eased (`Catch Rate`) to the orb's motion and drawn (`Gather`) to where it was caught, no further out than `Hang` of the radius. People in a seat go with the truck. One field at a time (`FieldClaims`).
@@ -117,7 +117,7 @@ Still to do: sound, landing damage for claimants, and a stress test with many bo
 
 ## The gravity well
 
-`World/Fields/GravityWell.cs`, left behind by the Gravity Well form's shell (a `Spawn Effect` in the shell's On Impact list: the server spawns its `Prefab` where the projectile lands). A sphere of `Radius` (5 m) whose middle is `Lift` (0: on the ground) above where the shell landed: for `Duration` (1 s), every body whose `Center` is inside is pulled to the middle, whatever it weighs. Then it lets go and it all drops.
+`World/Fields/GravityWell/GravityWell.cs`, left behind by the Gravity Well form's shell (a `Spawn Effect` in the shell's On Impact list: the server spawns its `Prefab` where the projectile lands). A sphere of `Radius` (5 m) whose middle is `Lift` (0: on the ground) above where the shell landed: for `Duration` (1 s), every body whose `Center` is inside is pulled to the middle, whatever it weighs. Then it lets go and it all drops.
 
 - **Pulling**: each physics step the server eases its velocity toward the middle at `Catch Rate`, with gravity cancelled. The speed wanted is `Pull Per Metre` × the distance, up to `Max Pull Speed` (15 m/s): a rush from the edge, slow near the middle, so things clump in a tumbling pile instead of flying through.
 - **Stunned** throughout (characters go limp), and for `Stun After` (1 s) once out or when it ends. No damage of its own: a limp body slammed into the pile takes impact damage.
@@ -133,7 +133,7 @@ Still to do: its own sound, and the stress test with many bodies.
 
 ## The havoc core
 
-`World/Fields/HavocCore.cs`: a berserk ball of dark energy that throws things about. It's what makes havoc readable: every throw is a visible crack of lightning from the core (`Elements.ServerLash`). It goes one of two ways, each scaled by the shot's charge.
+`World/Fields/Havoc/HavocCore.cs`: a berserk ball of dark energy that throws things about. It's what makes havoc readable: every throw is a visible crack of lightning from the core (`Elements.ServerLash`). It goes one of two ways, each scaled by the shot's charge.
 
 - **Flying** (`HavocCore.Flight.cs`; Havoc's shot, `HavocShot`): straight ahead at `Fly Speed` (15 m/s), through bodies, up to `Fly Distance` (12 m from a tap, 30 m at full charge) or the first wall. It lashes what's within `Fly Reach` (2.5 / 5 m) and in sight, 2 / 12 things in all, never whoever fired it or anything behind where it was fired.
   - **The wake**: once lashed, a body keeps turning by itself for `Wake` (0.75 / 1.5 s), then drops. Dark lightning crawls over it meanwhile and cracks each time it turns (`Havoc Arc`, `Havoc Crawls` in `Data/World/Elements`).

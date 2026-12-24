@@ -1,4 +1,3 @@
-// Scripts/Editor/UnitDrawer.cs
 using UnityEditor;
 using UnityEngine;
 using Hotshot.Core;

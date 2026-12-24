@@ -38,9 +38,10 @@ Character Controller). Rob is the solo developer. Design discussion happens outs
   - the ragdoll's get-up spot (`CharacterRagdoll.Net.cs`, `GetUpPos`)
   - the claimant's knot when it isn't near the truck (`ClaimantMass.Net.cs`, `NetPose.Position`)
   - the claimant's holds on things that aren't networked (`ClaimantMass.Net.cs`, `NetHold.Point`)
-- Assembly layering, one asmdef per folder in `Assets/Hotshot/Scripts/Runtime`; a folder only uses those to its
-  right: App → UI → Player / Npc → Claimants → Characters → Vehicles → Combat → Interaction / Level → World →
-  Audio → Core. Never add a reference that points left.
+- Assembly layering, one asmdef per folder (grouped under `Game`, `Actors`, `Vehicles`, `Combat`, `Environment` and
+  `Foundation` in `Assets/Hotshot/Scripts/Runtime`: `docs/code-map.md`); a folder only uses those to its right:
+  App → UI → Player / Npc → Claimants → Characters → Vehicles → Combat → Interaction / Level → World → Audio → Core.
+  Never add a reference that points left.
 - Names say who runs them: `ServerX()` (server only, guarded), `OwnerX()`, RPCs `XServerRpc` / `XOwnerRpc`.
 - Big components are split into partials by concern (`Foo.Net.cs`, `Foo.Debug.cs`).
 - Inspector fields get a `[Tooltip]` (what raising or lowering it does) and `[Unit("m/s")]` where they have units.
@@ -51,6 +52,7 @@ Character Controller). Rob is the solo developer. Design discussion happens outs
 Read the matching doc in `docs/` before changing a system, and update it in the same change. If a doc and the code
 disagree, the code is right; fix the doc and say so.
 
+- `docs/code-map.md`: where everything is, and which file to open first
 - `docs/character-system.md`: characters, NPCs, input maps, weapons
 - `docs/ragdoll-system.md`: knockdowns, the ragdoll, its networking
 - `docs/claimant-guide.md`: claimant code, how to add urges, senses, food

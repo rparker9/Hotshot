@@ -1,4 +1,3 @@
-// Scripts/Editor/Level/LevelPreviewWindow.Places.cs
 using UnityEditor;
 using UnityEngine;
 using Hotshot.Level;

@@ -1,6 +1,6 @@
 # Ragdoll system
 
-How the character ragdoll works, for players and NPCs alike: knocked down by vehicles, crashes and falls; networked; ready for an active (euphoria-style) ragdoll later. Code: `Assets/Hotshot/Scripts/Runtime/Characters/Body/CharacterRagdoll*.cs` (assembly `Hotshot.Characters`; one component, split into partial files by concern). NPCs use it unchanged.
+How the character ragdoll works, for players and NPCs alike: knocked down by vehicles, crashes and falls; networked; ready for an active (euphoria-style) ragdoll later. Code: `Assets/Hotshot/Scripts/Runtime/Actors/Characters/Ragdoll/CharacterRagdoll*.cs` (assembly `Hotshot.Characters`; one component, split into partial files by concern). NPCs use it unchanged.
 
 ## In one paragraph
 
@@ -22,8 +22,8 @@ The **server** (the host) decides when a character goes down and **simulates** e
 | `CharacterRagdoll.Pose.cs` | The pose stream: packing, the server sending once per tick, buffering and playback on clients |
 | `CharacterRagdoll.Body.cs` | Being pushed by shots, blasts and fields (`IWorldBody`, see `world-bodies.md`) |
 | `CharacterRagdoll.Debug.cs` | What the F3 overlay shows (`DebugPhase`, `DebugRows`), each machine's role, and `ServerDebugKnockDown` (the console's `knockdown`, the overlay's button) |
-| `CharacterLife.cs` | Going down, dying, revives and respawning (see `character-system.md`); drives `ServerKeepDown`, `ServerRevive`, `ServerDie`, `ServerRespawn` |
-| `CharacterFood.cs` | Makes a character edible (NPC_Dummy): connects claimants' eating to the ragdoll (see below) |
+| `Characters/Life/CharacterLife.cs` | Going down, dying, revives and respawning (see `character-system.md`); drives `ServerKeepDown`, `ServerRevive`, `ServerDie`, `ServerRespawn` |
+| `Characters/Life/CharacterFood.cs` | Makes a character edible (NPC_Dummy): connects claimants' eating to the ragdoll (see below) |
 | `Characters/Debug/CharacterDebugSubject.cs` | The character's F3 sheet and console target |
 
 ## Phases

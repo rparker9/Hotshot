@@ -1,6 +1,6 @@
 # Claimants: how the code works
 
-A guide for someone opening the claimant code for the first time. What the pieces are, how they fit together, what runs where, and how to add to it. Code: `Assets/Hotshot/Scripts/Runtime/Claimants` (assembly `Hotshot.Claimants`), plus food in `World/Food` and navigation in `World/Navigation`. Design (appetite, groups, the director) is in the claude.ai project, not here; pathfinding is in `claimant-pathfinding.md`.
+A guide for someone opening the claimant code for the first time. What the pieces are, how they fit together, what runs where, and how to add to it. Code: `Assets/Hotshot/Scripts/Runtime/Actors/Claimants` (assembly `Hotshot.Claimants`): `Mind/` decides, `Urges/` are what it can want, `Body/` moves and is drawn, and `ClaimantMotor` (the front door between them) and `ClaimantProfile` (the tuning) are on top, plus food in `World/Food` and navigation in `World/Navigation`. Design (appetite, groups, the director) is in the claude.ai project, not here; pathfinding is in `claimant-pathfinding.md`.
 
 ## The idea in one paragraph
 

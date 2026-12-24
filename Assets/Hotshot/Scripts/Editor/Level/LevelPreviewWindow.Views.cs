@@ -1,4 +1,3 @@
-// Scripts/Editor/Level/LevelPreviewWindow.Views.cs
 using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
