@@ -1,4 +1,3 @@
-// Scripts/Editor/Level/LevelAssets.cs
 using UnityEditor;
 using UnityEngine;
 
@@ -20,7 +19,7 @@ namespace Hotshot.EditorTools
             return asset;
         }
 
-        /// <summary>Makes the folder and any missing parents, e.g. "Assets/Hotshot/Data/LevelGen/Regions".</summary>
+        /// <summary>Makes the folder and any missing parents, e.g. "Assets/Hotshot/Data/Level/Regions".</summary>
         public static void EnsureFolder(string folder)
         {
             if (AssetDatabase.IsValidFolder(folder))

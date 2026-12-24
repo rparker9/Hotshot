@@ -1,4 +1,3 @@
-// Scripts/Editor/Level/LevelBuilderEditor.cs
 using UnityEditor;
 using UnityEngine;
 using Hotshot.Level;
@@ -12,7 +11,7 @@ namespace Hotshot.EditorTools
     [CustomEditor(typeof(LevelBuilder))]
     public sealed class LevelBuilderEditor : Editor
     {
-        const string DefaultBuildSettingsPath = "Assets/Hotshot/Data/LevelGen/BuildSettings.asset";
+        const string DefaultBuildSettingsPath = "Assets/Hotshot/Data/Level/BuildSettings.asset";
 
         public override void OnInspectorGUI()
         {

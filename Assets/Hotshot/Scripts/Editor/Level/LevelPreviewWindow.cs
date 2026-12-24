@@ -1,4 +1,3 @@
-// Scripts/Editor/Level/LevelPreviewWindow.cs
 using System.Diagnostics;
 using UnityEditor;
 using UnityEngine;
@@ -14,8 +13,8 @@ namespace Hotshot.EditorTools
     public sealed partial class LevelPreviewWindow : EditorWindow
     {
         const float PanelWidth = 320f;
-        const string DefaultSettingsPath = "Assets/Hotshot/Data/LevelGen/PlanSettings.asset";
-        const string DefaultRegionPath = "Assets/Hotshot/Data/LevelGen/Regions/Region.asset";
+        const string DefaultSettingsPath = "Assets/Hotshot/Data/Level/PlanSettings.asset";
+        const string DefaultRegionPath = "Assets/Hotshot/Data/Level/Regions/Region.asset";
 
         [SerializeField] PlanSettings settings;
         [SerializeField] RegionProfile region;
