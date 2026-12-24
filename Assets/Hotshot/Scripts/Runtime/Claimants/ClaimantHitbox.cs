@@ -23,7 +23,8 @@ namespace Hotshot.Claimants
         /// <summary>The Hitbox a hit reports, to tell which part was hit.</summary>
         public Hitbox Hitbox { get; }
 
-        public ClaimantHitbox(Transform parent, string name, float radius)
+        /// <param name="part">The knot (Body) or a tentacle.</param>
+        public ClaimantHitbox(Transform parent, string name, float radius, Hitbox.BodyPart bodyPart = Hitbox.BodyPart.Body)
         {
             var part = new GameObject(name);
             part.transform.SetParent(parent, false);
@@ -38,7 +39,7 @@ namespace Hotshot.Claimants
             _capsule.direction = 2;   // along its z
             _capsule.radius = radius;
             Hitbox = part.AddComponent<Hitbox>();
-            Hitbox.ExtraTolerance = ServerTolerance;
+            Hitbox.Configure(bodyPart, 1f, ServerTolerance);
         }
 
         /// <summary>How thick it is (m). Grows with the claimant.</summary>

@@ -14,6 +14,9 @@ namespace Hotshot.Combat
         private const float SlowTo = 3f;        // m/s: ...to this, and lets go
         private const float Lingers = 0.75f;    // s it stays once it holds nobody
         private const float DeepestBody = 4f;   // m
+        private const float NailReach = 3f;     // m behind what it hit: something solid there, and it can be nailed to it
+        private const float Buried = 0.3f;      // m of the tip in what it's nailed to
+        private const float Tip = 1f;           // m from what it holds to its tip, as the mesh is made
 
         [Header("Carrying")]
         [Tooltip("How fast it drags off what it hits. Higher = more violent, but limbs can slip through thin walls.")]
@@ -40,10 +43,12 @@ namespace Hotshot.Combat
             public IWorldBody Body;
             public Rigidbody Part;
             public ConfigurableJoint Joint;
+            public INail Nail;   // instead of a part and a joint: it's nailed where it was, not carried
             public float Left;   // s
         }
 
         private static RaycastHit[] _ahead = new RaycastHit[32];
+        private static readonly HashSet<IWorldBody> Itself = new();
 
         private readonly List<Caught> _caught = new();
         private readonly HashSet<IWorldBody> _met = new();   // caught, or gone past: not looked at again
@@ -79,7 +84,34 @@ namespace Hotshot.Combat
             // Worked out first: caught, a body's pose is the physics' from here on.
             StuckTo place = StuckTo.To(impact.Collider, _at, _way);
             bool carries = Catch(impact.Collider, impact.Point, 0f);
+            if (!carries && Nail(impact.Collider, impact.Point)) place = StuckTo.InWorld(_at, _way);
             _now = new Shown { Carrying = carries, Way = _way, Place = place };
+        }
+
+        /// <summary>SERVER: what was hit here could be nailed to something solid right behind it.</summary>
+        public static bool FindNail(Collider hit, Vector3 point, Vector3 way, int mask, Transform attacker, out RaycastHit wall)
+        {
+            wall = default;
+            IWorldBody body = WorldBodies.Of(hit);
+            if (body == null) return false;
+            Itself.Clear();
+            Itself.Add(body);
+            return Ahead(point, way, NailReach, mask, attacker, Itself, out wall, out IWorldBody between) && between == null &&
+                   body.CanNail(hit, point, wall.point);
+        }
+
+        /// <summary>It can't be carried: nailed to what's behind it, if it can be. The spear goes on into that.</summary>
+        private bool Nail(Collider hit, Vector3 point)
+        {
+            if (!FindNail(hit, point, _way, _mask, _attacker, out RaycastHit wall)) return false;
+            IWorldBody body = WorldBodies.Of(hit);
+            INail nail = body.ServerNail(hit, point, wall.point, wall.normal, snapForce);
+            if (nail == null) return false;
+            _caught.Add(new Caught { Body = body, Nail = nail, Left = holdTime });
+            _at = wall.point - _way * (Tip - Buried);
+            transform.position = _at;
+            _rb.position = _at;
+            return true;
         }
 
         private void FixedUpdate()
@@ -113,7 +145,7 @@ namespace Hotshot.Combat
             float speed = Mathf.Lerp(SlowTo, carrySpeed, left / SlowOver);
             float move = speed * dt;
 
-            while (Ahead(_at + _way * _reach, _depth + Lead + move, out RaycastHit hit, out IWorldBody body))
+            while (Ahead(_at + _way * _reach, _way, _depth + Lead + move, _mask, _attacker, _met, out RaycastHit hit, out IWorldBody body))
             {
                 if (body == null)   // a wall: on until the last one's back is against it
                 {
@@ -129,6 +161,8 @@ namespace Hotshot.Combat
                 }
                 Hurt(hit);
                 if (Catch(hit.collider, hit.point, _reach + hit.distance)) continue;
+                if (hit.collider.TryGetComponent(out Hitbox limb) && limb.Part == Hitbox.BodyPart.Tentacle)
+                    continue;   // a tentacle: cut through, and on past it
 
                 // Too big, or can't be held: it ends up in that, without them.
                 ReleaseAll();
@@ -150,21 +184,22 @@ namespace Hotshot.Combat
             _shown.Value = _now;
         }
 
-        /// <summary>The nearest thing in its way that it hasn't met: a body, or (null) something solid.</summary>
-        private bool Ahead(Vector3 from, float distance, out RaycastHit hit, out IWorldBody body)
+        /// <summary>The nearest thing in the way, past the bodies it has met: another body, or (null) something solid.</summary>
+        private static bool Ahead(Vector3 from, Vector3 way, float distance, int mask, Transform attacker, HashSet<IWorldBody> met,
+                                  out RaycastHit hit, out IWorldBody body)
         {
             hit = default;
             body = null;
             int count;
-            while ((count = Physics.RaycastNonAlloc(from, _way, _ahead, distance, _mask, QueryTriggerInteraction.Ignore)) == _ahead.Length)
+            while ((count = Physics.RaycastNonAlloc(from, way, _ahead, distance, mask, QueryTriggerInteraction.Ignore)) == _ahead.Length)
                 _ahead = new RaycastHit[_ahead.Length * 2];   // full: there may be more
             bool found = false;
             for (int i = 0; i < count; i++)
             {
                 if (found && _ahead[i].distance >= hit.distance) continue;
-                if (_attacker != null && _ahead[i].collider.transform.IsChildOf(_attacker)) continue;
+                if (attacker != null && _ahead[i].collider.transform.IsChildOf(attacker)) continue;
                 IWorldBody thing = WorldBodies.Of(_ahead[i].collider);
-                if (thing != null && _met.Contains(thing)) continue;
+                if (thing != null && met.Contains(thing)) continue;
                 hit = _ahead[i];
                 body = thing;
                 found = true;
@@ -234,7 +269,8 @@ namespace Hotshot.Combat
             if (!_snaps && _stuckFor >= Settle)
             {
                 _snaps = true;
-                foreach (Caught one in _caught) one.Joint.breakForce = snapForce;
+                foreach (Caught one in _caught)
+                    if (one.Joint != null) one.Joint.breakForce = snapForce;
             }
             for (int i = _caught.Count - 1; i >= 0; i--)
             {
@@ -256,8 +292,10 @@ namespace Hotshot.Combat
             for (int i = _caught.Count - 1; i >= 0; i--)
             {
                 Caught one = _caught[i];
-                if (one.Joint != null && one.Part != null && one.Part.gameObject.activeInHierarchy &&
-                    !(one.Part.GetComponentInParent<Elements>() is { IsGone: true })) continue;
+                bool there = one.Nail != null ? one.Nail.Holds
+                    : one.Joint != null && one.Part != null && one.Part.gameObject.activeInHierarchy &&
+                      !(one.Part.GetComponentInParent<Elements>() is { IsGone: true });
+                if (there) continue;
                 Release(one);
                 _caught.RemoveAt(i);
                 _left = Lingers;
@@ -272,6 +310,7 @@ namespace Hotshot.Combat
 
         private static void Release(Caught one)
         {
+            one.Nail?.Release();
             if (one.Joint != null) Destroy(one.Joint);
             if (one.Part != null && !one.Part.isKinematic) one.Part.WakeUp();
         }

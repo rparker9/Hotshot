@@ -92,6 +92,7 @@ namespace Hotshot.Claimants
             Wounds.TentacleLost += Growth.Lost;
             Motor.TentacleTorn += Tentacles.Torn;
             Motor.LostHold += OnLostHold;
+            Body.Speared += OnSpeared;
         }
 
         private void OnDisable()
@@ -103,6 +104,7 @@ namespace Hotshot.Claimants
             Wounds.TentacleLost -= Growth.Lost;
             Motor.TentacleTorn -= Tentacles.Torn;
             Motor.LostHold -= OnLostHold;
+            Body.Speared -= OnSpeared;
         }
 
         private void Update()
@@ -191,6 +193,9 @@ namespace Hotshot.Claimants
             feelings.Hurt(damage / Wounds.MaxHealth);
             Temper.Shot(attacker, damage);
         }
+
+        /// <summary>Who did it is blamed for the damage (OnHurt).</summary>
+        private void OnSpeared() => feelings.Frightened(Profile.mood.fearFromSpear);
 
         private void Landed()
         {

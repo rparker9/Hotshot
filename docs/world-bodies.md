@@ -19,7 +19,7 @@ The mode is Unity's `ForceMode`:
 
 Find a body with `WorldBodies.Of(collider)`. The ground and walls give null. Something loose with no body logs an error once, naming the object and the fix.
 
-**Skewered** (the Longinus): `ServerSkewer(hit, velocity)` sends it off at that speed and returns the Rigidbody to hold it by, or null if it can't be carried (claimants, vehicles, someone seated or getting up). `ServerHeld(pinned)`, every physics step while it's held, keeps a character limp and unhurt by what it's slammed into, and returns how often its player tried to break free.
+**Skewered** (the Longinus): `ServerSkewer(hit, velocity)` sends it off at that speed and returns the Rigidbody to hold it by, or null if it can't be carried (vehicles, big claimants, a claimant's tentacle, someone seated or getting up). `ServerHeld(pinned)`, every physics step while it's held, keeps a character limp and unhurt by what it's slammed into, and returns how often its player tried to break free. What can't be carried may be nailed instead: with something solid within 3 m behind the hit (`CanNail`), `ServerNail` fixes that part there and returns an `INail`, which says whether it still holds and lets it go. Only claimants do this. The shot asks before its damage (`ImpactEffect.ServerSparesLimb`), so a tentacle about to be nailed isn't cut off by the same hit (`DamageInfo.SparesLimb`).
 
 ## Who implements it
 

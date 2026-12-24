@@ -12,6 +12,7 @@ namespace Hotshot.Claimants
     ///
     ///   ClaimantMass.Ropes.cs  each holding tentacle is a rope; all it decides is how long each rope is.
     ///   ClaimantMass.Holds.cs  which holds to take and when to let go.
+    ///   ClaimantMass.Speared.cs  dragged off and nailed by a spear (the Longinus).
     ///   ClaimantMass.Looks.cs  the knot's lumps and the tentacles' chains.
     ///
     ///   ClaimantMass.Net.cs    the server simulates it; the others play its body and holds back.
@@ -192,6 +193,7 @@ namespace Hotshot.Claimants
                 _tentacles[i] = new ClaimantTentacle(root, length * Roll(uneven), thickness * Roll(0.2f), _looks, _bodyMaterial);
             }
             _sent = new NetHold[count];
+            _nails = new TentacleNail[count];
             _touching = new bool[count];
             _severed = new bool[count];
 
@@ -226,7 +228,8 @@ namespace Hotshot.Claimants
 
             for (int i = 0; i < count; i++)
                 for (int p = 0; p < PartRadii.Length; p++)
-                    _parts[i, p] = new ClaimantHitbox(transform, $"Tentacle {i + 1} hitbox {p + 1}", PartRadii[p]);
+                    _parts[i, p] = new ClaimantHitbox(transform, $"Tentacle {i + 1} hitbox {p + 1}", PartRadii[p],
+                                                      Hotshot.Combat.Hitbox.BodyPart.Tentacle);
         }
 
         // A tentacle's hitboxes: how big each is (m, a bit kinder than it looks), root to tip, and the chain points
@@ -242,6 +245,7 @@ namespace Hotshot.Claimants
         {
             if (!RequireServer()) return;
             _dead = true;
+            for (int i = 0; i < _nails.Length; i++) Unnail(i);
             foreach (ClaimantTentacle tentacle in _tentacles) tentacle.LetGo(float.MaxValue);
             _ice.Thaw();   // or thawing later would put back the grip it had alive
 
@@ -369,8 +373,10 @@ namespace Hotshot.Claimants
             float dt = Time.fixedDeltaTime;
             FindWay();
             Think(dt);
-            if (!_dead && !IsStunned) 
+            _effort = Vector3.zero;
+            if (!_dead && !IsStunned && !IsDragged) 
                 Pull(dt);
+            Leash(dt);   // ClaimantMass.Speared.cs
             SendHolds();
             if (_netStunned.Value != IsStunned) _netStunned.Value = IsStunned;
         }

@@ -174,6 +174,12 @@ namespace Hotshot.Claimants
             [Tooltip("Pushed this hard (m/s) within about half a second, every hold is torn off. Higher = harder to blow off. " +
                      "Blasts always tear it off.")]
             [Unit("m/s")][Min(0.1f)] public float shakeOffSpeed = 6f;
+            [Tooltip("The heaviest one a Longinus spear drags off, through its body. Heavier ones are only held to what's right behind " +
+                     "them. A normal one is 60 kg, twice as wide is 480.")]
+            [Unit("kg")][Min(1f)] public float heaviestCarried = 150f;
+            [Tooltip("How long a normal-sized one has to strain as hard as it can to tear off a tentacle that's nailed down. Bigger " +
+                     "ones take less. Higher = a better leash.")]
+            [Unit("s")][Min(0.1f)] public float nailedTearTime = 5f;
         }
 
         [Serializable]
@@ -239,6 +245,8 @@ namespace Hotshot.Claimants
             [Min(0f)] public float fearFromDamage = 4f;
             [Tooltip("How fast being on fire frightens it, a second. 1.5 = terrified in under a second.")]
             [Min(0f)] public float fearFromFire = 1.5f;
+            [Tooltip("Fear from being run through or nailed down by a spear, on top of the damage. Higher = it tries to get away instead of fighting on.")]
+            [Min(0f)] public float fearFromSpear = 0.3f;
             [Tooltip("How long a full fright takes to wear off.")]
             [Unit("s")][Min(0.1f)] public float fearFadeTime = 7f;
             [Tooltip("How much hunger a full fright takes away.")]

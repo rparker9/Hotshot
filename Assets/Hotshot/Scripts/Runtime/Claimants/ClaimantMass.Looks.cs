@@ -186,7 +186,8 @@ namespace Hotshot.Claimants
                     continue;
                 }
                 Vector3? tip = null;
-                if (limp) { }   // everything free
+                if (tentacle.Nailed && tentacle.HoldIsThere) tip = tentacle.Hold;   // limp or not
+                else if (limp) { }   // everything free
                 else if (job == JobKind.Hold)
                     tip = tentacle.Now switch
                     {

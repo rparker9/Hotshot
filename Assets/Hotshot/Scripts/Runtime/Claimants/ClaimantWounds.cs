@@ -58,8 +58,17 @@ namespace Hotshot.Claimants
         /// <summary>SERVER: how much health it can have now (it grows and shrinks with its biomass).</summary>
         public void SetMaxHealth(float max) => _health.ServerSetMax(max);
 
-        private void OnEnable() => _health.Damaged += Hurt;
-        private void OnDisable() => _health.Damaged -= Hurt;
+        private void OnEnable()
+        {
+            _health.Damaged += Hurt;
+            _body.Ripped += Rip;
+        }
+
+        private void OnDisable()
+        {
+            _health.Damaged -= Hurt;
+            _body.Ripped -= Rip;
+        }
 
         private void Update() => total = _health.Current;
 
@@ -68,6 +77,7 @@ namespace Hotshot.Claimants
             HurtBy?.Invoke(damage.Attacker, damage.Amount);
 
             if (!_body.TryFindTentacle(damage.Hitbox, out int tentacle) || tentacles[tentacle] <= 0f) return;   // the body, or an tentacle already gone
+            if (damage.SparesLimb) return;   // it's about to be nailed down
             tentacles[tentacle] -= damage.Amount;
             if (tentacles[tentacle] > 0f)
             {
@@ -75,6 +85,19 @@ namespace Hotshot.Claimants
                 return;
             }
 
+            Lose(tentacle, damage);
+        }
+
+        /// <summary>It tore off one that was nailed down.</summary>
+        private void Rip(int tentacle) => Lose(tentacle, new DamageInfo
+        {
+            Point = _body.transform.position,
+            Direction = Vector3.down,
+            AttackerClientId = Hotshot.Vehicles.VehicleDamage.NoAttacker,
+        });
+
+        private void Lose(int tentacle, DamageInfo damage)
+        {
             tentacles[tentacle] = 0f;
             TentacleLost?.Invoke(tentacle);
 

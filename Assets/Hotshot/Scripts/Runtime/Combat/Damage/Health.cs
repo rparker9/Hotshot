@@ -18,6 +18,9 @@ namespace Hotshot.Combat
 
         /// <summary>The root of whoever fired. Null if nobody did.</summary>
         public Transform Attacker;
+
+        /// <summary>It goes through the limb without cutting it off: it's about to be nailed (the Longinus).</summary>
+        public bool SparesLimb;
     }
 
     /// <summary>

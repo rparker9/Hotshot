@@ -40,6 +40,18 @@ namespace Hotshot.Combat
         /// <summary>SERVER: do it, here.</summary>
         public abstract void ServerApply(in Impact impact);
 
+        /// <summary>SERVER, before the shot's damage: it mustn't cut off the limb it hit, which this needs whole.</summary>
+        public virtual bool ServerSparesLimb(in Impact impact) => false;
+
+        /// <summary>SERVER: any effect in the list does.</summary>
+        public static bool ServerSparesLimb(List<ImpactEffect> effects, in Impact impact)
+        {
+            if (effects == null) return false;
+            for (int i = 0; i < effects.Count; i++)
+                if (effects[i] != null && effects[i].ServerSparesLimb(impact)) return true;
+            return false;
+        }
+
         /// <summary>Editor: warn about missing setup (the shot type's Validate calls it).</summary>
         public virtual void Validate(WeaponDefinition def) { }
 

@@ -47,7 +47,7 @@ namespace Hotshot.Claimants
             {
                 _tension[i] = Vector3.zero;
                 ClaimantTentacle tentacle = _tentacles[i];
-                if (tentacle.Now != ClaimantTentacle.State.Holding) continue;
+                if (tentacle.Now != ClaimantTentacle.State.Holding || tentacle.Nailed) continue;
                 Vector3 hold = tentacle.Hold;
                 if (Vector3.Distance(hold, knot) > tentacle.Length * 1.12f)
                 {
@@ -100,6 +100,7 @@ namespace Hotshot.Claimants
             }
             else if (Holding > 0) pull += Settle(velocity - goalVelocity, toGoal / Mathf.Max(goalDistance, 1e-3f), arriving, cap);
             _rb.AddForce(pull, ForceMode.Acceleration);
+            _effort = pull;
         }
 
         /// <summary>

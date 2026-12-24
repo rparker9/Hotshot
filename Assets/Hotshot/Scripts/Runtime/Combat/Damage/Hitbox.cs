@@ -11,7 +11,7 @@ namespace Hotshot.Combat
     public sealed class Hitbox : MonoBehaviour
     {
         /// <summary>Which part of a body it is: damage, and how easily a shot there knocks someone down.</summary>
-        public enum BodyPart : byte { Body, Head, Arm, Hand, Leg, Foot }
+        public enum BodyPart : byte { Body, Head, Arm, Hand, Leg, Foot, Tentacle }
 
         [SerializeField, Min(0f)] private float damageMultiplier = 1f;
         [SerializeField] private BodyPart part = BodyPart.Body;

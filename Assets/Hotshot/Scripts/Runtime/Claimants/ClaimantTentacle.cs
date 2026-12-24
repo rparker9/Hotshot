@@ -33,6 +33,7 @@ namespace Hotshot.Claimants
         public Vector3 From;              // where the tip set off from, relative to the knot
         public float Start, Duration;     // reaching: Time.time it set off, and how long it takes
         public float Cool;                // s before it reaches again
+        public bool Nailed;               // a spear holds its tip there: it can't let go (every machine)
         public float Rope;                // holding: how long its rope is now (m, from the knot)
 
         public ClaimantTentacle(Vector3 root, float length, float width, Transform parent, Material material)
@@ -71,6 +72,7 @@ namespace Hotshot.Claimants
         /// <summary>Grown back: free, and its chain laid out again from the knot.</summary>
         public void Regrow()
         {
+            Nailed = false;
             Now = State.Free;
             Cool = 0f;
             _placed = false;
@@ -78,6 +80,7 @@ namespace Hotshot.Claimants
 
         public void LetGo(float cool)
         {
+            if (Nailed) return;
             Now = State.Free;
             Cool = cool;
         }

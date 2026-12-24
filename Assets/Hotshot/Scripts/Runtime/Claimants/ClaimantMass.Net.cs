@@ -31,12 +31,14 @@ namespace Hotshot.Claimants
             public NetworkObjectReference Object; // else: on this networked object...
             public ushort Collider;               // ...this collider of it (index in GetComponentsInChildren)...
             public Vector3 Point, Normal;         // ...at this point (the collider's space)
+            public bool Nailed;                   // a spear holds it there
             public float Duration;                // reaching: how long the strike takes
 
             public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
             {
                 serializer.SerializeValue(ref State);
                 if (State == (byte)ClaimantTentacle.State.Free) return;
+                serializer.SerializeValue(ref Nailed);
                 serializer.SerializeValue(ref World);
                 if (!World)
                 {
@@ -49,7 +51,7 @@ namespace Hotshot.Claimants
             }
 
             public bool Equals(NetHold o) =>
-                State == o.State && World == o.World && Object.Equals(o.Object) && Collider == o.Collider && Point == o.Point;
+                State == o.State && World == o.World && Object.Equals(o.Object) && Collider == o.Collider && Point == o.Point && Nailed == o.Nailed;
         }
 
         /// <summary>Where the server has the knot.</summary>
@@ -194,6 +196,7 @@ namespace Hotshot.Claimants
             var hold = new NetHold { State = (byte)tentacle.Now };
             if (tentacle.Now == ClaimantTentacle.State.Free || !tentacle.HoldIsThere) return new NetHold();
             hold.Duration = tentacle.Duration;
+            hold.Nailed = tentacle.Nailed;
 
             NetworkObject on = tentacle.World || tentacle.Collider == null ? null : tentacle.Collider.GetComponentInParent<NetworkObject>();
             int index = on != null && on.IsSpawned ? System.Array.IndexOf(CollidersOf(on), tentacle.Collider) : -1;
@@ -218,6 +221,7 @@ namespace Hotshot.Claimants
         private void Apply(ClaimantTentacle tentacle, NetHold hold)
         {
             var state = (ClaimantTentacle.State)hold.State;
+            tentacle.Nailed = state != ClaimantTentacle.State.Free && hold.Nailed;
             if (state == ClaimantTentacle.State.Free)
             {
                 tentacle.LetGo(0f);

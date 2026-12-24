@@ -165,7 +165,7 @@ namespace Hotshot.Claimants
             float bestCost = float.MaxValue;
             for (int i = 0; i < Slots; i++)
             {
-                if (_me.Motor.Jobs[i].Kind != JobKind.Hold || _jobTime[i] < Commitment) continue;
+                if (_me.Motor.Jobs[i].Kind != JobKind.Hold || _jobTime[i] < Commitment || _me.Body.IsNailed(i)) continue;
                 if (!urge.TryFindWork(i, out TentacleJob job, out float cost) || cost >= bestCost) continue;
                 best = i;
                 bestJob = job;
@@ -184,6 +184,7 @@ namespace Hotshot.Claimants
         public void Give(int tentacle, TentacleJob job)
         {
             if (_me.Motor.Jobs[tentacle].Kind == JobKind.Severed) return;   // nothing to give it to
+            if (_me.Body.IsNailed(tentacle)) return;   // a spear holds it down
             _me.Motor.ServerSetJob(tentacle, job);
             _jobTime[tentacle] = 0f;
         }

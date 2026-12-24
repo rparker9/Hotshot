@@ -90,6 +90,9 @@ namespace Hotshot.Claimants
                 sheet.Bar("Health", _health.Current, _health.Max, $"{_health.Current:0} / {_health.Max:0}", DebugStyle.Bad);
             if (_body.TryGetComponent(out Hotshot.World.Elements elements)) elements.DebugRows(sheet);
 
+            int nails = _body.Nails(out float strain);   // host only: the others don't know the strain
+            if (nails > 0) sheet.Bar("Nailed", strain, 1f, $"{nails}, tearing {strain:0.00}", DebugStyle.Warn);
+
             sheet.Section("Mind");
             if (sheet.HostOnly("Mind"))
             {

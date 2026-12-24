@@ -64,6 +64,18 @@ namespace Hotshot.World
         /// <returns>How many times its player has tried to break free since the last step.</returns>
         int ServerHeld(bool pinned) => 0;
 
+        /// <summary>SERVER: ServerNail would take: this part can be nailed there.</summary>
+        /// <param name="from">Where the spear went in.</param>
+        /// <param name="to">The solid thing behind it.</param>
+        bool CanNail(Collider hit, Vector3 from, Vector3 to) => false;
+
+        /// <summary>
+        /// SERVER: it isn't carried off, but the part that was hit is nailed to what's right behind it (a claimant's tentacle, or
+        /// one too heavy to carry). Null: that can't be nailed.
+        /// </summary>
+        /// <param name="strength">N: a harder pull tears it out. A claimant's body scales it by its size; its tentacles tear off instead.</param>
+        INail ServerNail(Collider hit, Vector3 from, Vector3 to, Vector3 normal, float strength) => null;
+
         /// <summary>
         /// SERVER: it's full of superheat (Elements.Critical.cs). True = it uses the heat itself (a vehicle: a burst of boost)
         /// and doesn't explode.

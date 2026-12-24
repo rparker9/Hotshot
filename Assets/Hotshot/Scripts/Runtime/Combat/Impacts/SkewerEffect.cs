@@ -24,6 +24,9 @@ namespace Hotshot.Combat
             thrown.NetworkObject.Spawn(destroyWithScene: true);
         }
 
+        public override bool ServerSparesLimb(in Impact impact) =>
+            LonginusSpear.FindNail(impact.Collider, impact.Point, impact.Direction, impact.Mask, impact.Attacker, out _);
+
         public override void Validate(WeaponDefinition def)
         {
             if (spear == null)

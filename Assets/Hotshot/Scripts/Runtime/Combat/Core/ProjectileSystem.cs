@@ -245,9 +245,7 @@ namespace Hotshot.Combat
         {
             if (p.Authoritative)
             {
-                if (p.Shot.hitDamage) ServerHitDamage(p, hit);
-                if (p.IsShard) return;   // only their damage: no push, no stagger
-                ImpactEffect.ServerApplyAll(p.Shot.onImpact, new Impact
+                var impact = new Impact
                 {
                     Weapon = p.Def,
                     Point = hit.point,
@@ -258,7 +256,9 @@ namespace Hotshot.Combat
                     Mask = p.Mask,
                     AttackerClientId = p.AttackerClientId,
                     Attacker = p.IgnoreShooter,
-                });
+                };
+                if (p.Shot.hitDamage) ServerHitDamage(p, hit, !p.IsShard && ImpactEffect.ServerSparesLimb(p.Shot.onImpact, impact));
+                if (!p.IsShard) ImpactEffect.ServerApplyAll(p.Shot.onImpact, impact);   // shards: only their damage, no push, no stagger
                 return;
             }
 
@@ -276,7 +276,7 @@ namespace Hotshot.Combat
         }
 
         /// <summary>SERVER: its damage (the weapon's, or a shard's) to what it hit directly, with its hitbox's multiplier.</summary>
-        private static void ServerHitDamage(Projectile p, RaycastHit hit)
+        private static void ServerHitDamage(Projectile p, RaycastHit hit, bool sparesLimb)
         {
             if (!hit.collider.TryGetComponent(out Hitbox hitbox) || hitbox.Owner == null || !hitbox.Owner.DamagedByPlayers) return;
             if (p.Shot.sparesPlayers && hitbox.Owner.IsPlayer) return;
@@ -288,6 +288,7 @@ namespace Hotshot.Combat
                 AttackerClientId = p.AttackerClientId,
                 Hitbox = hitbox,
                 Attacker = p.IgnoreShooter,
+                SparesLimb = sparesLimb,
             });
         }
 

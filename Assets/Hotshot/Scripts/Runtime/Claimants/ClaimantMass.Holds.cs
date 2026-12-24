@@ -45,7 +45,7 @@ namespace Hotshot.Claimants
             Arrived = goalDistance <= Arriving;
             Grounded = Physics.Raycast(knot, Vector3.down, Radius + 0.3f, GroundMask, QueryTriggerInteraction.Ignore);
             if (_dead) return;
-            if (IsStunned)
+            if (IsStunned || IsDragged)
             {
                 HangLimp();
                 return;
@@ -56,6 +56,11 @@ namespace Hotshot.Claimants
             for (int i = 0; i < _tentacles.Length; i++)
             {
                 ClaimantTentacle tentacle = _tentacles[i];
+                if (tentacle.Nailed)   // not a hold it chose (ClaimantMass.Speared.cs)
+                {
+                    _touching[i] = false;
+                    continue;
+                }
                 JobKind job = JobOf(i);
                 if (tentacle.Now != ClaimantTentacle.State.Free && (!tentacle.HoldIsThere || job != JobKind.Hold)) tentacle.LetGo(0f);
                 _touching[i] = job == JobKind.Hold ? tentacle.Now == ClaimantTentacle.State.Holding : Reaches(i, knot);
@@ -83,7 +88,7 @@ namespace Hotshot.Claimants
             Reach(knot, velocity, goalWay, goalDistance, now);
         }
 
-        /// <summary>Stunned: nothing holds, reaches or works, and it isn't stuck, it's out.</summary>
+        /// <summary>Stunned, or dragged off by a spear: nothing holds, reaches or works, and it isn't stuck, it's out.</summary>
         private void HangLimp()
         {
             Holding = HoldingVehicle = Moving = 0;
@@ -100,7 +105,7 @@ namespace Hotshot.Claimants
         {
             foreach (ClaimantTentacle tentacle in _tentacles)
             {
-                if (tentacle.Now != ClaimantTentacle.State.Holding) continue;
+                if (tentacle.Now != ClaimantTentacle.State.Holding || tentacle.Nailed) continue;
 
                 // It has what it's after: the road can go.
                 if (HoldingVehicle > 0 && tentacle.HoldBody != _vehicle)
@@ -132,7 +137,7 @@ namespace Hotshot.Claimants
             float furthest = goalDistance;
             foreach (ClaimantTentacle tentacle in _tentacles)
             {
-                if (tentacle.Now != ClaimantTentacle.State.Holding) continue;
+                if (tentacle.Now != ClaimantTentacle.State.Holding || tentacle.Nailed) continue;
                 float d = Vector3.Distance(tentacle.Hold, goal);
                 if (d <= furthest) continue;
                 furthest = d;
@@ -143,7 +148,7 @@ namespace Hotshot.Claimants
                 float least = float.MaxValue;
                 foreach (ClaimantTentacle tentacle in _tentacles)
                 {
-                    if (tentacle.Now != ClaimantTentacle.State.Holding) continue;
+                    if (tentacle.Now != ClaimantTentacle.State.Holding || tentacle.Nailed) continue;
                     float progress = Vector3.Dot(tentacle.Hold - knot, goalWay);
                     if (progress >= least) continue;
                     least = progress;
