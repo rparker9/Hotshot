@@ -22,7 +22,7 @@ namespace Hotshot.Vehicles
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(Rigidbody))]
-    public sealed partial class Vehicle : NetBehaviour, IWorldBody
+    public sealed partial class Vehicle : NetBehaviour, ISpearable
     {
         [Header("Body")]
         [Tooltip("Center of mass relative to the vehicle root in meters. Lower = harder to tip.")]

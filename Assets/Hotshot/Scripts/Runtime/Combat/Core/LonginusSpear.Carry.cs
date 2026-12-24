@@ -47,7 +47,7 @@ namespace Hotshot.Combat
 
         private sealed class Caught
         {
-            public IWorldBody Body;
+            public ISpearable Body;
             public Rigidbody Part;
             public ConfigurableJoint Joint;
             public INail Nail;   // instead of a part and a joint: it's nailed where it was, not carried
@@ -100,7 +100,8 @@ namespace Hotshot.Combat
             // Worked out first: caught, a body's pose is the physics' from here on.
             StuckTo place = StuckTo.To(impact.Collider, _at, _way);
             bool carries = Catch(impact.Collider, impact.Point, 0f);
-            bool hard = WorldBodies.Of(impact.Collider) is not { PinsTo: null };
+            IWorldBody hit = WorldBodies.Of(impact.Collider);
+            bool hard = hit == null || PinsTo(hit) != null;
             float surface = 0f;
             Vector3 normal = impact.Normal;
             if (!carries && Nail(impact.Collider, impact.Point, out RaycastHit wall))
@@ -117,23 +118,25 @@ namespace Hotshot.Combat
         public static bool FindNail(Collider hit, Vector3 point, Vector3 way, int mask, Transform attacker, out RaycastHit wall)
         {
             wall = default;
-            IWorldBody body = WorldBodies.Of(hit);
-            if (body == null) return false;
+            if (WorldBodies.Of(hit) is not ISpearable body) return false;
             Itself.Clear();
             Itself.Add(body);
             return Ahead(point, way, NailReach, mask, attacker, Itself, out wall, out IWorldBody between) &&
-                   (between == null || between.PinsTo != null) &&
+                   (between == null || PinsTo(between) != null) &&
                    body.CanNail(hit, point, wall.point);
         }
+
+        /// <summary>The vehicle's Rigidbody, if this is one: others are pinned to it. Null: another body, or the world (null).</summary>
+        private static Rigidbody PinsTo(IWorldBody body) => (body as ISpearable)?.PinsTo;
 
         /// <summary>It can't be carried: nailed to what's behind it, if it can be. The spear goes on into that.</summary>
         private bool Nail(Collider hit, Vector3 point, out RaycastHit wall)
         {
             if (!FindNail(hit, point, _way, _mask, _attacker, out wall)) return false;
-            IWorldBody body = WorldBodies.Of(hit);
+            var body = (ISpearable)WorldBodies.Of(hit);   // FindNail made sure
             INail nail = body.ServerNail(hit, point, wall, snapForce);
             if (nail == null) return false;
-            RideOn(WorldBodies.Of(wall.collider)?.PinsTo);
+            RideOn(PinsTo(WorldBodies.Of(wall.collider)));
             _caught.Add(new Caught { Body = body, Nail = nail, Left = holdTime });
             _at = wall.point - _way * (Tip - Buried);
             transform.position = _at;
@@ -184,7 +187,7 @@ namespace Hotshot.Combat
                 if (!Ahead(from, move > 0.0001f ? path / move : way, _depth + Lead + move, _mask, _attacker, _met, out RaycastHit hit, out IWorldBody body))
                     break;
 
-                Rigidbody pinsTo = body?.PinsTo;
+                Rigidbody pinsTo = PinsTo(body);
                 if (body == null || pinsTo != null)   // a wall, or the vehicle: on until the last one's back is against it
                 {
                     float room = hit.distance - _depth;
@@ -344,13 +347,14 @@ namespace Hotshot.Combat
             if (hit.GetComponentInParent<Elements>() is { IsGone: true }) return false;   // the hit blew it up
 
             float depth = Thickness(hit, point);
-            Rigidbody part = body.ServerSkewer(hit, _velocity);
+            if (body is not ISpearable skewered) return false;
+            Rigidbody part = skewered.ServerSkewer(hit, _velocity);
             if (part == null) return false;
 
             bool loose = !part.TryGetComponent(out Joint _);   // one solid thing: it doesn't swing on the spear
             ConfigurableJoint joint = Join(part, part.transform.InverseTransformPoint(point), _rb, Vector3.forward * along, stiff: loose);
 
-            _caught.Add(new Caught { Body = body, Part = part, Joint = joint, Along = along, Left = holdTime });
+            _caught.Add(new Caught { Body = skewered, Part = part, Joint = joint, Along = along, Left = holdTime });
             _reach = along;
             _depth = depth;
             _now.Reach = along;

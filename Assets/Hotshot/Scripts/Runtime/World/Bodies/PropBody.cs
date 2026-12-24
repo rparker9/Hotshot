@@ -9,7 +9,7 @@ namespace Hotshot.World
     /// NetworkObject of anything loose, or shots and blasts can't push it.
     /// </summary>
     [DisallowMultipleComponent]
-    public sealed class PropBody : NetBehaviour, IWorldBody
+    public sealed class PropBody : NetBehaviour, ISpearable
     {
         private Rigidbody[] _bodies = new Rigidbody[0];
         private readonly FrozenBodies _ice = new();

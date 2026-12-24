@@ -15,7 +15,7 @@ namespace Hotshot.Claimants
     ///  - Nailed to the vehicle, all of that moves with it, and pulls back on it. Yanked along harder than it could pull itself (it's
     ///    caught on something), the tentacle comes off.
     /// </summary>
-    public sealed partial class ClaimantMass
+    public sealed partial class ClaimantMass : ISpearable
     {
         private const float DraggedFor = 0.06f;      // s: a little longer than between two physics steps
         private const float NailStretch = 1.5f;      // times its length: a tentacle can be nailed this far from the knot; it's hauled in

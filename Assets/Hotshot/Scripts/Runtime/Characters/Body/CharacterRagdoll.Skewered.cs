@@ -1,4 +1,5 @@
 using UnityEngine;
+using Hotshot.World;
 
 namespace Hotshot.Characters
 {
@@ -6,7 +7,7 @@ namespace Hotshot.Characters
     /// SERVER: run through by a spear (LonginusSpear), which holds one of the physics bones. They're limp, take no damage from
     /// what they're slammed into, and don't get up. Pinned, the living kick about.
     /// </summary>
-    public sealed partial class CharacterRagdoll
+    public sealed partial class CharacterRagdoll : ISpearable
     {
         private const float HeldFor = 0.25f;       // s: a little longer than between two physics steps
         private const float StruggleGap = 0.12f;   // s
