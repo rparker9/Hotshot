@@ -70,7 +70,7 @@ Examples: `knockdown @l`, `remove @e[type=claimant]`, `tp @p @s`, `give @e[type=
 
 | Command | Usage | Does |
 | --- | --- | --- |
-| `spawn` | `spawn <claimant \| npc \| food \| well \| havoc \| orb \| metalbox> [x y z] [biomass]` | Spawns something |
+| `spawn` | `spawn <claimant \| npc \| food \| well \| havoc \| orb \| charge \| metalbox> [x y z] [biomass]` | Spawns something |
 | `remove` | `remove <targets>` | Despawns them |
 | `kill` | `kill <targets>` | Kills them |
 | `revive` | `revive <targets>` | Gets the downed up, brings dead players back |
@@ -99,9 +99,9 @@ Everything that changes the game runs on the host; see Host, clients and errors.
 
 ### spawn
 
-`spawn claimant [x y z] [biomass]` · `spawn npc [x y z]` · `spawn food [x y z]` · `spawn well [x y z]` · `spawn havoc [x y z]` · `spawn orb [x y z]` · `spawn metalbox [x y z]`
+`spawn claimant [x y z] [biomass]` · `spawn npc [x y z]` · `spawn food [x y z]` · `spawn well [x y z]` · `spawn havoc [x y z]` · `spawn orb [x y z]` · `spawn charge [x y z]` · `spawn metalbox [x y z]`
 
-Spawns a claimant, a dummy NPC, a test body (food), a gravity well, a havoc core or a zero-g orb (all end by themselves), or a metal box to shock. Host only.
+Spawns a claimant, a dummy NPC, a test body (food), a gravity well, a havoc core, a zero-g orb or a Pressure Cooker's charge, stuck to what's there (all end by themselves), or a metal box to shock. Host only.
 
 - **x y z**: where (see Positions). Left out: the point under your crosshair.
 - **biomass** (claimants only): within the claimant profile’s Min to Max Biomass (3 to 207 now); left out, its Starting Biomass (20 now). It sets the claimant’s size. A claimant hunts the vehicle nearest where it spawns, so there has to be one.
@@ -114,6 +114,7 @@ spawn npc ~ ~ ~4
 spawn food 12 0 -40
 spawn havoc
 spawn orb
+spawn charge
 spawn well
 ```
 

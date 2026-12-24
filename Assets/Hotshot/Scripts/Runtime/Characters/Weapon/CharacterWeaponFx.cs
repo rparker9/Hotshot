@@ -151,7 +151,7 @@ namespace Hotshot.Characters
         }
 
         /// <summary>
-        /// One flash per shot (not per pellet), parented to the muzzle so it points down the barrel
+        /// One flash per shot (not per pellet), following the muzzle so it points down the barrel
         /// and stays on the gun while it plays. Make the flash prefab face +Z. Pooled: it goes back when its
         /// particles finish, so none of its systems should loop.
         /// </summary>
@@ -160,8 +160,14 @@ namespace Hotshot.Characters
             GameObject prefab = _weapon.Weapon != null ? _weapon.Weapon.fx.muzzleFlash : null;
             if (prefab == null) return;
 
-            if (_muzzle != null) FxPool.Play(prefab, _muzzle.position, _muzzle.rotation, _muzzle);
-            else FxPool.Play(prefab, MuzzlePosition, Quaternion.LookRotation(transform.forward));
+            if (_muzzle == null)
+            {
+                FxPool.Play(prefab, MuzzlePosition, Quaternion.LookRotation(transform.forward));
+                return;
+            }
+            // Following the muzzle, not its child: particles are emitted after the animation has moved the hand but before the pose puts
+            // the gun back up, so those left in the air would start wherever the gun is then (by the feet).
+            FxPool.Follow(FxPool.Play(prefab, _muzzle.position, _muzzle.rotation), _muzzle);
         }
     }
 }

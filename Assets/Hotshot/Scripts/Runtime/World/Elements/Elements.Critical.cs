@@ -46,6 +46,8 @@ namespace Hotshot.World
         private Lighter _superheater;
         private float _superheat, _superheatedAt;       // server
         private float _setOffAt, _goneAt, _settledAt;   // server, Time.time; set off: 0 = not
+        /// <summary>Every machine: it exploded, and is hidden until it despawns.</summary>
+        public bool IsGone => _blown;
         private bool _blown;                            // every machine: a prop that exploded, hidden until it despawns
 
         /// <summary>Every machine: how near it is to going critical, 0 to 1.</summary>

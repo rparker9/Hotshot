@@ -95,7 +95,7 @@ namespace Hotshot.Characters
             if (_player.ServerRefuseWhileDown("a shot")) return false;
 
             int family = _loadout.InHand;
-            if (_loadout.Ammo(family) <= 0)
+            if (_loadout.Ammo(family) < rounds)
             {
                 ResyncAmmoOwnerRpc(family);
                 return false;

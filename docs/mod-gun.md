@@ -29,7 +29,7 @@ Each color is a kind of energy, after Jak's eco (revised 2026-12-23; the energy 
 
 | Color | Is | Forms |
 |---|---|---|
-| Red (Shotgun) | Power: force and heat | Concusser, Scrapshot, Supercritical |
+| Red (Shotgun) | Power: force and heat | Concusser, Supercritical, Pressure Cooker |
 | Yellow (Rifle) | Range: precision, and something else (open) | Tri-Lancer, Prismatic Lancer, a third (open) |
 | Blue (Minigun) | Speed: electricity, and something else (open) | Torrent, Hornet Drill, Arc Chainer |
 | Green | Life (open) | Vineshot, the rest open |
@@ -39,14 +39,16 @@ Each color is a kind of energy, after Jak's eco (revised 2026-12-23; the energy 
 Every gun has a different use. Every Minigun form fires slowly at first and spins up to full speed over 2.5 s of holding the trigger.
 
 - **Concusser:** multi-pellet blast of force. Built (Shotgun's base): no pellets, a wide flat cone (like Jak 3's Scatter Gun) that hurts and shoves everything in it, swept out as a red wave that flashes on what it passes through and kicks up dust, a camera punch, and in the air a kick that throws you 1.5 m up from a shot at your feet (`character-system.md`).
-- **Scrapshot** (not built): eat something, then fire it back out. For a quick, hard hit when there's junk around.
-  - Right-click swallows one loose object in front of you (never more than one); fire blasts it out as red-hot shrapnel, a few shots per object, more for a bigger one. It can't swallow living things or anything as big as the vehicle.
-  - What it ate decides the shot: a wooden crate, a wide spray of splinters that sets things alight; a metal one, a few heavy slugs that punch through and knock down; meat or a dead body, splatter that draws claimants to whatever it hits; something frozen, ice shards that chill; something glowing hot, chunks that explode; bare ground, one weak blast of gravel, so it's never empty.
 - **Supercritical** (built; Shotgun's second form): hold the beam on something until it blows. For setting up something big with a few seconds to spare.
   - Heat builds up: dull red, orange, then white and shaking with a rising roar, then it explodes. Let go and it slowly cools. Heavier takes longer (a crate about 1 s, a big claimant about 4) and blows bigger. White-hot, any hit sets it off early.
   - The blast heats what's near, so a stack of crates goes off one after another.
   - Living things catch fire on the way, and going critical hurts them badly but doesn't always kill. Players can go critical too, slowly enough to always be able to break out of the beam.
   - The vehicle never explodes: the heat gives it a free burst of boost and some damage. Walls and ground don't explode; they're left burning. Wet things take longer: the water boils off first.
+- **Pressure Cooker** (built, Shotgun's third form, with plain looks for now; Red's finale, replacing the Scrapshot, which is shelved on `feature/scrapshot`): plant explosives on anything, then watch them go off in order. For burying one big thing, or mining the ground in front of a crowd.
+  - Hold to thump out glowing charges, three a second at 3 rounds each. They drop slightly and stick to whatever they hit: ground, walls, crates, enemies, teammates, the truck. What they're stuck to carries them along.
+  - Each explodes 3 s after it stuck, never sooner, so they go off in the rhythm they were planted.
+  - Each explosion feeds the charges on the same body or within 2 m, anyone's: a string of them grows, to twice the size and damage. Spread out they cover ground; stacked they build to a huge finish.
+  - Like Red's other blasts they throw players without hurting them.
 - **Tri-Lancer:** three-round burst with a 2x scope and laser trails. The dependable baseline. Built (Rifle's base, replacing the old Rifle): plasma bolts (a Projectile Shot, 250 m/s, no drop, so far shots need a little lead), 3 rounds 0.07 s apart every 0.45 s (`Firing > Burst Count`), 12 damage a round (36 a burst), a 2x scope. Bright yellow going orange, like Jak's Blaster, no red or smoke: a yellow spear at the muzzle (`FX_MuzzleFlash Lancer`), a small hot ball with a short ragged tail (`Lancer Bolt`), and a white-yellow ball shrinking to an orange orb with thin streaks where it lands (`FX_Impact Lancer`).
 - **Prismatic Lancer:** a straight upgrade to the Tri-Lancer: the same gun, look and sounds (its burst is a little slower, 0.12 s apart), but its bolts refract off enemies and walls into chaotic crossfire. Best for clearing rooms. Built (Rifle's second form): each bolt hits for the Tri-Lancer's 12, then glances off as a shard of 6 damage (`Shards` 1; more = denser crossfire) that bounces up to 3 more times and goes through whoever it hurts, 60 m in all. Teammates can be hit; you can't be by your own (`character-system.md`, Refraction).
 - **Torrent:** the base Minigun: a plain, fast stream of bullets, 14 a second at 9 damage each. Built, and stays as it is: a blue electric crackle at the muzzle and a flying blue tracer (`character-system.md`). It replaced the basic Minigun (2026-12-22).

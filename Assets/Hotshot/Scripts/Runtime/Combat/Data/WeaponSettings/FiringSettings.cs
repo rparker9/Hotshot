@@ -16,6 +16,8 @@ namespace Hotshot.Combat
         [Tooltip("Seconds between shots (at full speed, with Spin Up), or with a burst, from the start of one burst to the start of the next. " +
                  "Lower = faster. The server refuses shots that come faster than this allows.")]
         [Unit("s")][Min(0.01f)] public float interval = 0.25f;
+        [Tooltip("Rounds each shot takes from the pool. With fewer left it can't fire. Not for a gun that charges (Charge Rounds).")]
+        [Min(1)] public int rounds = 1;
         [Tooltip("Rounds each pull fires, Burst Interval apart; the burst finishes even if the trigger is let go. " +
                  "1 = no burst.")]
         [Min(1)] public int burstCount = 1;
@@ -42,8 +44,8 @@ namespace Hotshot.Combat
 
         public bool Charges => chargeTime > 0f;
 
-        /// <summary>Rounds a shot with this much charge takes (0 to 1). Always 1 without charging.</summary>
-        public int RoundsAt(float charge) => Charges ? 1 + Mathf.FloorToInt(charge * (chargeRounds - 1) + 0.5f) : 1;
+        /// <summary>Rounds a shot with this much charge takes (0 to 1). Without charging, always Rounds.</summary>
+        public int RoundsAt(float charge) => Charges ? 1 + Mathf.FloorToInt(charge * (chargeRounds - 1) + 0.5f) : rounds;
 
         /// <summary>The most charge this many rounds pay for.</summary>
         public float ChargeFor(int rounds) => chargeRounds <= 1 ? 1f : Mathf.Clamp01((rounds - 1) / (chargeRounds - 1f));

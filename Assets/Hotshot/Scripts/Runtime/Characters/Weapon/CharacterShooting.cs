@@ -201,7 +201,7 @@ namespace Hotshot.Characters
             if (!armed || IsRaisingToAim || _semiAutoLatched || IsDrawing || _burstLeft > 0 || Time.time < _nextFireTime)
                 return;
 
-            if (AmmoIn(hand) <= 0)
+            if (AmmoIn(hand) < Weapon.firing.RoundsAt(0f))
             {
                 _semiAutoLatched = true;   // one dry click per pull
                 return;
@@ -248,7 +248,7 @@ namespace Hotshot.Characters
         /// <summary>OWNER: the rest of a burst, Burst Interval apart. Stops if the gun changes, is put away or runs dry.</summary>
         private void TickBurst(int hand, bool armed)
         {
-            if (Weapon != _burstWeapon || hand != _burstHand || !armed || IsDrawing || AmmoIn(hand) <= 0)
+            if (Weapon != _burstWeapon || hand != _burstHand || !armed || IsDrawing || AmmoIn(hand) < Weapon.firing.RoundsAt(0f))
             {
                 _burstLeft = 0;
                 return;

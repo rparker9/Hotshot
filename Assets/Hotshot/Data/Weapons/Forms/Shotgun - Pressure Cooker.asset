@@ -1,0 +1,145 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9c68b9b789f43224eb6b1b9473aff7a6, type: 3}
+  m_Name: Shotgun - Pressure Cooker
+  m_EditorClassIdentifier: Assembly-CSharp::WeaponDefinition
+  modelPrefab: {fileID: -2096274912089651938, guid: 502ddd943ec7d564b8a897025c4e18a1, type: 3}
+  firing:
+    automatic: 1
+    interval: 0.33
+    rounds: 3
+    burstCount: 1
+    burstInterval: 0.07
+    spinUp: 0
+    windDown: 1.5
+    startRate: 0.35
+    chargeTime: 0
+    chargeRounds: 1
+    overload: 0
+  handling:
+    drawTime: 0.2
+    adsTime: 0.18
+    adsFov: 0.85
+  damage:
+    amount: 0
+    range: 30
+    falloff:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 0.3
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  recoil:
+    pitch: 4
+    yaw: 1.5
+    returnSpeed: 12
+  punch:
+    fov: 2
+    shake: 0.4
+    time: 0.25
+    joltPitch: 1.2
+    joltYaw: 0.4
+    joltFrequency: 6
+    joltDamping: 0.4
+    hum: 0
+  holding:
+    hipPosition: {x: 0.18, y: -0.34, z: 0.12}
+    hipRotation: {x: 0, y: 0, z: 0}
+    adsSightPosition: {x: 0, y: -0.04, z: 0.2}
+  sway:
+    amount: 0.2
+    max: 7
+    smoothing: 8
+    adsSteadiness: 0.25
+  kick:
+    pitch: 6
+    yaw: 1.2
+    roll: 3
+    back: 0.08
+    frequency: 3.6
+    damping: 0.4
+    tremble: 0
+  fx:
+    tracer: {fileID: 0}
+    muzzleFlash: {fileID: 242597591335515278, guid: b59c629250245cf4b8bb55b9cab7356d, type: 3}
+    charge: {fileID: 0}
+    impact: {fileID: 8423550820012653042, guid: 0125c74c786d1e0409c7f568af30502d, type: 3}
+    impactOnBodies: 0
+  sound:
+    fire: {fileID: 11400000, guid: ca446fb77b6e88041b04576f7099be1a, type: 2}
+    loop: {fileID: 0}
+    impact: {fileID: 11400000, guid: 556a2b977f57ac9478344e77ddcea235, type: 2}
+  shot:
+    rid: 8922445043874660481
+  selfLaunchHeight: 0
+  references:
+    version: 2
+    RefIds:
+    - rid: 8922445043874660481
+      type: {class: ProjectileShot, ns: Hotshot.Combat, asm: Hotshot.Combat}
+      data:
+        pellets: 1
+        spreadDegrees: 0
+        hipSpreadMultiplier: 2.5
+        onImpact:
+        - rid: 8922445043874660482
+        speed: 45
+        gravityScale: 0.6
+        radius: 0.08
+        lifetime: 4
+        visual: {fileID: 504479049383328573, guid: 6d810808a0498ac408f994965859c989, type: 3}
+        homing:
+          turnRate: 0
+          angle: 8
+          range: 50
+          overshoot: 3
+          pullDistance: 12
+          pull: 400
+          drag: 3
+          orbitSpeed: 40
+          settle: 1
+          orbitTime: 2.5
+          spiralAfter: 0
+          spiralWidth: 6
+          spiralGrow: 60
+          spiralPitch: 15
+          spiralChaos: 0.8
+        hitDamage: 0
+        refract:
+          shards: 0
+          spread: 35
+          bounces: 3
+          shardDamage: 6
+          shardSpeed: 120
+          shardRange: 60
+    - rid: 8922445043874660482
+      type: {class: StickEffect, ns: Hotshot.Combat, asm: Hotshot.Combat}
+      data:
+        charge: {fileID: 3714359142976848564, guid: 62dc7c5dafd892644b3f79149e59e535, type: 3}
