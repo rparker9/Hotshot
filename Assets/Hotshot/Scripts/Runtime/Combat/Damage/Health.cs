@@ -43,6 +43,8 @@ namespace Hotshot.Combat
         public float Current => _current.Value;
         public bool IsDead => IsSpawned && _current.Value <= 0f;
         public bool DamagedByPlayers => damagedByPlayers;
+        /// <summary>A person's own character, not an NPC. Every machine.</summary>
+        public bool IsPlayer => NetworkObject != null && NetworkObject.IsPlayerObject;
 
         /// <summary>Server only.</summary>
         public event Action<DamageInfo> Damaged;
@@ -91,6 +93,23 @@ namespace Hotshot.Combat
         {
             hitbox = index >= 0 && index < _hitboxes.Length ? _hitboxes[index] : null;
             return hitbox != null;
+        }
+
+        /// <summary>The one nearest this point (world), or null if it has none.</summary>
+        public Hitbox NearestHitbox(Vector3 point)
+        {
+            Hitbox nearest = null;
+            float best = float.MaxValue;
+            foreach (Hitbox one in _hitboxes)
+            {
+                if (one == null || !one.gameObject.activeInHierarchy) continue;
+                float distance = (one.Collider.bounds.ClosestPoint(point) - point).sqrMagnitude +
+                                 1e-3f * (one.Collider.bounds.center - point).sqrMagnitude;   // inside several: the one it's deepest in
+                if (distance >= best) continue;
+                best = distance;
+                nearest = one;
+            }
+            return nearest;
         }
 
         /// <summary>

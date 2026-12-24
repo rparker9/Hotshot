@@ -24,6 +24,7 @@ namespace Hotshot.Characters
     ///   CharacterRagdoll.Net.cs       the synced phase (server-written), catching up to it, what the server checks
     ///   CharacterRagdoll.Pose.cs      the pose stream while down, and its playback on other machines
     ///   CharacterRagdoll.Body.cs      being pushed: shots, blasts, fields (IWorldBody)
+    ///   CharacterRagdoll.Skewered.cs  held by a spear, and struggling free
     ///   CharacterRagdoll.Debug.cs     the F3 readout line
     ///
     /// While down, the owner moves the character's root along the ground under the body it's shown (the server's
@@ -249,6 +250,7 @@ namespace Hotshot.Characters
             _launch = launch;
             _impactPoint = impactPoint;
             _push = push;
+            _struggles = 0;
             _knockdowns++;                 // a new knockdown: other machines can tell it from the last one
             SetPhase(Phase.Down);
         }

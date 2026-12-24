@@ -19,6 +19,8 @@ The mode is Unity's `ForceMode`:
 
 Find a body with `WorldBodies.Of(collider)`. The ground and walls give null. Something loose with no body logs an error once, naming the object and the fix.
 
+**Skewered** (the Longinus): `ServerSkewer(hit, velocity)` sends it off at that speed and returns the Rigidbody to hold it by, or null if it can't be carried (claimants, vehicles, someone seated or getting up). `ServerHeld(pinned)`, every physics step while it's held, keeps a character limp and unhurt by what it's slammed into, and returns how often its player tried to break free.
+
 ## Who implements it
 
 | Body | Where | What a push does |

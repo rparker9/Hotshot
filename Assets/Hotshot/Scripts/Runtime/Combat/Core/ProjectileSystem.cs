@@ -279,6 +279,7 @@ namespace Hotshot.Combat
         private static void ServerHitDamage(Projectile p, RaycastHit hit)
         {
             if (!hit.collider.TryGetComponent(out Hitbox hitbox) || hitbox.Owner == null || !hitbox.Owner.DamagedByPlayers) return;
+            if (p.Shot.sparesPlayers && hitbox.Owner.IsPlayer) return;
             hitbox.Owner.ServerApplyDamage(new DamageInfo
             {
                 Amount = p.Damage * hitbox.Multiplier,

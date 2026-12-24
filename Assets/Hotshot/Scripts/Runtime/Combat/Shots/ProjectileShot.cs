@@ -32,6 +32,9 @@ namespace Hotshot.Combat
         [Tooltip("It does the weapon's Damage to what it hits directly (with hitbox multipliers), and the body hit flinches. " +
                  "Off for shells whose Blast (On Impact) does the damage; on with a Blast as well, both hurt.")]
         public bool hitDamage = true;
+        [Tooltip("Its direct hit doesn't hurt players, whatever the Player prefab's Damaged By Players says. What it does On Impact still " +
+                 "happens to them (the Longinus pins teammates unharmed).")]
+        public bool sparesPlayers = false;
         [Tooltip("Shatters at its first hit into shards that bounce on (the Prismatic Lancer). Shards 0 = off.")]
         public RefractSettings refract = new();
 

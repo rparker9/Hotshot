@@ -42,6 +42,15 @@ namespace Hotshot.World
         /// <summary>Nothing: a prop has no control to lose.</summary>
         public void ServerStun(float seconds) { }
 
+        public Rigidbody ServerSkewer(Collider hit, Vector3 velocity)
+        {
+            if (!RequireServer()) return null;
+            Rigidbody part = hit.attachedRigidbody;
+            if (part == null || part.isKinematic || System.Array.IndexOf(_bodies, part) < 0) return null;   // kinematic: being carried
+            JointedPush.Push(_bodies, velocity - Velocity, Center, ForceMode.VelocityChange);
+            return part;
+        }
+
         public void ServerSetFrozen(bool frozen)
         {
             if (!RequireServer()) return;

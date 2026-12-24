@@ -19,7 +19,6 @@ namespace Hotshot.Combat
     [RequireComponent(typeof(NetworkObject))]
     public sealed partial class StickyCharge : NetBehaviour
     {
-        private const byte NoPart = 255;         // on the body itself, not one of its hitboxes
         private const float FallReach = 200f;    // m below: how far it looks for ground
         private const float Heart = 0.05f;       // m off the surface: where it explodes from
         private const float LaunchShare = 0.5f;  // how much of its growth goes into the throw; damage and reach get all of it
@@ -39,39 +38,13 @@ namespace Hotshot.Combat
         [Tooltip("An explosion feeds every charge this close, besides those on the same body.")]
         [Unit("m")][SerializeField, Min(0f)] private float feedRange = 2f;
 
-        /// <summary>What it's on, as it's synced. The server writes it.</summary>
-        private struct Stuck : INetworkSerializable, IEquatable<Stuck>
-        {
-            public bool OnBody;
-            public NetworkObjectReference Body;
-            public byte Part;          // which of its hitboxes, or NoPart
-            public Vector3 Place;      // on that part, or in the world
-            public Vector3 Normal;     // out of the surface, the same
-
-            public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
-            {
-                s.SerializeValue(ref OnBody);
-                if (OnBody)
-                {
-                    s.SerializeValue(ref Body);
-                    s.SerializeValue(ref Part);
-                    s.SerializeValue(ref Place);
-                }
-                else NetPosition.Serialize(s, ref Place);
-                s.SerializeValue(ref Normal);
-            }
-
-            public bool Equals(Stuck other) => OnBody == other.OnBody && Body.Equals(other.Body) && Part == other.Part &&
-                                               Place == other.Place && Normal == other.Normal;
-        }
-
         private static readonly List<StickyCharge> Live = new();   // server
         private static readonly BlastEffect Blast = new();         // server, one at a time
 
-        private readonly NetworkVariable<Stuck> _stuck = new();
+        private readonly NetworkVariable<StuckTo> _stuck = new();   // the server writes it; it faces out of the surface
         private readonly NetworkVariable<byte> _fed = new();       // how many explosions have fed it
 
-        private Stuck _start;          // server, until it spawns
+        private StuckTo _start;        // server, until it spawns
         private ulong _attackerId;     // server
         private Transform _attacker;   // server
         private float _age, _fall;     // fall: m/s
@@ -83,7 +56,7 @@ namespace Hotshot.Combat
         /// <summary>Every machine: its explosion's reach now (m).</summary>
         public float Reach => blast.radius * Pressure;
         /// <summary>Every machine: what it's on, or "the ground".</summary>
-        public string On => _stuck.Value.OnBody && _stuck.Value.Body.TryGet(out NetworkObject body) ? body.name : "the ground";
+        public string On => _stuck.Value.Name;
 
         /// <summary>SERVER, before it spawns: stuck here.</summary>
         /// <param name="hit">What it hit, or null for the world.</param>
@@ -91,24 +64,7 @@ namespace Hotshot.Combat
         {
             _attackerId = attackerId;
             _attacker = attacker;
-            _start = new Stuck { Part = NoPart, Place = point, Normal = normal };
-            if (hit == null) return;
-
-            NetworkObject body = null;
-            Transform on = null;
-            if (hit.TryGetComponent(out Hitbox hitbox) && hitbox.Owner != null && hitbox.Index < NoPart)
-            {
-                body = hitbox.Owner.NetworkObject;
-                on = hitbox.transform;
-                _start.Part = (byte)hitbox.Index;
-            }
-            else if (WorldBodies.Of(hit) is Component thing && thing.TryGetComponent(out body)) on = body.transform;
-            if (on == null || body == null || !body.IsSpawned) return;
-
-            _start.OnBody = true;
-            _start.Body = body;
-            _start.Place = on.InverseTransformPoint(point);
-            _start.Normal = on.InverseTransformDirection(normal);
+            _start = StuckTo.To(hit, point, normal);
         }
 
         public override void OnNetworkSpawn()
@@ -118,9 +74,7 @@ namespace Hotshot.Combat
                 _stuck.Value = _start;   // goes out with the spawn
                 Live.Add(this);
             }
-            Stuck stuck = _stuck.Value;
-            if (!stuck.OnBody) transform.SetPositionAndRotation(stuck.Place, Facing(stuck.Normal));
-            else Ride();
+            Ride();
             BeginLooks();
             DebugSubjects.Add(this, new StickyChargeDebugSubject(this));   // the debug overlay (F3)
         }
@@ -151,34 +105,22 @@ namespace Hotshot.Combat
             else if (!Ride() && IsServer) ServerDrop();   // a client keeps it where it was until it hears
         }
 
-        /// <summary>With the part it's on. False: that's gone.</summary>
+        /// <summary>To where it's stuck. False: what it was on is gone.</summary>
         private bool Ride()
         {
-            Transform on = Holder();
-            if (on == null) return false;
-            Stuck stuck = _stuck.Value;
-            transform.SetPositionAndRotation(on.TransformPoint(stuck.Place), Facing(on.TransformDirection(stuck.Normal)));
+            if (!_stuck.Value.TryPlace(out Vector3 at, out Vector3 normal)) return false;
+            transform.SetPositionAndRotation(at, Facing(normal));
             return true;
-        }
-
-        private Transform Holder()
-        {
-            Stuck stuck = _stuck.Value;
-            if (!stuck.Body.TryGet(out NetworkObject body) || body == null) return null;
-            if (body.TryGetComponent(out Elements elements) && elements.IsGone) return null;   // exploded: hidden, not despawned yet
-            if (stuck.Part == NoPart) return body.transform;
-            return body.TryGetComponent(out Health health) && health.TryGetHitbox(stuck.Part, out Hitbox part) &&
-                   part.gameObject.activeInHierarchy ? part.transform : null;   // off: a tentacle that was cut
         }
 
         /// <summary>On the world: where it is, or falling there after it was dropped.</summary>
         private void Settle()
         {
-            Stuck stuck = _stuck.Value;
-            if (transform.position == stuck.Place) return;
+            _stuck.Value.TryPlace(out Vector3 at, out Vector3 normal);
+            if (transform.position == at) return;
             _fall += -Physics.gravity.y * Time.deltaTime;
-            transform.position = Vector3.MoveTowards(transform.position, stuck.Place, _fall * Time.deltaTime);
-            if (transform.position == stuck.Place) transform.rotation = Facing(stuck.Normal);
+            transform.position = Vector3.MoveTowards(transform.position, at, _fall * Time.deltaTime);
+            if (transform.position == at) transform.rotation = Facing(normal);
         }
 
         /// <summary>SERVER: what it was on is gone: down to the ground below.</summary>
@@ -186,7 +128,7 @@ namespace Hotshot.Combat
         {
             Vector3 from = transform.position;
             bool ground = FieldSweep.Ground(from + Vector3.up * 0.1f, FallReach, out Vector3 to);
-            _stuck.Value = new Stuck { Part = NoPart, Place = ground ? to : from + Vector3.down * FallReach, Normal = Vector3.up };
+            _stuck.Value = StuckTo.InWorld(ground ? to : from + Vector3.down * FallReach, Vector3.up);
         }
 
         private static Quaternion Facing(Vector3 normal) =>
@@ -199,8 +141,7 @@ namespace Hotshot.Combat
         /// <summary>Every machine: this one's explosion goes into that one: on the same body, or close by.</summary>
         private bool Feeds(StickyCharge other)
         {
-            Stuck mine = _stuck.Value, its = other._stuck.Value;
-            return (mine.OnBody && its.OnBody && its.Body.Equals(mine.Body)) ||
+            return _stuck.Value.SameBody(other._stuck.Value) ||
                    Vector3.Distance(other.transform.position, transform.position) <= feedRange;
         }
 

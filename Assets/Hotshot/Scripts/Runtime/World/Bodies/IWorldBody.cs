@@ -52,6 +52,19 @@ namespace Hotshot.World
         void ServerSetFrozen(bool frozen);
 
         /// <summary>
+        /// SERVER: run through by a spear here and dragged off at this velocity: the part to hold it by. Null: it can't be
+        /// carried, and the spear only sticks in it (a claimant, a vehicle).
+        /// </summary>
+        Rigidbody ServerSkewer(Collider hit, Vector3 velocity) => null;
+
+        /// <summary>
+        /// SERVER, every physics step a spear holds it: it can't get up, and what it's slammed into doesn't hurt it.
+        /// </summary>
+        /// <param name="pinned">Stuck to something, not still being dragged along: the living struggle.</param>
+        /// <returns>How many times its player has tried to break free since the last step.</returns>
+        int ServerHeld(bool pinned) => 0;
+
+        /// <summary>
         /// SERVER: it's full of superheat (Elements.Critical.cs). True = it uses the heat itself (a vehicle: a burst of boost)
         /// and doesn't explode.
         /// </summary>

@@ -30,7 +30,7 @@ Each color is a kind of energy, after Jak's eco (revised 2026-12-23; the energy 
 | Color | Is | Forms |
 |---|---|---|
 | Red (Shotgun) | Power: force and heat | Concusser, Supercritical, Pressure Cooker |
-| Yellow (Rifle) | Range: precision, and something else (open) | Tri-Lancer, Prismatic Lancer, a third (open) |
+| Yellow (Rifle) | Range: precision, and something else (open) | Tri-Lancer, Prismatic Lancer, Longinus |
 | Blue (Minigun) | Speed: electricity, and something else (open) | Torrent, Hornet Drill, Arc Chainer |
 | Green | Life (open) | Vineshot, the rest open |
 | Dark, purple (Launcher) | Area, gravity and chaos | Havoc, Gravity Well, Zero-G |
@@ -48,10 +48,16 @@ Every gun has a different use. Every Minigun form fires slowly at first and spin
   - Hold to thump out glowing charges, three a second at 3 rounds each. They drop slightly and stick to whatever they hit: ground, walls, crates, enemies, teammates, the truck. What they're stuck to carries them along.
   - Each explodes 3 s after it stuck, never sooner, so they go off in the rhythm they were planted.
   - Each explosion feeds the charges on the same body or within 2 m, anyone's: a string of them grows, to twice the size and damage. Spread out they cover ground; stacked they build to a huge finish.
-  - Like Red's other blasts they throw players without hurting them.
+  - Like Red's other blasts they throw players, and hurt them too while `Damaged By Players` is on (Health, Player prefab; it is).
   - Look: molten red eco in a dark crust. The cracks widen from red to white and the pulse quickens as the fuse burns; steam jets and shaking in the last second. An explosion whips a red streak into each charge it feeds, which jumps and swells. A well-fed one ends in a ring, a flash and a column of smoke.
 - **Tri-Lancer:** three-round burst with a 2x scope and laser trails. The dependable baseline. Built (Rifle's base, replacing the old Rifle): plasma bolts (a Projectile Shot, 250 m/s, no drop, so far shots need a little lead), 3 rounds 0.07 s apart every 0.45 s (`Firing > Burst Count`), 12 damage a round (36 a burst), a 2x scope. Bright yellow going orange, like Jak's Blaster, no red or smoke: a yellow spear at the muzzle (`FX_MuzzleFlash Lancer`), a small hot ball with a short ragged tail (`Lancer Bolt`), and a white-yellow ball shrinking to an orange orb with thin streaks where it lands (`FX_Impact Lancer`).
 - **Prismatic Lancer:** a straight upgrade to the Tri-Lancer: the same gun, look and sounds (its burst is a little slower, 0.12 s apart), but its bolts refract off enemies and walls into chaotic crossfire. Best for clearing rooms. Built (Rifle's second form): each bolt hits for the Tri-Lancer's 12, then glances off as a shard of 6 damage (`Shards` 1; more = denser crossfire) that bounces up to 3 more times and goes through whoever it hurts, 60 m in all. Teammates can be hit; you can't be by your own (`character-system.md`, Refraction).
+- **Longinus** (step 1 built, Rifle's third form, with plain looks for now; Yellow's finale): one heavy spear of light that takes what it hits off its feet, carries it back and pins it to the first solid thing. For taking an enemy out of the fight, or holding one still for the other guns.
+  - One spear a pull, every 1.2 s, 5 rounds, 80 damage, with the scope. It flies fast (140 m/s) and nearly flat.
+  - It strings up as many as three on the way, 25 m at most. With nothing behind them it slows, lets go, and they drop.
+  - Pinned for 10 s, or until something pulls hard enough to tear them off. The slam itself doesn't hurt: the spear did.
+  - Teammates can be pinned, and hurt (`Spares Players` on the form's Shot is off), and get free sooner by pressing Jump. Props are pinned too.
+  - Claimants and the truck are too big to carry: it only sticks in them. Step 2 (not built): nailing a claimant's parts to what's behind, and pinning things to the truck.
 - **Torrent:** the base Minigun: a plain, fast stream of bullets, 14 a second at 9 damage each. Built, and stays as it is: a blue electric crackle at the muzzle and a flying blue tracer (`character-system.md`). It replaced the basic Minigun (2026-12-22).
 - **Hornet Drill:** rapid bolts that home on the target nearest the crosshair and orbit into it like satellites, or spiral out from the muzzle into the distance with nothing to hit (like Jak 3's Needle Lazer). Built (Minigun's second form): about 17 a second at 6 damage, 80 m/s, for targets within 16° of the crosshair and 70 m; well-aimed bolts go straight in, sloppy ones circle first. Never seeks a teammate, the rig or a prop, but can hit them (`character-system.md`, Homing). White-hot needles with ragged blue trails, a small crackle at the muzzle and a little electric zap where they land.
 - **Arc Chainer:** rapid chain lightning that jumps between targets and through metal and wet things. Built (Minigun's third form): an unbroken stream (about 8 hits a second at 8 damage, 30 m) that latches onto the body nearest the crosshair within 12°, then 4 jumps at 75% each. Weak on one target, strong on a crowd; stuns a person held under it in under a second. Your own truck passes it on unharmed while you ride it (`character-system.md`, Lightning).

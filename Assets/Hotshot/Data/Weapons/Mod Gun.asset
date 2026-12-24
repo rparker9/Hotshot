@@ -26,6 +26,7 @@ MonoBehaviour:
     forms:
     - {fileID: 11400000, guid: 69d49c25c270d4b4dbb985a9932cbb44, type: 2}
     - {fileID: 11400000, guid: a8aa83d99f8fc5b4c858ccc8b688ed3c, type: 2}
+    - {fileID: 11400000, guid: 5b30b94b8d90aa44cb05f809aeb7b58d, type: 2}
   - name: Minigun
     maxCarried: 240
     startCarried: 240

@@ -213,3 +213,7 @@ The physics skeleton is the place for it, on the server. The usual shape:
 6. Likely: an **authored physics rig** (a prefab or a baked copy) instead of building the skeleton at runtime, so per-joint muscle strengths can be tuned in the editor.
 
 The network side doesn't change: the server still streams the resulting pose.
+
+## Held by a spear
+
+`CharacterRagdoll.Skewered.cs` (server). A Longinus spear knocks them down at its own speed and holds one physics bone with a joint. Every physics step it renews a short stun, so they can't get up, and restarts the crash watch, so the slam does no damage. Pinned, the living kick at random. The owner of a downed player sends each press of Jump (`OwnerStruggle`), which shortens the hold. Nothing else is sent: the pose stream shows it all. Let go, they fall and get up like after any knockdown.

@@ -7,7 +7,7 @@ namespace Hotshot.Characters
     ///   on foot    walk, use and carry things, choose and fire weapons (not while carrying or sprinting);
     ///   driver     Drive (throttle, steer, brake, drift, free look, headlights); Interact gets out; no shooting;
     ///   passenger  look around, get out; no shooting (for now: CharacterMode.CanShoot);
-    ///   knocked down (ragdoll): look only; the trigger lets go.
+    ///   knocked down (ragdoll): look only; the trigger lets go. Jump struggles against a spear.
     /// The same rules for a player and an NPC: only the brain differs. Every mode still runs with an empty
     /// intent, so the motor keeps applying gravity and deceleration, the trigger lets go, and a vehicle gets
     /// "no throttle".
@@ -23,6 +23,7 @@ namespace Hotshot.Characters
         /// </summary>
         private const float ScrollSwitchCooldown = 0.25f;
         private float _nextScrollSwitch;
+        private bool _jumpHeld;
 
         public CharacterControl(CharacterRoot character) => _character = character;
 
@@ -50,8 +51,11 @@ namespace Hotshot.Characters
                 Interactor.SetUseHeld(intent.InteractHeld && !down && (Seat == null || Seat.Mode == CharacterMode.OnFoot));
 
             // Knocked down (ragdoll): look around, nothing else. The trigger lets go.
+            bool jumped = intent.Jump && !_jumpHeld;
+            _jumpHeld = intent.Jump;
             if (down)
             {
+                if (jumped) Ragdoll.OwnerStruggle();   // pinned by a spear: each press gets them free sooner
                 UpdateWeapon(default, allowed: false);
                 return;
             }
