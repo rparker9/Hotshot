@@ -1,15 +1,13 @@
-using System.Collections.Generic;
 using UnityEngine;
+using Hotshot.Actors;
 using Hotshot.Characters;
-using Hotshot.Claimants;
-using Hotshot.Combat;
 using Hotshot.Core;
 
 namespace Hotshot.Npc
 {
     /// <summary>
     /// A test brain, to prove an NPC can be the same character as a player (claude/npc-character-plan.md,
-    /// step 4). Not an AI: it picks the nearest player within Engage Range, turns to face them, walks up to Keep
+    /// step 4). Not an AI: it picks the nearest live claimant within Engage Range, turns to face them, walks up to Keep
     /// Distance (unless it's standing on a vehicle), aims down sights once it's facing them with a clear line of
     /// sight, and fires in bursts. When a family runs dry it moves on to the next one.
     ///
@@ -21,9 +19,9 @@ namespace Hotshot.Npc
     public sealed class DummyNpcBrain : MonoBehaviour, IOwnerOnly, ICharacterBrain
     {
         [Header("Who")]
-        [Tooltip("Only players this close (m) are noticed.")]
+        [Tooltip("Only claimants this close (m) are noticed.")]
         [SerializeField, Min(1f)] private float engageRange = 25f;
-        [Tooltip("Seconds between looking for the nearest player.")]
+        [Tooltip("Seconds between looking for the nearest claimant.")]
         [SerializeField, Min(0.05f)] private float retargetInterval = 0.5f;
 
         [Header("Moving")]
@@ -45,10 +43,9 @@ namespace Hotshot.Npc
         [SerializeField, Min(1f)] private float tapsPerSecond = 6f;
 
         private CharacterRoot _self;
-        private Component _target;
+        private IActor _target;
         private float _nextRetarget;
         private float _burstClock;          // counts up through a burst, then a pause, then starts over
-        private static readonly List<CharacterRoot> Everyone = new();
         private static RaycastHit[] _hits = new RaycastHit[16];
 
         public bool IsPlayerControlled => false;
@@ -65,7 +62,7 @@ namespace Hotshot.Npc
                 _nextRetarget = Time.time + retargetInterval;
                 _target = FindTarget();
             }
-            if (_target == null)
+            if (_target == null || !_target.IsSpawned)
             {
                 _burstClock = 0f;
                 return intent;   // nobody about: stand still, look where we were looking
@@ -73,7 +70,7 @@ namespace Hotshot.Npc
 
             // Turn toward the target's eyes, from ours.
             Vector3 from = _self.Sightline.EyePosition;
-            Vector3 to = TargetPoint(_target);
+            Vector3 to = _target.AimPoint;
             Vector3 dir = to - from;
             float distance = dir.magnitude;
             if (distance < 0.01f) return intent;
@@ -94,7 +91,7 @@ namespace Hotshot.Npc
             // Aim down sights once facing them with a clear view; fire in bursts while aimed.
             bool facing = Mathf.Abs(Mathf.DeltaAngle(yaw, wantYaw)) < aimTolerance
                        && Mathf.Abs(pitch - wantPitch) < aimTolerance;
-            bool clear = CanSee(from, to, _target);
+            bool clear = CanSee(from, to, _target.Root);
             intent.Aim = facing && clear;
 
             CharacterShooting gun = _self.Shooting;
@@ -116,59 +113,27 @@ namespace Hotshot.Npc
             return intent;
         }
 
-        /// <summary>The nearest live claimant, else the nearest player (a person, spawned, not knocked down) within Engage Range, or null.</summary>
-        private Component FindTarget()
+        /// <summary>The nearest one it hunts within Engage Range, or null.</summary>
+        private IActor FindTarget()
         {
-            // The nearest live claimant within Engage Range (dead ones stay in the world, so skip them).
-            ClaimantMotor nearestClaimant = null;
-            float claimantDistance = engageRange * engageRange;
-            foreach (ClaimantMotor claimant in FindObjectsByType<ClaimantMotor>())
+            IActor nearest = null;
+            float best = engageRange * engageRange;
+            foreach (IActor actor in ActorRegistry.All)
             {
-                if (!claimant.IsSpawned || claimant.Situation == ClaimantSituation.Dead) continue;
-                float d = (claimant.transform.position - transform.position).sqrMagnitude;
-                if (d >= claimantDistance) continue;
-                claimantDistance = d;
-                nearestClaimant = claimant;
+                if (!Hunts(actor)) continue;
+                float distance = (actor.Position - transform.position).sqrMagnitude;
+                if (distance >= best) continue;
+                best = distance;
+                nearest = actor;
             }
-            if (nearestClaimant != null) return nearestClaimant;
-
-            // Otherwise, return null
-            return null;
-
-            // The nearest player within Engage Range (spawned, not knocked down).
-            /*
-            Everyone.Clear();
-            Everyone.AddRange(FindObjectsByType<CharacterRoot>());
-
-            CharacterRoot best = null;
-            float bestDistance = engageRange * engageRange;
-            foreach (CharacterRoot other in Everyone)
-            {
-                if (other == null || other == _self || !other.IsSpawned || !other.IsPlayerControlled) continue;
-                if (other.Ragdoll != null && other.Ragdoll.IsDownSynced) continue;
-                float d = (other.transform.position - transform.position).sqrMagnitude;
-                if (d < bestDistance)
-                {
-                    bestDistance = d;
-                    best = other;
-                }
-            }
-            return best;
-            */
+            return nearest;
         }
 
-        /// <summary>Where to aim: a character's upper chest, or the claimant's first arm that's still on.</summary>
-        private static Vector3 TargetPoint(Component target)
-        {
-            if (target is CharacterRoot character && character.Sightline != null && character.Sightline.IsReady)
-                return character.Sightline.EyePosition + Vector3.down * 0.3f;
-
-            var part = target is ClaimantMotor ? target.GetComponentInChildren<Hitbox>() : null;
-            return part != null ? part.transform.position : target.transform.position + Vector3.up * 1.4f;
-        }
+        /// <summary>Live claimants (dead ones stay in the world). Players are left alone on purpose, for now.</summary>
+        private static bool Hunts(IActor actor) => actor.Kind == ActorKind.Claimant && !actor.IsDead;
 
         /// <summary>Nothing but the target between here and there (our own colliders don't count).</summary>
-        private bool CanSee(Vector3 from, Vector3 to, Component target)
+        private bool CanSee(Vector3 from, Vector3 to, Transform target)
         {
             Vector3 delta = to - from;
             float distance = delta.magnitude;
@@ -185,7 +150,7 @@ namespace Hotshot.Npc
                     first = t;
                 }
             }
-            return first == null || first.IsChildOf(target.transform);
+            return first == null || first.IsChildOf(target);
         }
     }
 }

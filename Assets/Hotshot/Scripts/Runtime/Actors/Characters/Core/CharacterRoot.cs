@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using KinematicCharacterController;
 using Unity.Netcode;
 using UnityEngine;
+using Hotshot.Actors;
 using Hotshot.Combat;
 using Hotshot.Core;
 using Hotshot.Vehicles;
@@ -54,7 +55,7 @@ namespace Hotshot.Characters
     /// </summary>
     [DisallowMultipleComponent]
     [DefaultExecutionOrder(-90)]   // Update: before the parts. LateUpdate: after KCC's interpolation (-100), before the HUD (100)
-    public sealed class CharacterRoot : NetBehaviour, ISeatOccupant
+    public sealed partial class CharacterRoot : NetBehaviour, ISeatOccupant
     {
         // ============================================================
         // PARTS
@@ -384,6 +385,7 @@ namespace Hotshot.Characters
 
             _debug = new CharacterDebugSubject(this);
             DebugSubjects.Add(this, _debug);   // the debug overlay (F3)
+            ActorRegistry.Add(this);           // what AI can see
 
             if (!IsOwner) return;
 
@@ -412,6 +414,7 @@ namespace Hotshot.Characters
         {
             _held.OnValueChanged -= OnHeldValueChanged;
             DebugSubjects.Remove(_debug);
+            ActorRegistry.Remove(this);
 
             // Let the switched parts clean up (cursor, fallback camera...) before the character goes away.
             foreach (Behaviour behaviour in _localOnly)

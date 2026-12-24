@@ -8,7 +8,7 @@ A character is a hub, **`CharacterRoot`**, plus parts (movement, aim, eyes, anim
 
 ## Code layout
 
-Assemblies, layered (each uses only those to its right) App → UI → Player / Npc → Claimants → Characters → Vehicles → Combat → Interaction / Level → World → Audio → Core:
+Assemblies, layered (each uses only those to its right) App → UI → Player / Npc → Claimants → Characters → Actors → Vehicles → Combat → Interaction / Level → World → Audio → Core:
 
 | Assembly (folder under `Assets/Hotshot/Scripts/Runtime`) | What |
 |---|---|
@@ -33,7 +33,7 @@ Rule: shared code never references player code. It reaches the camera through `I
 - **`CharacterIntent`**, in three groups. **Body**: `Move`; `Look` (`LookMode.None`; `Delta` with `LookDelta`, like a mouse; `At` with absolute `LookYaw`/`LookPitch`, for an AI aiming *at* something); held `Jump`, `Run`, `Crouch`. **Hands**: this-frame `Interact` (use; seated: get out, or take the wheel if you're a passenger in a runaway: its driver was pulled out and it's still rolling), `Throw`, `Family` (1-4: that mod gun family in hand, or its next form if already in hand; 0 = none), `Holster`, `SwitchWeapon` (next family); held `Fire`, `Aim`. **Driving**: `Drive`, a `DriveIntent` (`Throttle`, `Steer`, held `Brake` (double-tap parks), `Drift`, `FreeLook`, `Jump` (hold to charge), `Boost` (each press a burst); this-frame `Headlights`), read only in the driver's seat. Default = do nothing. An AI driver fills `Drive` the same way.
 - **`CharacterControl`** (plain class): applies an intent by mode: on foot, driver, passenger, knocked down (look only, trigger released). Same rules for every brain. Skips weapon input when there's no `CharacterShooting`.
 - **Player brain**: `PlayerInputRouter`. Owns the controls, pause and cursor; returns an empty intent while paused or in a menu. See Input below.
-- **NPC brain**: e.g. `DummyNpcBrain`: targets the nearest live claimant within `Engage Range`, turns to face it (`LookMode.At`), closes to `keepDistance` (it doesn't walk while standing on a vehicle), aims when facing and in sight, fires in bursts, moves to the next family when one runs dry. With no claimant in range it stands still. Targeting players is disabled on purpose for now (commented out in `FindTarget`).
+- **NPC brain**: e.g. `DummyNpcBrain`: targets the nearest live claimant within `Engage Range`, turns to face it (`LookMode.At`), closes to `keepDistance` (it doesn't walk while standing on a vehicle), aims when facing and in sight, fires in bursts, moves to the next family when one runs dry. With no claimant in range it stands still. Targeting players is disabled on purpose for now (`Hunts` decides who counts). It knows who's around from `ActorRegistry`, as `IActor`s: what any AI can tell about a player, NPC or claimant (`Actors/Shared`).
 
 ## Input (the player)
 

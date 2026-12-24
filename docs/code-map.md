@@ -11,6 +11,7 @@ Where everything is, and which file to open first. Scripts are in `Assets/Hotsho
 | `Actors/Player` | What only a person playing needs: input and camera | `PlayerInputRouter` | `character-system.md` |
 | `Actors/Npc` | Brains for human NPCs | `DummyNpcBrain` | `character-system.md` |
 | `Actors/Claimants` | Claimants: `Mind/`, `Urges/`, `Body/` | `ClaimantMotor`, then `ClaimantMind` | `claimant-guide.md` |
+| `Actors/Shared` | What all of them have in common: `IActor`, and `ActorRegistry` with every spawned one | `IActor` | |
 | `Actors/Characters` | The human body, for players and NPCs: moving, animation, ragdoll, holding and firing guns, riding | `CharacterRoot` | `character-system.md`, `ragdoll-system.md` |
 | **`Vehicles/`** | **The truck**: handling, damage, seats | `Vehicle` | |
 | **`Combat/`** | **Guns, shots, damage and health** | `WeaponDefinition`, then `ShotType` | `character-system.md`, `mod-gun.md` |
@@ -26,9 +27,9 @@ Where everything is, and which file to open first. Scripts are in `Assets/Hotsho
 
 Each folder with an asmdef is its own assembly and only uses those to its right. Unity won't compile it otherwise.
 
-App → UI → Player / Npc → Claimants → Characters → Vehicles → Combat → Interaction / Level → World → Audio → Core
+App → UI → Player / Npc → Claimants → Characters → Actors → Vehicles → Combat → Interaction / Level → World → Audio → Core
 
-The groups (`Game`, `Actors`, `Environment`, `Foundation`) are only folders: no assembly, and not part of the namespace. `Actors/Characters` is `Hotshot.Characters`.
+The groups (`Game`, `Actors`, `Environment`, `Foundation`) are only folders: no assembly, and not part of the namespace. `Actors/Characters` is `Hotshot.Characters`. The one with a surprising name is `Actors/Shared`: it's `Hotshot.Actors`, "Actors" in the list above.
 
 When something lower down needs something higher up, the lower one declares an interface and the higher one implements it: `World` has `IWorldBody`, and characters, claimants and vehicles are one.
 

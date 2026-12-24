@@ -3,6 +3,7 @@
     "rootNamespace": "Hotshot.Characters",
     "references": [
         "Hotshot.Core",
+        "Hotshot.Actors",
         "Hotshot.Audio",
         "Hotshot.World",
         "Hotshot.Interaction",

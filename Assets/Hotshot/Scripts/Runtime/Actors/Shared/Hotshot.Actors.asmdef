@@ -1,0 +1,16 @@
+{
+    "name": "Hotshot.Actors",
+    "rootNamespace": "Hotshot.Actors",
+    "references": [
+        "Hotshot.Core"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

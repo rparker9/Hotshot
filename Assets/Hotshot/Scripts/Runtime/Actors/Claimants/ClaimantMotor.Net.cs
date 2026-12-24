@@ -1,5 +1,6 @@
 using Unity.Netcode;
 using UnityEngine;
+using Hotshot.Actors;
 using Hotshot.Characters;
 using Hotshot.Core;
 using Hotshot.Vehicles;
@@ -51,12 +52,14 @@ namespace Hotshot.Claimants
             Begin();
             _debug = new ClaimantDebugSubject(this);
             DebugSubjects.Add(this, _debug);   // the debug overlay (F3)
+            ActorRegistry.Add(this);           // what AI can see
         }
 
         public override void OnNetworkDespawn()
         {
             if (TryGetComponent(out ClaimantMind mind)) mind.enabled = false;
             DebugSubjects.Remove(_debug);
+            ActorRegistry.Remove(this);
         }
 
         private ClaimantDebugSubject _debug;

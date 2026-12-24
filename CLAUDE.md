@@ -40,8 +40,10 @@ Character Controller). Rob is the solo developer. Design discussion happens outs
   - the claimant's holds on things that aren't networked (`ClaimantMass.Net.cs`, `NetHold.Point`)
 - Assembly layering, one asmdef per folder (grouped under `Game`, `Actors`, `Vehicles`, `Combat`, `Environment` and
   `Foundation` in `Assets/Hotshot/Scripts/Runtime`: `docs/code-map.md`); a folder only uses those to its right:
-  App → UI → Player / Npc → Claimants → Characters → Vehicles → Combat → Interaction / Level → World → Audio → Core.
-  Never add a reference that points left.
+  App → UI → Player / Npc → Claimants → Characters → Actors → Vehicles → Combat → Interaction / Level → World →
+  Audio → Core. Never add a reference that points left.
+- AI knows who's around through `IActor` and `ActorRegistry` (`Actors/Shared`), never by searching the scene or
+  checking for a type.
 - Names say who runs them: `ServerX()` (server only, guarded), `OwnerX()`, RPCs `XServerRpc` / `XOwnerRpc`.
 - Big components are split into partials by concern (`Foo.Net.cs`, `Foo.Debug.cs`).
 - Inspector fields get a `[Tooltip]` (what raising or lowering it does) and `[Unit("m/s")]` where they have units.

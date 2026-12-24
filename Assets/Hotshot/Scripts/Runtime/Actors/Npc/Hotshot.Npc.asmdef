@@ -4,12 +4,12 @@
     "references": [
         "Hotshot.Characters",
         "Hotshot.Core",
+        "Hotshot.Actors",
         "Hotshot.Combat",
         "Hotshot.Vehicles",
         "KinematicCharacterController",
         "Unity.Netcode.Runtime",
-        "Unity.InputSystem",
-        "Hotshot.Claimants"
+        "Unity.InputSystem"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

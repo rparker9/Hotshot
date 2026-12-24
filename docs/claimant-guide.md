@@ -53,7 +53,7 @@ All tuning lives in one asset, `Data/Claimants/Claimant.asset` (`ClaimantProfile
 
 | Class | Answers | Notes |
 |---|---|---|
-| `ClaimantSenses` | What's around me? | `People` (every spawned character, refreshed once a second), food in range (`Sense`), how dangerous food is (`Danger`: armed, standing people near it). **Perception goes here**, with one exception: `Feed` goes through `Organic.All` itself and asks Senses about each. Sight, smell and other claimants are planned here. |
+| `ClaimantSenses` | What's around me? | `People` (every spawned character, from `ActorRegistry`), food in range (`Sense`), how dangerous food is (`Danger`: armed actors on their feet near it). **Perception goes here**, with one exception: `Feed` goes through `Organic.All` itself and asks Senses about each. Sight, smell and other claimants are planned here. |
 | `ClaimantFeelings` | How do I feel? | Hunger (0 full to 1 starving) and fear (0 to 1). Events push them; time fades them. Feelings never decide anything. |
 | `ClaimantTraits` | Who am I? | Intelligence (rolled, grows with size) and aggression (rolled). `Judge(danger)`: how dangerous something looks to *this* claimant. `FleeAt`: the fear it can stand. |
 | `ClaimantTemper` | Who has wronged me? | A grudge per person (shot it, crowded it, threw it off). Keeps score only. |
