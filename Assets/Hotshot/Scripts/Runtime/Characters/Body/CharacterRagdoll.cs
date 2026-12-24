@@ -250,7 +250,6 @@ namespace Hotshot.Characters
             _launch = launch;
             _impactPoint = impactPoint;
             _push = push;
-            _struggles = 0;
             _knockdowns++;                 // a new knockdown: other machines can tell it from the last one
             SetPhase(Phase.Down);
         }

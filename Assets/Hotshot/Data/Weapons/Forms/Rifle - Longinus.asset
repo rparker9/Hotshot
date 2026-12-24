@@ -57,15 +57,15 @@ MonoBehaviour:
       m_PostInfinity: 2
       m_RotationOrder: 4
   recoil:
-    pitch: 7
-    yaw: 1.5
-    returnSpeed: 6
+    pitch: 12
+    yaw: 4
+    returnSpeed: 12
   punch:
-    fov: 3
-    shake: 0.6
+    fov: 1
+    shake: 0.5
     time: 0.1
-    joltPitch: 2
-    joltYaw: 0.25
+    joltPitch: 2.5
+    joltYaw: 0.7
     joltFrequency: 11
     joltDamping: 0.45
     hum: 0
@@ -79,16 +79,16 @@ MonoBehaviour:
     smoothing: 8
     adsSteadiness: 0.25
   kick:
-    pitch: 7
-    yaw: 1
+    pitch: 5
+    yaw: 0.5
     roll: 1
-    back: 0.16
-    frequency: 2.2
+    back: 0.2
+    frequency: 4
     damping: 0.45
     tremble: 0
   fx:
     tracer: {fileID: 0}
-    muzzleFlash: {fileID: 4989447846221461375, guid: 1aae52d24b6c02e4bafcfe8f0c41b1c5, type: 3}
+    muzzleFlash: {fileID: 3069741094156651617, guid: 6e37f061eb925a748952a63dc6ff38ad, type: 3}
     charge: {fileID: 0}
     impact: {fileID: 8423550820012653042, guid: 2b1de2e4685b26d439a516865c1d1d03, type: 3}
     impactOnBodies: 1
@@ -117,7 +117,7 @@ MonoBehaviour:
         visual: {fileID: 2544404788209264626, guid: 383a4e3277fc7b540a53274c69eaf4fb, type: 3}
         homing:
           turnRate: 0
-          angle: 8
+          angle: 10
           range: 50
           overshoot: 3
           pullDistance: 12
@@ -127,16 +127,16 @@ MonoBehaviour:
           settle: 1
           orbitTime: 2.5
           spiralAfter: 0
-          spiralWidth: 6
+          spiralWidth: 0
           spiralGrow: 60
           spiralPitch: 15
-          spiralChaos: 0.8
+          spiralChaos: 0
         hitDamage: 1
         sparesPlayers: 0
         refract:
           shards: 0
-          spread: 35
-          bounces: 3
+          spread: 60
+          bounces: 8
           shardDamage: 6
           shardSpeed: 120
           shardRange: 60

@@ -10,19 +10,23 @@ namespace Hotshot.Combat
     {
         private const float Lead = 0.15f;       // m past the last one's back: how close the next has to be to be caught
         private const float Settle = 0.5f;      // s after it stops: the slam doesn't snap the pin
-        private const float SlowOver = 5f;      // m: with nothing to hit, it slows down over the last of its range...
-        private const float SlowTo = 3f;        // m/s: ...to this, and lets go
+        private const float FastestFall = 30f;  // m/s: any faster and limbs slip through thin floors
+        private const float TurnMost = 360f;    // degrees/s: thrown straight up, it tips over at the top instead of flipping
         private const float Lingers = 0.75f;    // s it stays once it holds nobody
         private const float DeepestBody = 4f;   // m
         private const float NailReach = 3f;     // m behind what it hit: something solid there, and it can be nailed to it
         private const float Buried = 0.3f;      // m of the tip in what it's nailed to
-        private const float Tip = 1f;           // m from what it holds to its tip, as the mesh is made
+        private const float EndSlack = 0.15f;   // s: how far off the others may be about when it lets go
+        private const float Tip = 0.6f;           // m from what it holds to its tip, as the mesh is made
 
         [Header("Carrying")]
         [Tooltip("How fast it drags off what it hits. Higher = more violent, but limbs can slip through thin walls.")]
         [Unit("m/s")][SerializeField, Min(1f)] private float carrySpeed = 22f;
-        [Tooltip("How far it carries them if nothing stops it.")]
-        [Unit("m")][SerializeField, Min(1f)] private float carryRange = 25f;
+        [Tooltip("How hard it's dragged down with something on it. Higher = a shorter, steeper arc into the ground; 0 = dead straight. " +
+                 "Normal gravity is 9.81.")]
+        [Unit("m/s²")][SerializeField, Min(0f)] private float carryGravity = 20f;
+        [Tooltip("How far it carries them, falling included, before it gives up and lets go. Only a limit for falls into nothing.")]
+        [Unit("m")][SerializeField, Min(1f)] private float carryRange = 60f;
         [Tooltip("How many it can string up. It goes past the rest.")]
         [SerializeField, Min(1)] private int mostCaught = 3;
         [Tooltip("Anything heavier it only sticks in.")]
@@ -33,8 +37,6 @@ namespace Hotshot.Combat
         [Unit("s")][SerializeField, Min(0.1f)] private float holdTime = 4f;
         [Tooltip("How hard a pull tears someone off it. Higher = holds through more; a person's weight is about 800 N.")]
         [Unit("N")][SerializeField, Min(1f)] private float snapForce = 8000f;
-        [Tooltip("How much sooner a pinned player gets free for each press of Jump.")]
-        [Unit("s")][SerializeField, Min(0f)] private float struggleWorth = 0.6f;
         [Tooltip("Pinned to the vehicle: how hard it has to speed up, brake or swerve before that shakes them loose. Higher = they stay " +
                  "on through more. Hard cornering is about 10.")]
         [Unit("m/s²")][SerializeField, Min(0f)] private float shakeStart = 8f;
@@ -63,6 +65,7 @@ namespace Hotshot.Combat
         private ulong _attackerId;
         private int _mask;
         private Vector3 _at, _way;    // the first one it caught is held here
+        private Vector3 _velocity;    // while it carries
         private float _reach;         // m on from there: the last one is held here...
         private float _depth;         // ...and this thick
         private float _gone, _stuckFor, _left;
@@ -88,6 +91,7 @@ namespace Hotshot.Combat
             _mask = impact.Mask;
             _at = impact.Point;
             _way = impact.Direction;
+            _velocity = _way * carrySpeed;
             _left = standsFor;
             transform.SetPositionAndRotation(_at, Quaternion.LookRotation(_way));
             _rb.position = _at;
@@ -96,9 +100,17 @@ namespace Hotshot.Combat
             // Worked out first: caught, a body's pose is the physics' from here on.
             StuckTo place = StuckTo.To(impact.Collider, _at, _way);
             bool carries = Catch(impact.Collider, impact.Point, 0f);
+            bool hard = WorldBodies.Of(impact.Collider) is not { PinsTo: null };
+            float surface = 0f;
+            Vector3 normal = impact.Normal;
             if (!carries && Nail(impact.Collider, impact.Point, out RaycastHit wall))
+            {
                 place = _rides ? StuckTo.To(wall.collider, _at, _way) : StuckTo.InWorld(_at, _way);
-            _now = new Shown { Carrying = carries, Way = _way, Place = place };
+                hard = true;
+                surface = Tip - Buried;
+                normal = wall.normal;
+            }
+            _now = new Shown { Carrying = carries, Place = place, Hard = hard, Surface = surface, Normal = normal };
         }
 
         /// <summary>SERVER: what was hit here could be nailed to something solid right behind it.</summary>
@@ -136,6 +148,9 @@ namespace Hotshot.Combat
             DropLost();
             if (_now.Carrying) Fly(dt);
             else Hold(dt);
+            if (!IsSpawned) return;   // it just went
+            Send();
+            SendEnd();
         }
 
         // ============================================================
@@ -151,25 +166,35 @@ namespace Hotshot.Combat
             }
             foreach (Caught one in _caught) one.Body.ServerHeld(pinned: false);
 
-            float left = carryRange - _gone;
-            if (left <= 0f)
+            if (_gone >= carryRange)
             {
                 NetworkObject.Despawn(true);   // lets go of them
                 return;
             }
-            float speed = Mathf.Lerp(SlowTo, carrySpeed, left / SlowOver);
-            float move = speed * dt;
+            _velocity = Vector3.ClampMagnitude(_velocity + Vector3.down * (carryGravity * dt), Mathf.Max(FastestFall, carrySpeed));
+            Vector3 next = _at + _velocity * dt;
+            Vector3 way = Turned(_way, _velocity, dt);
 
-            while (Ahead(_at + _way * _reach, _way, _depth + Lead + move, _mask, _attacker, _met, out RaycastHit hit, out IWorldBody body))
+            while (true)
             {
+                // Where the last one goes this step, tipping over included.
+                Vector3 from = _at + _way * _reach;
+                Vector3 path = next + way * _reach - from;
+                float move = path.magnitude;
+                if (!Ahead(from, move > 0.0001f ? path / move : way, _depth + Lead + move, _mask, _attacker, _met, out RaycastHit hit, out IWorldBody body))
+                    break;
+
                 Rigidbody pinsTo = body?.PinsTo;
                 if (body == null || pinsTo != null)   // a wall, or the vehicle: on until the last one's back is against it
                 {
                     float room = hit.distance - _depth;
                     if (room > move) break;
-                    Vector3 end = _at + _way * Mathf.Max(0f, room);
+                    float share = move > 0.0001f ? Mathf.Clamp01(room / move) : 0f;
+                    Vector3 end = Vector3.Lerp(_at, next, share);
+                    _way = Vector3.Slerp(_way, way, share).normalized;
                     if (pinsTo != null) PinTo(pinsTo, end);
-                    Stop(pinsTo != null ? StuckTo.To(hit.collider, end, _way) : StuckTo.InWorld(end, _way));
+                    Stop(pinsTo != null ? StuckTo.To(hit.collider, end, _way) : StuckTo.InWorld(end, _way), hard: true,
+                         surface: _reach + hit.distance - Mathf.Max(0f, room), hit.normal);
                     return;
                 }
                 if (_caught.Count >= mostCaught)
@@ -185,12 +210,23 @@ namespace Hotshot.Combat
                 // Too big, or can't be held: it ends up in that, without them.
                 ReleaseAll();
                 Vector3 there = hit.point - _way * _reach;
-                Stop(StuckTo.To(hit.collider, there, _way));
+                Stop(StuckTo.To(hit.collider, there, _way), hard: false, surface: _reach, hit.normal);
                 return;
             }
-            _gone += move;
-            _at += _way * move;
+            _gone += Vector3.Distance(_at, next);
+            _at = next;
+            _way = way;
+            MoveSpear();
+        }
+
+        private static Vector3 Turned(Vector3 way, Vector3 velocity, float dt) =>
+            velocity.sqrMagnitude < 0.01f ? way : Vector3.RotateTowards(way, velocity.normalized, TurnMost * Mathf.Deg2Rad * dt, 0f).normalized;
+
+        /// <summary>With what it holds. Tipped over from how it was, never rolled: a roll would wrench them round.</summary>
+        private void MoveSpear()
+        {
             _rb.MovePosition(_at);
+            _rb.MoveRotation(Quaternion.FromToRotation(_rb.rotation * Vector3.forward, _way) * _rb.rotation);
         }
 
         private void RideOn(Rigidbody on)
@@ -229,13 +265,36 @@ namespace Hotshot.Combat
             return joint;
         }
 
-        private void Stop(StuckTo place)
+        private void Stop(StuckTo place, bool hard, float surface, Vector3 normal)
         {
-            if (!place.OnBody && place.TryPlace(out _at, out _)) _rb.MovePosition(_at);
+            if (!place.OnBody && place.TryPlace(out _at, out _)) MoveSpear();
             foreach (Caught one in _caught) one.Left = holdTime;
             _now.Carrying = false;
             _now.Place = place;
-            _shown.Value = _now;
+            _now.Hard = hard;
+            _now.Surface = surface;
+            _now.Normal = normal;
+            Send();
+            SendEnd();
+        }
+
+        /// <summary>To every machine, if anything has changed.</summary>
+        private void Send()
+        {
+            _now.Holds = (byte)_caught.Count;
+            _now.At = NetworkManager.ServerTime.Time;
+            _now.Velocity = _velocity;
+            if (!_now.Equals(_shown.Value)) _shown.Value = _now;
+        }
+
+        /// <summary>When it lets go of the last of them, or goes: it dims toward that. Only sent when that moves.</summary>
+        private void SendEnd()
+        {
+            if (_now.Carrying) return;
+            float left = _caught.Count > 0 ? 0f : _left;
+            foreach (Caught one in _caught) left = Mathf.Max(left, one.Left);
+            double ends = NetworkManager.ServerTime.Time + left;
+            if (System.Math.Abs(ends - _ends.Value) > EndSlack) _ends.Value = ends;
         }
 
         /// <summary>The nearest thing in the way, past the bodies it has met: another body, or (null) something solid.</summary>
@@ -292,7 +351,7 @@ namespace Hotshot.Combat
             if (hit.GetComponentInParent<Elements>() is { IsGone: true }) return false;   // the hit blew it up
 
             float depth = Thickness(hit, point);
-            Rigidbody part = body.ServerSkewer(hit, _way * carrySpeed);
+            Rigidbody part = body.ServerSkewer(hit, _velocity);
             if (part == null) return false;
 
             bool loose = !part.TryGetComponent(out Joint _);   // one solid thing: it doesn't swing on the spear
@@ -302,7 +361,7 @@ namespace Hotshot.Combat
             _reach = along;
             _depth = depth;
             _now.Reach = along;
-            if (IsSpawned) _shown.Value = _now;
+            if (IsSpawned) Send();
             return true;
         }
 
@@ -323,7 +382,8 @@ namespace Hotshot.Combat
             for (int i = _caught.Count - 1; i >= 0; i--)
             {
                 Caught one = _caught[i];
-                one.Left -= dt + shaken + one.Body.ServerHeld(pinned: true, on: _on) * struggleWorth;
+                one.Body.ServerHeld(pinned: true, on: _on);
+                one.Left -= dt + shaken;
                 if (one.Left > 0f) continue;
                 Release(one);
                 _caught.RemoveAt(i);

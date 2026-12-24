@@ -62,8 +62,7 @@ namespace Hotshot.World
         /// </summary>
         /// <param name="pinned">Stuck to something, not still being dragged along: the living struggle.</param>
         /// <param name="on">What it's pinned to, if that moves (a vehicle): it's shown riding on that.</param>
-        /// <returns>How many times its player has tried to break free since the last step.</returns>
-        int ServerHeld(bool pinned, Rigidbody on = null) => 0;
+        void ServerHeld(bool pinned, Rigidbody on = null) { }
 
         /// <summary>SERVER: others can be pinned to it, by this Rigidbody (a vehicle). Null: a spear doesn't pin anything to it.</summary>
         Rigidbody PinsTo => null;

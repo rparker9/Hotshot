@@ -7,14 +7,15 @@ namespace Hotshot.Combat
 {
     /// <summary>
     /// The Longinus's spear, from the moment it hits something (SkewerEffect; until then it's an ordinary projectile). Characters and
-    /// props are run through and dragged off with it, up to a few in a row, and pinned to the first solid thing behind them. With
-    /// nothing behind them it slows down and lets go. What can't be carried (a claimant's tentacle, or a big one) is nailed to what's right
+    /// props are run through and dragged off with it, up to a few in a row, and pinned to the first solid thing in the way.
+    /// They weigh it down: it carries them in an arc, usually into the ground. What can't be carried (a claimant's tentacle, or a big one) is nailed to what's right
     /// behind it; with nothing there it only sticks in. The vehicle counts as something solid: they're pinned to it and ride along, until
     /// it shakes them off.
     ///
-    /// The SERVER flies it and holds them with joints (LonginusSpear.Carry.cs). What's sent is only what it's in and which way it
-    /// points: while it carries, each machine draws it through its own copy of the first one it caught, so the two can't come apart
+    /// The SERVER flies it and holds them with joints (LonginusSpear.Carry.cs). What's sent is only what it's in and how fast it
+    /// set off, and each machine works out the arc from that, for which way it points: while it carries, each machine draws it through its own copy of the first one it caught, so the two can't come apart
     /// however late the body is shown.
+    /// How it looks and sounds, worked out on each machine from that: LonginusSpear.Looks.cs.
     /// Needs: a NetworkObject (no NetworkTransform), a kinematic Rigidbody with no gravity, no collider.
     /// </summary>
     [DisallowMultipleComponent]
@@ -24,32 +25,44 @@ namespace Hotshot.Combat
     {
         private const float CatchUp = 1.5f;   // times its speed: a client's, from the body to the wall it's pinned to
 
-        [Header("Looks")]
-        [Tooltip("The spear's mesh, a child pointing along +Z. It's moved forward as more are caught, so its tip stays ahead of them.")]
-        [SerializeField] private Transform body;
-
         private struct Shown : INetworkSerializable, IEquatable<Shown>
         {
             public bool Carrying;
-            public Vector3 Way;     // while carrying: it doesn't turn with what it's in
+            public Vector3 Velocity;   // while carrying: at that time (At). The arc from there on isn't sent
             public float Reach;     // m from the first one it caught to the last
             public StuckTo Place;
+            public byte Holds;      // how many are on it
+            public bool Hard;       // it stopped in something solid (or the vehicle), not a body
+            public float Surface;   // m from its place to the surface it's in
+            public Vector3 Normal;  // out of that surface, as it hit
+            public double At;       // server time: when this happened (someone who joins later doesn't see it happen again)
 
             public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
             {
                 s.SerializeValue(ref Carrying);
-                s.SerializeValue(ref Way);
                 s.SerializeValue(ref Reach);
                 s.SerializeNetworkSerializable(ref Place);
+                s.SerializeValue(ref Holds);
+                s.SerializeValue(ref At);
+                if (Carrying)
+                {
+                    s.SerializeValue(ref Velocity);
+                    return;
+                }
+                s.SerializeValue(ref Hard);
+                s.SerializeValue(ref Surface);
+                s.SerializeValue(ref Normal);
             }
 
-            public bool Equals(Shown other) => Carrying == other.Carrying && Way == other.Way && Reach == other.Reach && Place.Equals(other.Place);
+            // Not the velocity or the time: those change all along the arc, and only go out with something else.
+            public bool Equals(Shown other) => Carrying == other.Carrying && Reach == other.Reach && Place.Equals(other.Place) &&
+                                                Holds == other.Holds && Hard == other.Hard && Surface == other.Surface && Normal == other.Normal;
         }
 
         private readonly NetworkVariable<Shown> _shown = new();
+        private readonly NetworkVariable<double> _ends = new();   // server time it lets go, once it's stuck. Sent again only when it's shaken
         private Shown _now;          // server: what's sent
         private Rigidbody _rb;
-        private Vector3 _bodyPlace;
         private bool _chasing;       // a client: it was carrying, and hasn't got to where it's stuck yet
 
         /// <summary>Every machine: still flying, with someone on it.</summary>
@@ -62,20 +75,24 @@ namespace Hotshot.Combat
             _rb = GetComponent<Rigidbody>();
             _rb.isKinematic = true;
             _rb.useGravity = false;
-            if (body != null) _bodyPlace = body.localPosition;
-            else Debug.LogError($"[LonginusSpear] {name}: no Body, so the spear is invisible. Assign the child with its mesh on the prefab.", this);
         }
 
         public override void OnNetworkSpawn()
         {
-            if (IsServer) _shown.Value = _now;   // goes out with the spawn
+            if (IsServer)   // goes out with the spawn
+            {
+                Send();
+                SendEnd();
+            }
             _rb.interpolation = IsServer ? RigidbodyInterpolation.Interpolate : RigidbodyInterpolation.None;   // a client places it every frame
+            BeginLooks();
             LateUpdate();
             DebugSubjects.Add(this, new LonginusDebugSubject(this));   // the debug overlay (F3)
         }
 
         public override void OnNetworkDespawn()
         {
+            EndLooks();
             if (IsServer) ReleaseAll();
         }
 
@@ -83,14 +100,21 @@ namespace Hotshot.Combat
         {
             if (!IsSpawned) return;
             Shown shown = _shown.Value;
-            if (body != null) body.localPosition = _bodyPlace + Vector3.forward * shown.Reach;
+            Place(shown);
+            ShowLooks(shown);   // LonginusSpear.Looks.cs
+        }
+
+        private void Place(in Shown shown)
+        {
             if (IsServer && !shown.Place.OnBody || IsServer && shown.Carrying) return;   // its Rigidbody has it
             if (!shown.Place.TryPlace(out Vector3 at, out Vector3 way)) return;          // gone: it stays where it was; the server ends it
 
             if (shown.Carrying)
             {
                 _chasing = true;
-                way = shown.Way;
+                float since = Mathf.Max(0f, (float)(NetworkManager.ServerTime.Time - shown.At));
+                Vector3 velocity = shown.Velocity + Vector3.down * (carryGravity * since);
+                way = Turned(transform.forward, velocity, Time.deltaTime);
             }
             else if (_chasing)
             {
@@ -99,11 +123,6 @@ namespace Hotshot.Combat
                 at = next;
             }
             transform.SetPositionAndRotation(at, Quaternion.LookRotation(way));
-        }
-
-        private void OnValidate()
-        {
-            if (body == null) Debug.LogWarning($"[LonginusSpear] {name}: no Body, so it's invisible. Assign the child with its mesh.", this);
         }
     }
 }

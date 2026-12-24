@@ -53,10 +53,9 @@ namespace Hotshot.World
             return part;
         }
 
-        public int ServerHeld(bool pinned, Rigidbody on = null)
+        public void ServerHeld(bool pinned, Rigidbody on = null)
         {
             if (_pose != null) _pose.ServerRide(on);
-            return 0;
         }
 
         public void ServerSetFrozen(bool frozen)

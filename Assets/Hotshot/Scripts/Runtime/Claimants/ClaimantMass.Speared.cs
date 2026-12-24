@@ -95,10 +95,9 @@ namespace Hotshot.Claimants
             return _rb;
         }
 
-        public int ServerHeld(bool pinned, Rigidbody on = null)
+        public void ServerHeld(bool pinned, Rigidbody on = null)
         {
             if (!pinned) _draggedUntil = Time.time + DraggedFor;
-            return 0;
         }
 
         public bool CanNail(Collider hit, Vector3 from, Vector3 to)
