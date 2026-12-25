@@ -7,7 +7,8 @@ namespace Hotshot.World
     /// Builds a SurfaceGridData from the static colliders inside a SurfaceGrid's box. Called by the editor's Bake button.
     ///  1. Solid: every cell overlapping a STATIC collider (no Rigidbody) on the grid's Solid Layers, and every cell
     ///     reaching below an active Terrain's surface (on those layers). Things that move (vehicles, crates, people)
-    ///     aren't part of the place, so they aren't in the grid.
+    ///     aren't part of the place, so they aren't in the grid. A mesh's walls lying right between two cells touch
+    ///     neither, so those are found with rays, and the cell behind the wall is solid (AddWallsBetweenCells).
     ///  2. Distance: how far each empty cell is from the nearest solid one (cells, counting diagonals).
     ///  3. Nodes: empty cells touching solid (distance 1).
     ///  4. Clearance: from each node, how far open space runs straight out from its surface.
@@ -47,6 +48,8 @@ namespace Hotshot.World
             var solid = new bool[total];
             var overlaps = new Collider[16];
             Vector3 half = Vector3.one * (cell * 0.5f * 0.98f);
+            Vector3 touching = Vector3.one * (cell * 0.5f * 1.02f);
+            var besideWalls = new List<Vector3Int>();   // empty, but something static is right at its edge
             Quaternion rotation = grid.transform.rotation;
             for (int y = 0; y < n.y; y++)
             {
@@ -59,16 +62,11 @@ namespace Hotshot.World
                 for (int x = 0; x < n.x; x++)
                 {
                     Vector3 centre = grid.transform.TransformPoint(grid.CellCentreLocal(new Vector3Int(x, y, z), cell));
-                    int count = Physics.OverlapBoxNonAlloc(centre, half, overlaps, rotation, grid.SolidLayers,
-                                                           QueryTriggerInteraction.Ignore);
-                    for (int i = 0; i < count; i++)
-                    {
-                        if (overlaps[i].attachedRigidbody != null) continue;   // it moves: not part of the place
-                        solid[Index(x, y, z, n)] = true;
-                        break;
-                    }
+                    if (TouchesPlace(centre, half, overlaps, rotation, grid.SolidLayers)) solid[Index(x, y, z, n)] = true;
+                    else if (TouchesPlace(centre, touching, overlaps, rotation, grid.SolidLayers)) besideWalls.Add(new Vector3Int(x, y, z));
                 }
             }
+            AddWallsBetweenCells(grid, cell, n, besideWalls, solid);
 
             // Terrains: overlap tests aren't reliable against a heightfield, so ask each terrain directly. Every
             // cell that reaches below its surface is solid (the ground, and everything under it).
@@ -196,6 +194,53 @@ namespace Hotshot.World
         // ============================================================
         // HELPERS
         // ============================================================
+
+        /// <summary>Something static on these layers reaches into this box. What moves (a Rigidbody) isn't part of the place.</summary>
+        private static bool TouchesPlace(Vector3 centre, Vector3 half, Collider[] overlaps, Quaternion rotation, LayerMask layers)
+        {
+            int count = Physics.OverlapBoxNonAlloc(centre, half, overlaps, rotation, layers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+                if (overlaps[i].attachedRigidbody == null) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// A mesh is only its surface: a wall lying exactly between two cells (geometry built on whole metres) reaches into
+        /// neither, and both would count as open. From each empty cell with something at its edge, rays to the six cells it
+        /// shares a side with: one that hits a wall facing it means the cell behind that wall is solid.
+        /// </summary>
+        private static void AddWallsBetweenCells(SurfaceGrid grid, float cell, Vector3Int n, List<Vector3Int> besideWalls, bool[] solid)
+        {
+            const float Spread = 0.35f;   // cells from the middle of the side: so a wall covering only part of it is found too
+            var hits = new RaycastHit[16];
+            foreach (Vector3Int from in besideWalls)
+                for (int side = 0; side < 6; side++)
+                {
+                    int axis = side / 2;
+                    Vector3Int step = Vector3Int.zero;
+                    step[axis] = side % 2 == 0 ? 1 : -1;
+                    Vector3Int to = from + step;
+                    if (!Inside(to, n)) continue;
+                    int behind = Index(to.x, to.y, to.z, n);
+                    if (solid[behind]) continue;
+
+                    Vector3 centre = grid.CellCentreLocal(from, cell);
+                    Vector3 way = grid.transform.TransformDirection((Vector3)step);
+                    for (int ray = 0; ray < 5 && !solid[behind]; ray++)   // the middle, then towards the four corners
+                    {
+                        Vector3 offset = Vector3.zero;
+                        if (ray > 0)
+                        {
+                            offset[(axis + 1) % 3] = (ray & 1) == 0 ? Spread : -Spread;
+                            offset[(axis + 2) % 3] = ray <= 2 ? Spread : -Spread;
+                        }
+                        Vector3 start = grid.transform.TransformPoint(centre + offset * cell);
+                        int count = Physics.RaycastNonAlloc(start, way, hits, cell, grid.SolidLayers, QueryTriggerInteraction.Ignore);
+                        for (int i = 0; i < count; i++)
+                            if (hits[i].collider.attachedRigidbody == null) { solid[behind] = true; break; }
+                    }
+                }
+        }
 
         /// <summary>The 26 cells around one, in the order the grid's step bits use.</summary>
         private static readonly Vector3Int[] Around = SurfaceGridData.Around;

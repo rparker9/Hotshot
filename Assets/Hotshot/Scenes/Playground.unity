@@ -358,9 +358,9 @@ MonoBehaviour:
   maxDrop: 20
   data: {fileID: 11400000, guid: 0776dcbda7bcd77479c104d777305a71, type: 2}
   drawNodes: 1
-  drawLinks: 1
+  drawLinks: 0
   drawRadius: 10
-  drawMinClearance: 3
+  drawMinClearance: 1
 --- !u!1 &82364904
 GameObject:
   m_ObjectHideFlags: 0
