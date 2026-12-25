@@ -145,6 +145,16 @@ Still to do: its own sound, and the stress test with many bodies.
 - **Looks**: `DarkCoreLook` (`Hotshot/Dark Core` ball, `FX_Arc Dark` lightning, a light), flaring with each lash. The same look, smaller, is the charge at the muzzle (`FX_Havoc Charge`). No sound yet.
 - **Testing**: fire it, or `spawn havoc` in the console for a loose one (1.5 m above the point); F3 shows how far it's flown or its time left, and how many bodies it's throwing.
 
+## Bounce pads
+
+`BouncePad` (`Environment/World`), on anything solid: whatever touches its top goes straight up to `Height`, whatever it weighs, keeping its speed across the ground. The server throws bodies with a `ServerPush` at their middle (`VelocityChange`, so mass doesn't matter), at most once in 0.1 s each.
+
+- **Vehicles**: one wheel on it throws the whole vehicle (`VehicleWheel` asks; wheels are casts and never collide).
+- **Ragdolls** are thrown, but hitting the pad limp hurts like hitting any ground.
+- **Claimants**: when the knot touches it, not the tentacles. From about 1.8 m of `Height` it's hard enough to tear off their holds.
+- **Characters on their feet**: their own controller does it (`character-system.md`).
+- Not thrown: anything kinematic. A crate in your hands is held by a joint, so the pad still kicks it.
+
 ## Networking
 
 Pushes run on the server only. Other machines see the result through whatever already syncs that body:

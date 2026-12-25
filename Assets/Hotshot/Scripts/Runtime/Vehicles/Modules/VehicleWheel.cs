@@ -106,6 +106,10 @@ namespace Hotshot.Vehicles
                 return;
             }
 
+            // On a bounce pad: the whole vehicle goes up. Wheels are casts, so the pad can't feel them itself.
+            BouncePad pad = BouncePad.Of(_hit.collider);
+            if (pad != null) pad.ServerThrow(Vehicle);
+
             Vector3 up = Vehicle.transform.up;
             rb.AddForceAtPosition(up * Load, _hit.point);
 

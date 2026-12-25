@@ -274,6 +274,15 @@ namespace Hotshot.Characters
                 vertical = lift > 0f ? Mathf.Max(vertical, 0f) + lift : vertical + lift;
             }
 
+            // A bounce pad underfoot: straight up, whatever else we were doing. Moving across the ground is kept.
+            BouncePad pad = PadUnderfoot;
+            if (pad != null)
+            {
+                vertical = pad.SpeedAgainst(settings.gravity);
+                _motor.ForceUnground();
+                grounded = false;
+            }
+
             if (!grounded) _airVerticalSpeed = vertical;
 
             // On the ground, follow the slope instead of walking into it.
@@ -330,7 +339,10 @@ namespace Hotshot.Characters
         public void OnMovementHit(Collider hitCollider, Vector3 hitNormal, Vector3 hitPoint, ref HitStabilityReport report)
         {
             // Not bodies: a vehicle's hit is CharacterRagdoll's to judge, and the rest give way or hit back themselves.
-            if (!report.IsStable && HitWall != null && WorldBodies.Of(hitCollider) == null) HitWall(_motor.BaseVelocity, hitNormal);
+            // Nor the top of a bounce pad too steep to stand on: it throws us instead.
+            bool ontoPad = Vector3.Dot(hitNormal, _motor.CharacterUp) > 0.1f && BouncePad.Of(hitCollider) != null;
+            if (!report.IsStable && !ontoPad && HitWall != null && WorldBodies.Of(hitCollider) == null)
+                HitWall(_motor.BaseVelocity, hitNormal);
 
             // Hit a ceiling while going up: stop rising.
             if (!report.IsStable && Vector3.Dot(hitNormal, _motor.CharacterUp) < -0.5f)
@@ -341,10 +353,14 @@ namespace Hotshot.Characters
             }
         }
 
+        /// <summary>The bounce pad we're touching with our feet, or null.</summary>
+        private BouncePad PadUnderfoot =>
+            _motor.GroundingStatus.FoundAnyGround ? BouncePad.Of(_motor.GroundingStatus.GroundCollider) : null;
+
         public void PostGroundingUpdate(float deltaTime)
         {
-            // Just landed: report how fast we were falling.
-            if (_motor.GroundingStatus.IsStableOnGround && !_motor.LastGroundingStatus.IsStableOnGround)
+            // Just landed: report how fast we were falling. Not on a bounce pad: it throws us this same step, unhurt.
+            if (PadUnderfoot == null && _motor.GroundingStatus.IsStableOnGround && !_motor.LastGroundingStatus.IsStableOnGround)
             {
                 Landed?.Invoke(Mathf.Max(0f, -_airVerticalSpeed));
                 _airVerticalSpeed = 0f;

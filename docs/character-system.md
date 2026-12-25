@@ -74,6 +74,7 @@ Rule: shared code never references player code. It reaches the camera through `I
 
 - **Motion** (owner writes, every frame, via `CharacterMovement`): movement and aim as one `CharacterMotion`.
 - **Teleport** (`CharacterMovement.ServerTeleport`): the server asks the owner, which moves at its next physics step (off any deck, stopped) and snaps everyone with `NetworkTransform.Teleport`. Seated, it waits until the character is out.
+- **Bounce pads** (`BouncePad`, `Environment/World`, on anything solid): touching one with your feet throws you straight up to its `Height` against your own gravity, keeping your speed across the ground. The owner's `CharacterMovement` does it from what's underfoot, so nothing is synced. Landing on one never hurts; the landing after it is an ordinary fall. Everything that isn't on its feet is thrown by the pad itself: see `world-bodies.md`.
 - **Held** (server writes, `CharacterInteraction`): the object in the character's hands.
 - **Seat** (server writes, vehicle seating through `ISeatOccupant`): which vehicle seat.
 - **Ragdoll** (server writes): see the ragdoll doc.
