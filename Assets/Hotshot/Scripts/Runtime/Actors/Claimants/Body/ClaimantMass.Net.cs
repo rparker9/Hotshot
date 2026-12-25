@@ -12,7 +12,7 @@ namespace Hotshot.Claimants
     ///   - each tentacle's hold whenever it changes (reliable): free, reaching (and how long the strike takes) or holding,
     ///     and where: a collider on a networked object (by its index in that object's colliders) and a point on it,
     ///     or a fixed world point for anything else (the ground). Joining late, it asks for all of them once.
-    ///   - whether it's stunned (a NetworkVariable), so it's drawn limp.
+    ///   - whether it's up, down or dead (ClaimantMass.State.cs), so it's drawn limp.
     /// The others never choose holds or pull: they only draw what the server says.
     /// </summary>
     public sealed partial class ClaimantMass
@@ -71,7 +71,6 @@ namespace Hotshot.Claimants
         }
 
         private readonly NetworkVariable<NetworkObjectReference> _netVehicle = new();
-        private readonly NetworkVariable<bool> _netStunned = new(false);   // the others draw it limp
         private readonly Dictionary<NetworkObject, Collider[]> _colliders = new();
         private NetHold[] _sent = new NetHold[0];
         private float _nextPose;

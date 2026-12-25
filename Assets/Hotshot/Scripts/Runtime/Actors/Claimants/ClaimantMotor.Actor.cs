@@ -11,9 +11,8 @@ namespace Hotshot.Claimants
         public Vector3 Position => transform.position;
         /// <summary>Its knot.</summary>
         public Vector3 AimPoint => transform.position;
-        /// <summary>Stunned, frozen or dead. Being dragged off by a spear isn't in here yet: only the server knows.</summary>
-        public bool IsDown => IsDead || _mass.IsStunned;
-        public bool IsDead => Situation == ClaimantSituation.Dead;
+        /// <summary>Its body keeps it (ClaimantMass.State.cs).</summary>
+        public ActorState State => _mass.State;
         /// <summary>Never: a gun, that is.</summary>
         public bool IsArmed => false;
     }

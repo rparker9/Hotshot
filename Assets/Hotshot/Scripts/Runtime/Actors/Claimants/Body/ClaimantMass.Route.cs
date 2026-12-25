@@ -45,7 +45,7 @@ namespace Hotshot.Claimants
             _nextRoute = Time.time + RouteInterval;
             _routing = false;
             _route.Clear();
-            if (_dead) return;
+            if (IsDead) return;
 
             Vector3 knot = _rb.position, goal = Goal;
             SurfaceGrid grid = SurfaceGrid.At(knot);

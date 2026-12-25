@@ -114,7 +114,6 @@ namespace Hotshot.Claimants
         private ClaimantHitbox[,] _parts = new ClaimantHitbox[0, 0];   // each tentacle's, root to tip
         private bool[] _severed = new bool[0];  // already dropped off (on this machine)
         private bool[] _touching = new bool[0];
-        private bool _dead;
         private ClaimantTentacle[] _tentacles = new ClaimantTentacle[0];
         private bool _built;
 
@@ -240,27 +239,6 @@ namespace Hotshot.Claimants
         /// <summary>What this tentacle is for: with no mind, every one holds on.</summary>
         private JobKind JobOf(int tentacle) => _motor != null ? _motor.Jobs[tentacle].Kind : JobKind.Hold;
 
-        /// <summary>SERVER: dead. Every tentacle lets go, for good, and the body drags to a stop.</summary>
-        public void ServerDie()
-        {
-            if (!RequireServer()) return;
-            _dead = true;
-            for (int i = 0; i < _nails.Length; i++) Unnail(i);
-            foreach (ClaimantTentacle tentacle in _tentacles) tentacle.LetGo(float.MaxValue);
-            _ice.Thaw();   // or thawing later would put back the grip it had alive
-
-            // Alive it glides (low friction suits the rope pulls); dead it's a heavy lump that skids to a stop.
-            _shape.sharedMaterial = new PhysicsMaterial("Claimant (dead)")
-            {
-                dynamicFriction = 1f,
-                staticFriction = 1f,
-                bounciness = 0f,
-                frictionCombine = PhysicsMaterialCombine.Maximum,
-                bounceCombine = PhysicsMaterialCombine.Minimum,
-            };
-            _rb.linearDamping = 0.5f;
-        }
-
         public override void OnDestroy()
         {
             foreach (ClaimantTentacle tentacle in _tentacles) tentacle.Destroy();
@@ -325,7 +303,7 @@ namespace Hotshot.Claimants
         {
             if (!_built || !RequireServer()) return;
             Vector3 speed = WorldBodies.VelocityChange(push, mode, Mass);
-            if (!_dead && (knockDown || _pushed.Add(speed).magnitude >= _motor.Profile.clinging.shakeOffSpeed))
+            if (!IsDead && (knockDown || _pushed.Add(speed).magnitude >= _motor.Profile.clinging.shakeOffSpeed))
             {
                 _pushed.Reset();
                 ServerShakeOff(speed);
@@ -335,17 +313,12 @@ namespace Hotshot.Claimants
 
         private StunTimer _stun;
 
-        /// <summary>
-        /// Stunned (or frozen): every tentacle hangs limp (frozen: stays as it was), holding and pulling nothing, and its mind stands still (ClaimantMind). Every
-        /// machine.
-        /// </summary>
-        public bool IsStunned => IsServer ? (_stun.IsOn || _frozen) && !_dead : _netStunned.Value;
-
-        /// <summary>SERVER: stunned for this long: it lets go of everything on the next physics step (Think).</summary>
+        /// <summary>SERVER: down for this long (ClaimantMass.State.cs): it lets go of everything on the next physics step (Think).</summary>
         public void ServerStun(float seconds)
         {
-            if (!_built || !RequireServer() || _dead) return;
+            if (!_built || !RequireServer() || IsDead) return;
             _stun.Stun(seconds);
+            UpdateState();
         }
 
         private readonly FrozenBodies _ice = new();
@@ -355,13 +328,14 @@ namespace Hotshot.Claimants
         /// <summary>Frozen solid: drawn exactly as it was, not limp. Every machine.</summary>
         private bool IsFrozen => _elements != null && _elements.IsFrozen;
 
-        /// <summary>SERVER: frozen: stunned until it thaws, and its body slides. Dead ones freeze too.</summary>
+        /// <summary>SERVER: frozen: down until it thaws, and its body slides. Dead ones freeze too.</summary>
         public void ServerSetFrozen(bool frozen)
         {
             if (!_built || !RequireServer()) return;
             _frozen = frozen;
             if (frozen) _ice.Freeze(new[] { _rb }, new Collider[] { _shape });
             else _ice.Thaw();
+            UpdateState();
         }
 
         private void FixedUpdate()
@@ -371,14 +345,13 @@ namespace Hotshot.Claimants
                 return;
 
             float dt = Time.fixedDeltaTime;
+            UpdateState();
             FindWay();
             Think(dt);
             _effort = Vector3.zero;
-            if (!_dead && !IsStunned && !IsDragged) 
-                Pull(dt);
+            if (!IsDown) Pull(dt);
             Leash(dt);   // ClaimantMass.Speared.cs
             SendHolds();
-            if (_netStunned.Value != IsStunned) _netStunned.Value = IsStunned;
         }
 
         /// <summary>Where a tentacle grows from on the knot (world, physics position).</summary>

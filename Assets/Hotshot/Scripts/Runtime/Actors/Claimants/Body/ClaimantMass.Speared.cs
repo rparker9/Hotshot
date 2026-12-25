@@ -97,12 +97,14 @@ namespace Hotshot.Claimants
 
         public void ServerHeld(bool pinned, Rigidbody on = null)
         {
-            if (!pinned) _draggedUntil = Time.time + DraggedFor;
+            if (pinned) return;
+            _draggedUntil = Time.time + DraggedFor;
+            UpdateState();
         }
 
         public bool CanNail(Collider hit, Vector3 from, Vector3 to)
         {
-            if (!_built || _dead || _rb.isKinematic) return false;
+            if (!_built || IsDead || _rb.isKinematic) return false;
             if (!TryFindTentacle(hit, out int i))
                 return Mass > _motor.Profile.clinging.heaviestCarried && Vector3.Distance(from, to) <= Radius * 2.6f + KnotReach;
             return _nails[i] == null && JobOf(i) != JobKind.Severed && Vector3.Distance(_rb.position, to) <= _tentacles[i].Length * NailStretch;

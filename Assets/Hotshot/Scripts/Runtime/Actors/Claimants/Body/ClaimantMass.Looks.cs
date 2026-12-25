@@ -53,7 +53,7 @@ namespace Hotshot.Claimants
         {
             if (_bodyMaterial == null || _motor == null) return;
             ClaimantMood mood = _motor.Mood;
-            bool dead = _dead || _motor.Situation == ClaimantSituation.Dead;
+            bool dead = IsDead;
 
             float excite = mood.Kind switch
             {
@@ -122,10 +122,10 @@ namespace Hotshot.Claimants
             _lastKnotVelocity = velocity;
 
             // Dead bodies roll along the way they were going, and can be picked up; live ones can't (the Pickup only lists itself while enabled).
-            bool dead = _dead || (_motor != null && _motor.Situation == ClaimantSituation.Dead);
+            bool dead = IsDead;
 
             bool frozen = IsFrozen;          // everything stays exactly as it was, whatever else it is
-            bool limp = dead || IsStunned;   // its tentacles hang; only a dead one rolls and can be picked up
+            bool limp = IsDown;              // its tentacles hang; only a dead one rolls and can be picked up
 
             // The Pickup is enabled only when the body is dead, so the player can pick it up.
             if (_pickup != null && _pickup.enabled != dead) 

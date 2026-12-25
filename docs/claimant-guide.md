@@ -26,9 +26,9 @@ A claimant is a hungry animal: a knot with up to 16 tentacles. Its **mind** feel
 | Component | Kind | Job |
 |---|---|---|
 | `NetworkObject` | Netcode | Spawned by the server only. |
-| `ClaimantMotor` (+ `.Net`) | NetworkBehaviour | **The front door.** The mind talks to the body only through it. Holds the synced state: situation (Ground, Air, Holding, Dead), goal, every tentacle's job, speed, prey, mood, the vehicle it hunts. Works out where it is relative to the truck (`Here`) and turns goals into instructions for the body. Registers the claimant's debug subject. |
+| `ClaimantMotor` (+ `.Net`) | NetworkBehaviour | **The front door.** The mind talks to the body only through it. Holds the synced state: situation (Ground, Air, Holding), goal, every tentacle's job, speed, prey, mood, the vehicle it hunts. Works out where it is relative to the truck (`Here`) and turns goals into instructions for the body. Registers the claimant's debug subject. |
 | `ClaimantBiomass` | NetworkBehaviour | **How much it's made of** (`Amount`) and the food it's taking in (`Meal`, `Dragging`). Drags food toward the knot on the server, which feels the pull back; the others see the food through its own sync. Synced. |
-| `ClaimantMass` (+ `.Holds`, `.Ropes`, `.Route`, `.Growth`, `.Looks`, `.Net`) | NetworkBehaviour | **The body.** The knot (a Rigidbody sphere) and its tentacles: choosing holds, rope physics, routing round static geometry, size, drawing, and its own network sync. |
+| `ClaimantMass` (+ `.State`, `.Holds`, `.Ropes`, `.Route`, `.Growth`, `.Speared`, `.Looks`, `.Net`) | NetworkBehaviour | **The body.** The knot (a Rigidbody sphere) and its tentacles: choosing holds, rope physics, routing round static geometry, size, drawing, and its own network sync. |
 | `ClaimantMind` | MonoBehaviour, server only | **The brain.** Enabled on the server only. Owns the plain classes listed under "The mind". |
 | `ClaimantWounds` | MonoBehaviour | Turns damage into tentacle damage and losses (server). |
 | `Health` | Combat | Total health. Its maximum follows biomass (`ServerSetMax`). |
@@ -84,9 +84,9 @@ To read *why* it's doing something, look at the wants: the F3 overlay's claimant
 - **Jobs**: what the mind wants each tentacle for (`ClaimantJobs`, 4 bits each, synced): Hold, Slipped, Grab (a person), Eat (food), Severed (cut off, or never grown).
 - **Growth** (`.Growth`): every frame, every machine works out its size from biomass and scales the knot, tentacle length and thickness, hitboxes and (server) mass. It's built with all 16 tentacles; the ones it hasn't grown are Severed and hidden. A regrown one grows out of the knot over a few seconds.
 - **Hitboxes** (`ClaimantHitbox`): the knot plus three per tentacle, moved along it every frame. `ClaimantWounds` turns hits into tentacle damage; at zero a tentacle is cut off.
-- **Stunned**: `ServerStun` (`IWorldBody`) lets go of every hold, hangs every tentacle limp and stops the mind (`ClaimantMind.Stunned`) until it wears off. Synced as one bool, for the looks.
+- **Up, Down, Dead** (`.State`): the same `ActorState` every actor has, switched only there and synced once. Down lasts as long as anything keeps it down (`KeptDown`): stunned (`ServerStun`), frozen, or dragged off by a spear. It lets go of every hold, its tentacles hang limp (frozen: stay as they were) and the mind does nothing (`ClaimantMind.KnockedOut`), then chooses afresh. Everything else asks `IsDown` or `IsDead`, never why. It dies and goes down with or without a vehicle to hunt.
 - **Speared** (`.Speared`, the Longinus; server): through the knot, up to Clinging > Heaviest Carried, it's torn off its holds and dragged away limp; pinned, only the knot is held and its tentacles work as usual. A heavier one is held only if something solid is right behind it. Through a tentacle, its tip is nailed to what's within 3 m behind it: a world hold it can't let go of (`ClaimantTentacle.Nailed`, sent with the hold), no job but Hold, not a rope but a leash (`Leash`) that keeps the knot within the tentacle's length. Its other ropes pulling away from the nail build up strain (Nailed Tear Time, faster with size) until it tears the tentacle off (`Ripped`), which costs it the same as one shot off. Nothing solid behind: the hit cuts it off. Being speared frightens it (Mood > Fear From Spear), and it blames the thrower for the damage. Its route doesn't know about the leash. Nailed to the vehicle, the hold is on that collider and moves with it, and the leash pulls back on the vehicle; it isn't counted as holding on to it (`HoldsOn`). Yanked along harder than Max Total Pull, the tentacle tears off.
-- **Pushed about**: `ServerPush` (`IWorldBody`, see `world-bodies.md`) shoves the knot, for its mass. Explosions, the console's `knockdown` and anything past Clinging > Shake Off Speed tear off its holds (`ServerShakeOff`). A stopgap; a proper Down phase like the characters' ragdoll is planned.
+- **Pushed about**: `ServerPush` (`IWorldBody`, see `world-bodies.md`) shoves the knot, for its mass. Explosions, the console's `knockdown` and anything past Clinging > Shake Off Speed tear off its holds (`ServerShakeOff`). It stays Up and grabs hold again at once: whether a blast should put it Down like a character is still to be decided.
 
 ## Biomass and eating
 
@@ -111,6 +111,7 @@ The server writes everything; the others only read.
 | What | Where | How |
 |---|---|---|
 | Situation, goal, jobs, speed, prey, vehicle, mood | `ClaimantMotor.Net` | NetworkVariables, only changes sent |
+| Up, Down or Dead | `ClaimantMass.State` | NetworkVariable |
 | Biomass amount, meal, dragging | `ClaimantBiomass` | NetworkVariables |
 | Knot position | `ClaimantMass.Net` | Unreliable RPC, ~20 a second, relative to the truck when near it, eased and extrapolated |
 | Each tentacle's hold | `ClaimantMass.Net` | Reliable RPC when it changes; a late joiner asks for them all once |

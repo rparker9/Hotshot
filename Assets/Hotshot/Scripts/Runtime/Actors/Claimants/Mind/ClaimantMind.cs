@@ -109,17 +109,17 @@ namespace Hotshot.Claimants
 
         private void Update()
         {
-            if (Motor.Vehicle == null) return;   // the motor reports it
             if (Wounds.IsDead)
             {
                 Die();
                 return;
             }
-            if (Body.IsStunned)
+            if (Body.IsDown)
             {
-                Stunned();
+                KnockedOut();
                 return;
             }
+            if (Motor.Vehicle == null) return;   // nothing to go after (the motor reports it). It can still die and be knocked down
             float dt = Time.deltaTime;
 
             // What has happened.
@@ -221,10 +221,10 @@ namespace Hotshot.Claimants
         }
 
         /// <summary>
-        /// Stunned: it drops what it was doing and feels, wants and does nothing until it wears off (its body is limp:
-        /// ClaimantMass). Then it chooses afresh.
+        /// Down (stunned, frozen, dragged off by a spear): it drops what it was doing and feels, wants and does nothing until
+        /// it's up again (its body is limp: ClaimantMass.State.cs). Then it chooses afresh.
         /// </summary>
-        private void Stunned()
+        private void KnockedOut()
         {
             _wasHolding = false;
             if (Current == null) return;

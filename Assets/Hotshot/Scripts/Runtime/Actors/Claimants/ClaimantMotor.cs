@@ -6,8 +6,10 @@ using Hotshot.Vehicles;
 
 namespace Hotshot.Claimants
 {
-    /// <summary>What's physically true of it, read off its body. What it wants is ClaimantGoal.</summary>
-    public enum ClaimantSituation { Ground, Air, Holding, Dead }
+    /// <summary>
+    /// Where its body is, read off the physics. What it wants is ClaimantGoal; whether it's up, down or dead is ActorState.
+    /// </summary>
+    public enum ClaimantSituation { Ground, Air, Holding }
 
     /// <summary>
     /// The claimant's front door: what the mind (ClaimantMind and its urges) tells the body, and what the body tells the
@@ -15,7 +17,7 @@ namespace Hotshot.Claimants
     ///
     ///   Mind to body: where it wants to be (ServerGo: a ClaimantGoal), what each tentacle is for (ServerSetJob), who it's
     ///   after (ServerSetPrey), how fast it can go (ServerSetSpeed), letting go (ServerLoseHold), dying (ServerDie).
-    ///   Body to mind: its situation (holding the vehicle, on the ground, in the air, dead), where it is on the vehicle
+    ///   Body to mind: its situation (holding the vehicle, on the ground, in the air), whether it's down or dead (State), where it is on the vehicle
     ///   (Here), how hard the ride is throwing it about (Load), whether it's there (HasArrived), whether a tentacle is
     ///   touching what its job needs (ClaimantMass.IsTouching), a tentacle torn off (TentacleTorn), losing its hold (LostHold).
     ///   Work tentacles: where a Grab or Eat tentacle has to reach (WorkTarget), on every machine.
@@ -83,8 +85,8 @@ namespace Hotshot.Claimants
 
         public LayerMask GroundLayers => Profile.movement.groundLayers;
 
-        /// <summary>The vehicle it hunts. Null until it's set up and spawned.</summary>
-        public Transform Vehicle => _ready ? _vehicle.transform : null;
+        /// <summary>The vehicle it hunts. Null until it's set up and spawned, or if the vehicle is gone.</summary>
+        public Transform Vehicle => _ready && _vehicle != null ? _vehicle.transform : null;
         /// <summary>The box around the whole vehicle, in its space.</summary>
         public Bounds Bounds => _bounds;
         /// <summary>How fast the vehicle is going (world).</summary>
@@ -170,7 +172,7 @@ namespace Hotshot.Claimants
 
         private void Update()
         {
-            if (!IsSpawned || !_ready) 
+            if (!IsSpawned || Vehicle == null)
                 return;
 
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
@@ -195,7 +197,6 @@ namespace Hotshot.Claimants
         /// <summary>SERVER: what its body is doing, from the physics.</summary>
         private void ReadSituation()
         {
-            if (Situation == ClaimantSituation.Dead) return;
             ClaimantSituation now = _mass.HoldsOn(_vehicleBody) > 0 ? ClaimantSituation.Holding
                                   : _mass.Grounded ? ClaimantSituation.Ground
                                   : ClaimantSituation.Air;
@@ -206,7 +207,7 @@ namespace Hotshot.Claimants
                 // Off the vehicle. Wanting to be on it, that wasn't by choice.
                 float heldFor = Time.time - _holdingSince;
                 Jobs = Jobs.AllHolding(_mass.TentacleSlots);
-                if (Goal.Kind == GoalKind.Aboard) LostHold?.Invoke(heldFor);
+                if (Goal.Kind == GoalKind.Aboard && !_mass.IsDead) LostHold?.Invoke(heldFor);
             }
             if (now == ClaimantSituation.Holding) _holdingSince = Time.time;
             Decide(now);
@@ -326,10 +327,9 @@ namespace Hotshot.Claimants
         /// <summary>SERVER: dead. It lets go of everything and lies where it falls, for good.</summary>
         public void ServerDie()
         {
-            if (!RequireServer() || Situation == ClaimantSituation.Dead) return;
+            if (!RequireServer() || _mass.IsDead) return;
             _mass.ServerDie();
             Jobs = Jobs.AllHolding(_mass.TentacleSlots);
-            Decide(ClaimantSituation.Dead);
         }
 
         /// <summary>A point on the vehicle (its space) its body could be at. The body finds its own way there.</summary>

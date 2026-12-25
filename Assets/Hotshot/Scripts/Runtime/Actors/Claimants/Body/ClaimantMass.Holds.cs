@@ -44,8 +44,8 @@ namespace Hotshot.Claimants
 
             Arrived = goalDistance <= Arriving;
             Grounded = Physics.Raycast(knot, Vector3.down, Radius + 0.3f, GroundMask, QueryTriggerInteraction.Ignore);
-            if (_dead) return;
-            if (IsStunned || IsDragged)
+            if (IsDead) return;
+            if (IsDown)
             {
                 HangLimp();
                 return;
@@ -88,7 +88,7 @@ namespace Hotshot.Claimants
             Reach(knot, velocity, goalWay, goalDistance, now);
         }
 
-        /// <summary>Stunned, or dragged off by a spear: nothing holds, reaches or works, and it isn't stuck, it's out.</summary>
+        /// <summary>Down: nothing holds, reaches or works, and it isn't stuck, it's out.</summary>
         private void HangLimp()
         {
             Holding = HoldingVehicle = Moving = 0;

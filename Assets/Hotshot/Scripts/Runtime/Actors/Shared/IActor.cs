@@ -6,6 +6,13 @@ namespace Hotshot.Actors
     public enum ActorKind { Player, Npc, Claimant }
 
     /// <summary>
+    /// The same three for every actor, whatever its body does about them.
+    /// Up: in control of itself. Down: it can't do anything (knocked down, getting up, stunned, frozen, dragged off), but it will
+    /// again. Dead. Each body has one place that switches: CharacterRagdoll.Phases.cs, ClaimantMass.State.cs.
+    /// </summary>
+    public enum ActorState : byte { Up, Down, Dead }
+
+    /// <summary>
     /// Anything alive: a player, an NPC, a claimant. What any AI can tell about one by looking, whatever body it has, so
     /// AI doesn't ask "is it a claimant? is it a person?". CharacterRoot and ClaimantMotor are the two there are now.
     /// Every one that's spawned is in ActorRegistry.
@@ -32,11 +39,13 @@ namespace Hotshot.Actors
         /// <summary>Where to aim to hit it (world): a character's upper chest, a claimant's knot. Every machine.</summary>
         Vector3 AimPoint { get; }
 
-        /// <summary>It can't do anything right now: knocked down, getting up, stunned, frozen or dead. Every machine.</summary>
-        bool IsDown { get; }
+        /// <summary>Up, Down or Dead (a player can still respawn). Every machine.</summary>
+        ActorState State { get; }
 
-        /// <summary>Dead (a player can still respawn). Every machine.</summary>
-        bool IsDead { get; }
+        /// <summary>It can't do anything right now: down, or dead.</summary>
+        bool IsDown => State != ActorState.Up;
+
+        bool IsDead => State == ActorState.Dead;
 
         /// <summary>It has a gun in its hands. Every machine.</summary>
         bool IsArmed { get; }

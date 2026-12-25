@@ -18,9 +18,10 @@ namespace Hotshot.Characters
             ? Sightline.EyePosition + Vector3.down * ChestBelowEyes
             : transform.position + Vector3.up * ChestAboveFeet;
 
-        /// <summary>Knocked down, getting up or dead, as this machine shows it (IsDownSynced is the server's word).</summary>
-        public bool IsDown => Ragdoll != null && Ragdoll.IsDown;
-        public bool IsDead => Life != null && Life.IsDead;
+        /// <summary>From its ragdoll's phase (getting up is still Down), as this machine shows it. IsDownSynced is the server's word.</summary>
+        public ActorState State => Life != null && Life.IsDead ? ActorState.Dead
+                                 : Ragdoll != null && Ragdoll.IsDown ? ActorState.Down
+                                 : ActorState.Up;
         public bool IsArmed => Loadout != null && Loadout.InHandWeapon != null;
     }
 }

@@ -37,7 +37,7 @@ namespace Hotshot.Claimants
         public Vector3 DebugAnchor => _body.transform.position + Vector3.up * (_body.Radius + 0.6f);
 
         private bool HasMind => _mind != null && _motor.IsServer;
-        private bool Dead => _motor.Situation == ClaimantSituation.Dead;
+        private bool Dead => _body.IsDead;
 
         // ============================================================
         // TAG
@@ -50,9 +50,9 @@ namespace Hotshot.Claimants
                 tag.Set($"DEAD  ×{_body.Scale:0.0}", DebugStyle.Neutral);
                 return;
             }
-            if (_body.IsStunned)
+            if (_body.IsDown)
             {
-                tag.Set($"STUNNED  ×{_body.Scale:0.0}", DebugStyle.Warn);
+                tag.Set($"DOWN  ×{_body.Scale:0.0}", DebugStyle.Warn);
                 return;
             }
             if (!HasMind)
@@ -80,7 +80,7 @@ namespace Hotshot.Claimants
         public void DebugSheet(DebugSheet sheet)
         {
             ClaimantProfile profile = _motor.Profile;
-            sheet.Status($"{_motor.Situation}   holding {_body.Holding} (truck {_body.HoldingVehicle})", DebugStyle.Text);
+            sheet.Status($"{_motor.State}, {_motor.Situation}   holding {_body.Holding} (truck {_body.HoldingVehicle})", DebugStyle.Text);
 
             sheet.Section("Body");
             if (_biomass != null)
